@@ -577,13 +577,20 @@ export async function saveInstructorFeedback(
   return nextState;
 }
 
-async function uploadMediaBlob(blob: Blob, name: string, folderName: string): Promise<string> {
+async function uploadMediaBlob(
+  blob: Blob,
+  name: string,
+  folderName: string,
+  options: { overwrite?: boolean; replaceUrl?: string } = {},
+): Promise<string> {
   const params = new URLSearchParams({ fileName: name, folder: folderName });
+  if (options.overwrite) params.set("overwrite", "true");
   const result = await apiRequest<{ url: string }>(`/api/assets?${params.toString()}`, {
     method: "POST",
     headers: {
       "Content-Type": blob.type || "application/octet-stream",
       "X-File-Size": String(blob.size),
+      ...(options.replaceUrl ? { "X-Replace-Url": options.replaceUrl } : {}),
     },
     body: blob,
   });
@@ -605,14 +612,32 @@ export async function uploadAudioSubmission(input: string | Blob, name?: string)
   return prepareMediaUrl(input, "lesson-audio", name, "audio/submissions");
 }
 
-export async function uploadStudentAudio(input: string | Blob, studentId: string, name?: string) {
+export async function uploadStudentAudio(
+  input: string | Blob,
+  studentId: string,
+  name?: string,
+  response?: { id: string; replaceUrl?: string },
+) {
   const safeId = studentId?.trim() || "student";
-  const fileName = name ? safeId + "/" + Date.now() + "-" + name : safeId + "/" + Date.now() + "-response.webm";
+  const responseId = response?.id.trim();
+  const safeResponseId = responseId ? encodeURIComponent(responseId) : undefined;
+  if (response && !safeResponseId) throw new Error("A valid student audio response ID is required.");
+  const replaceUrl = response?.replaceUrl && /^https?:\/\//i.test(response.replaceUrl)
+    ? response.replaceUrl
+    : undefined;
+  const fileName = safeResponseId
+    ? `response-${safeResponseId}.webm`
+    : name
+      ? safeId + "/" + Date.now() + "-" + name
+      : safeId + "/" + Date.now() + "-response.webm";
   if (typeof input === "string") {
     if (!isPersistentMediaUrl(input)) throw new Error("Student audio must be uploaded before it can be saved.");
     return { bucket: "student-resources" as const, name: fileName, url: input };
   }
-  const url = await uploadMediaBlob(input, fileName, "audio/stage3");
+  const url = await uploadMediaBlob(input, fileName, "audio/stage3", {
+    overwrite: Boolean(safeResponseId),
+    replaceUrl,
+  });
   return { bucket: "student-resources" as const, name: fileName, url, size: input.size, type: input.type };
 }
 

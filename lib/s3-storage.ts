@@ -108,10 +108,18 @@ export async function uploadToS3(
   folderName: string,
   ownerId: string,
   contentType: string,
+  options: { overwrite?: boolean; replaceUrl?: string } = {},
 ): Promise<string> {
   try {
     const configuration = getS3Configuration();
-    const key = `${cleanFolderName(folderName)}/${ownerId}/${randomUUID()}-${cleanFileName(fileName)}`;
+    const cleanFolder = cleanFolderName(folderName);
+    const ownerPrefix = `${cleanFolder}/${ownerId}/`;
+    const existingKey = options.replaceUrl
+      ? objectKeyFromPublicUrl(options.replaceUrl, configuration)
+      : null;
+    const key = existingKey?.startsWith(ownerPrefix)
+      ? existingKey
+      : `${ownerPrefix}${options.overwrite ? "" : `${randomUUID()}-`}${cleanFileName(fileName)}`;
     const partSize = Math.max(5 * 1024 * 1024, Math.ceil((fileSize || 0) / 10_000));
     await new Upload({
       client: configuration.client,

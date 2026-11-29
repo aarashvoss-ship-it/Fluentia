@@ -41,6 +41,11 @@ export async function POST(request: Request) {
     }
     if (fileSize === 0) return NextResponse.json({ error: "Choose a non-empty file to upload." }, { status: 400 });
 
+    const overwrite = url.searchParams.get("overwrite") === "true";
+    if (overwrite && folderName !== "audio/stage3") {
+      return NextResponse.json({ error: "Only student audio responses can replace an existing file." }, { status: 400 });
+    }
+
     const publicUrl = await uploadToS3(
       fileBody,
       fileSize,
@@ -48,6 +53,10 @@ export async function POST(request: Request) {
       folderName,
       user.id,
       contentType,
+      {
+        overwrite,
+        replaceUrl: overwrite ? request.headers.get("x-replace-url") || undefined : undefined,
+      },
     );
     return NextResponse.json({ url: publicUrl }, { status: 201 });
   } catch (error) {
