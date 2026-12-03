@@ -1,0 +1,196 @@
+{
+  "mastertrack_id": "ielts-prep-1",
+  "mastertrack_title": "IELTS Preparation 1 (Confidence & Foundations)",
+  "module_id": "prep-1-mod-01",
+  "order": 1,
+  "title": "Who I Am & My Daily World",
+  "topic": "Personal Life, Family & Hometown",
+  "target_band": "Foundation (Pre-5)",
+  "pass_score": 80,
+  "estimated_duration_minutes": 35,
+  "stages": [
+    {
+      "stage_number": 1,
+      "type": "warm_up",
+      "title": "Warm-up: Stepping Into Your Story",
+      "instruction": "Take a deep breath and think about your everyday life. There are no wrong answers here—just share a few simple thoughts to get started.",
+      "prompts": [
+        {
+          "id": "wu-1",
+          "question": "If you meet a friendly new person over a cup of tea, what are the first two things you usually share about yourself?"
+        },
+        {
+          "id": "wu-2",
+          "question": "What is one small thing you genuinely appreciate about your hometown or the people in your daily life?"
+        }
+      ]
+    },
+    {
+      "stage_number": 2,
+      "type": "lesson_chunks",
+      "title": "Lesson: Useful Vocabulary & Natural Chunks",
+      "instruction": "Focus on these six practical chunks. You do not need complicated words to sound natural and clear in English.",
+      "items": [
+        {
+          "id": "chunk-1",
+          "chunk": "I'm originally from...",
+          "meaning": "Used to talk about the city or country where you were born or grew up.",
+          "example": "I'm originally from Shiraz, a city known for its gardens and poetry."
+        },
+        {
+          "id": "chunk-2",
+          "chunk": "I currently live in...",
+          "meaning": "Used to describe where you live right now.",
+          "example": "I currently live in a quiet neighborhood in Tehran."
+        },
+        {
+          "id": "chunk-3",
+          "chunk": "What I love most about my city is...",
+          "meaning": "A natural way to highlight your favorite feature of your hometown.",
+          "example": "What I love most about my city is the warm atmosphere and friendly people."
+        },
+        {
+          "id": "chunk-4",
+          "chunk": "I come from a close-knit family.",
+          "meaning": "A family where members care deeply about each other and stay connected.",
+          "example": "I come from a close-knit family, and we try to have dinner together every weekend."
+        },
+        {
+          "id": "chunk-5",
+          "chunk": "In my day-to-day life...",
+          "meaning": "Used to talk about your normal, everyday routine.",
+          "example": "In my day-to-day life, I enjoy simple moments like reading and walking."
+        },
+        {
+          "id": "chunk-6",
+          "chunk": "One of my main goals right now is to...",
+          "meaning": "A clear and confident way to share your current personal or learning goal.",
+          "example": "One of my main goals right now is to improve my English step by step."
+        }
+      ]
+    },
+    {
+      "stage_number": 3,
+      "type": "listening",
+      "title": "Listening: Meet Sara",
+      "instruction": "Listen to Sara introducing herself, her hometown, and her family. Notice how simple and clear her sentences are.",
+      "audio_script": "Hi, my name is Sara. I'm originally from Isfahan, a historic and peaceful city in central Iran, though I currently live in Tehran. What I love most about my hometown is its beautiful bridges and calm river walks. I come from a close-knit family; my parents are both retired teachers, and I have one younger brother who is studying engineering. In my day-to-day life, I work part-time in an office and spend my evenings reading books and learning new skills. One of my main goals right now is to build my confidence in English so I can read original books and communicate easily with people around the world.",
+      "questions": [
+        {
+          "id": "lis-q1",
+          "type": "multiple_choice",
+          "question": "Where is Sara originally from?",
+          "options": [
+            "Tehran",
+            "Isfahan",
+            "Shiraz"
+          ],
+          "correct_answer": "Isfahan"
+        },
+        {
+          "id": "lis-q2",
+          "type": "multiple_choice",
+          "question": "What do Sara's parents do?",
+          "options": [
+            "They are engineers.",
+            "They are retired teachers.",
+            "They work in an office."
+          ],
+          "correct_answer": "They are retired teachers."
+        },
+        {
+          "id": "lis-q3",
+          "type": "multiple_choice",
+          "question": "Why does Sara want to improve her English?",
+          "options": [
+            "To move to another city",
+            "To read original books and communicate easily",
+            "To become an engineering student"
+          ],
+          "correct_answer": "To read original books and communicate easily"
+        }
+      ]
+    },
+    {
+      "stage_number": 4,
+      "type": "reading",
+      "title": "Reading: Sara's Background & Everyday Life",
+      "instruction": "Read this short profile based on Sara's story. Notice how the same ideas are written in a clean, organized paragraph.",
+      "passage": "Sara is originally from Isfahan, a historic city in central Iran, although she currently lives in Tehran. What she appreciates most about her hometown is its calm atmosphere and scenic river walks. She comes from a close-knit family; both of her parents are retired teachers, and her younger brother is a university student majoring in engineering. In her day-to-day life, Sara balances a part-time office job with quiet evening hobbies such as reading. At the moment, one of her primary goals is to strengthen her English skills so that she can read books in their original language and connect confidently with people from different backgrounds.",
+      "questions": [
+        {
+          "id": "read-q1",
+          "type": "true_false",
+          "question": "Sara still lives in her hometown of Isfahan.",
+          "options": [
+            "True",
+            "False"
+          ],
+          "correct_answer": "False"
+        },
+        {
+          "id": "read-q2",
+          "type": "multiple_choice",
+          "question": "Which phrase in the text means 'to keep a healthy mix between two activities'?",
+          "options": [
+            "majoring in",
+            "balances ... with",
+            "connect confidently"
+          ],
+          "correct_answer": "balances ... with"
+        },
+        {
+          "id": "read-q3",
+          "type": "multiple_choice",
+          "question": "What does Sara enjoy doing in the evenings?",
+          "options": [
+            "Teaching",
+            "Reading",
+            "Walking by the river"
+          ],
+          "correct_answer": "Reading"
+        }
+      ]
+    },
+    {
+      "stage_number": 5,
+      "type": "writing",
+      "title": "Writing: Build Your Own Personal Profile",
+      "instruction": "Use Sara's paragraph as a friendly guide. Replace the details with your own true story to write a clean, well-organized paragraph (80–110 words).",
+      "model_template": "My name is [Your Name]. I'm originally from [Your Hometown], though I currently live in [Current City]. What I love most about my city is [One Feature You Like]. I come from a [close-knit / small / supportive] family; [1 sentence about your family]. In my day-to-day life, I [your work or daily focus] and enjoy [1–2 hobbies]. One of my main goals right now is to [your English or personal goal].",
+      "checklist": [
+        "Did you include at least 3 chunks from Stage 2?",
+        "Are your sentences clear, connected, and written in complete form?",
+        "Did you check capital letters and full stops?"
+      ]
+    },
+    {
+      "stage_number": 6,
+      "type": "speaking",
+      "title": "Speaking: Share Your Story Naturally (IELTS Part 1 Style)",
+      "instruction": "Now speak out loud using the ideas you just wrote. Do not memorize word-for-word—just speak calmly and clearly as if talking to a friendly listener.",
+      "prompts": [
+        {
+          "id": "spk-1",
+          "question": "Where are you from, and what do you like most about your hometown?",
+          "target_time_seconds": 30
+        },
+        {
+          "id": "spk-2",
+          "question": "Can you tell me a little bit about your family and your day-to-day life?",
+          "target_time_seconds": 40
+        },
+        {
+          "id": "spk-3",
+          "question": "What is one important goal you are working on right now?",
+          "target_time_seconds": 30
+        }
+      ],
+      "self_check_tips": [
+        "Speak at a relaxed, steady pace.",
+        "Use natural connectors like 'and', 'though', and 'because'.",
+        "Smile while speaking—it immediately makes your voice sound warmer and more confident."
+      ]
+    }
+  ]
+}

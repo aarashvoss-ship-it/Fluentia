@@ -37,6 +37,8 @@ export interface LessonVersionRow {
 
 export interface CreateLessonInput {
   title: string;
+  subtitle?: string;
+  module_number?: number;
   banner_url?: string;
   student_id?: StudentId | null;
   /** @deprecated Use student_id. */
