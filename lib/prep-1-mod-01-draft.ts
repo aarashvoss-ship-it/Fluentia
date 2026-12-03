@@ -144,6 +144,9 @@ export function buildPrep1Mod01LessonInput(studentId: string, studentToken: stri
   }
 
   const content = {
+    subtitle: lessonDetails.subtitle,
+    moduleNumber: lessonDetails.module_number,
+    instructorGuidance: lessonDetails.lesson_specific_guidance,
     mastertrack_id: prepModule.mastertrack_id,
     mastertrack_title: prepModule.mastertrack_title,
     module_id: prepModule.module_id,
