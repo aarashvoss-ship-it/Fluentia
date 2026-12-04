@@ -61,6 +61,7 @@ export interface QuizQuestion {
 export interface FillInTheBlanksContentBlock extends ContentBlockBase {
   type: "fill-in-the-blanks";
   textWithBlanks: string;
+  sectionHeader?: string;
   acceptableAnswers: string[][];
   wordBank?: string[];
   caseSensitive?: boolean;

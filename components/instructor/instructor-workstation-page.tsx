@@ -19,6 +19,7 @@ import { FLUENTIA_DATA_UPDATED_EVENT, saveInstructorFeedback } from "@/services/
 import { AccessCard } from "@/components/access/access-card";
 import { MarkdownContent } from "@/components/study-room/markdown-content";
 import { ExerciseQuestions } from "@/components/study-room/exercise-questions";
+import { FillInBlanksMarkdown } from "@/components/study-room/fill-in-blanks-markdown";
 import { WritingBlockRenderer } from "@/components/shared/writing-block";
 import { WordCountedTextarea } from "@/components/shared/word-counted-textarea";
 import { DataTableResource, getDataTableResourceTitle, isDataTableResourceTitle } from "@/components/shared/data-table-resource";
@@ -4535,6 +4536,7 @@ export default function InstructorWorkstationPage({
           {block.type === "audio" && <>{block.audioUrl && <CustomAudioPlayer src={block.audioUrl} label={block.title || "Audio lesson"} />}<MediaTranscriptAccordion transcript={block.transcript} isUnlocked={block.transcriptUnlockedByDefault === true} openByDefault={block.transcriptUnlockedByDefault === true} showIntonationNote /></>}
           {block.type === "video" && <><InteractiveVideoBlock videoUrl={block.videoUrl} title={block.title || "Lesson video"} transcript={block.transcript} />{block.show_reflection_prompt !== false && block.reflection_prompt_text?.trim() && <div className="mt-4 p-0"><p className="text-sm font-semibold text-amber-400">Reflection Question</p><MarkdownContent value={block.reflection_prompt_text.trim()} className="mt-2 text-sm leading-relaxed text-stone-300" /><textarea rows={4} placeholder="Write your reflection here..." readOnly className="mt-3 w-full resize-y rounded border border-border bg-surface p-3 text-sm text-stone-400" aria-label="Reflection question response preview" /></div>}</>}
           {block.type === "resource" && block.resourceUrl && <a href={block.resourceUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded border border-amber-500/40 bg-amber-500/20 p-3 text-sm text-amber-400 hover:border-amber-500/40">Open document{block.description ? `: ${block.description}` : ""}</a>}
+          {block.type === "fill-in-the-blanks" && <div className="space-y-3">{block.sectionHeader?.trim() && <MarkdownContent value={block.sectionHeader} className="text-sm leading-relaxed text-stone-300" />}<FillInBlanksMarkdown blockId={block.id} text={block.textWithBlanks} acceptableAnswers={block.acceptableAnswers} wordBank={block.wordBank} caseSensitive={block.caseSensitive} values={{}} readOnly className="text-sm leading-relaxed text-stone-300" /></div>}
           {block.type === "question" && <ExerciseQuestions mode="interactive" questions={[{ id: block.id, type: block.question_type === "open_ended" ? "short_answer" : "multiple_choice", prompt: block.prompt || "", options: block.options, correct_answer: block.correct_answer, sample_answer: block.sample_answer }]} readOnly />}
           {block.type === "quiz" && <ExerciseQuestions mode="interactive" questions={block.questions || []} readOnly />}
           {block.type === "writing" && <WritingBlockRenderer block={block} isPreview showPrompt />}

@@ -165,6 +165,7 @@ function validateContentBlock(value: unknown, context: string): asserts value is
     }
     case "fill-in-the-blanks":
       optionalString(value, "textWithBlanks", context);
+      optionalString(value, "sectionHeader", context);
       if (value.acceptableAnswers !== undefined && (!Array.isArray(value.acceptableAnswers) || value.acceptableAnswers.some((answers) =>
         !Array.isArray(answers) || answers.some((answer) => typeof answer !== "string")
       ))) {

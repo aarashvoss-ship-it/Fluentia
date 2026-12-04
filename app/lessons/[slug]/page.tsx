@@ -1409,7 +1409,7 @@ export default function LessonPage() {
     );
     const renderFillInTheBlanks = (block: Extract<ContentBlock, { type: "fill-in-the-blanks" }>) => {
       const values = submission.blockResponses || {};
-      return <FillInBlanksMarkdown blockId={block.id} text={block.textWithBlanks} acceptableAnswers={block.acceptableAnswers} wordBank={block.wordBank} caseSensitive={block.caseSensitive} values={values} onChange={(blankIndex, value) => void persistSubmission({ ...submission, blockResponses: { ...values, [`${block.id}-blank-${blankIndex}`]: value } })} readOnly={isSubmittedReview} showFeedback={isSubmittedReview} showResults={isSubmittedReview} isEvaluationView={isSubmittedReview} className="text-sm leading-relaxed text-stone-300" />;
+      return <div className="space-y-3">{block.sectionHeader?.trim() && <MarkdownContent value={block.sectionHeader} className="text-sm leading-relaxed text-stone-300" />}<FillInBlanksMarkdown blockId={block.id} text={block.textWithBlanks} acceptableAnswers={block.acceptableAnswers} wordBank={block.wordBank} caseSensitive={block.caseSensitive} values={values} onChange={(blankIndex, value) => void persistSubmission({ ...submission, blockResponses: { ...values, [`${block.id}-blank-${blankIndex}`]: value } })} readOnly={isSubmittedReview} showFeedback={isSubmittedReview} showResults={isSubmittedReview} isEvaluationView={isSubmittedReview} className="text-sm leading-relaxed text-stone-300" /></div>;
     };
     const visibleBlocks = blocks.filter((block) => block.is_active !== false && block.enabled !== false);
     const questionBlocks = visibleBlocks.filter((block) => block.type === "question");
