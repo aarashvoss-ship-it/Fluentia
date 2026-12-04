@@ -1,6 +1,6 @@
 import richModuleDraftJson from "@/drafts/rich-module-draft.json";
 import type { CreateLessonInput, LessonTags } from "@/lib/lessons";
-import type { ContentBlock, StrictStepContent } from "@/types/lesson";
+import type { ContentBlock } from "@/types/lesson";
 
 const STEP_KEYS = ["warm_up", "lesson", "listening", "reading", "writing", "speaking"] as const;
 const BLOCK_TYPES = [
@@ -21,6 +21,7 @@ const QUIZ_TYPES = [
   "fill_in_the_blanks",
   "short_answer",
 ] as const;
+type SidebarStep = (typeof STEP_KEYS)[number];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -41,109 +42,282 @@ function requireStringArray(record: Record<string, unknown>, field: string, cont
   return value as string[];
 }
 
+function optionalString(record: Record<string, unknown>, field: string, context: string): string | undefined {
+  if (record[field] === undefined) return undefined;
+  if (typeof record[field] !== "string") throw new Error(`${context}.${field} must be a string.`);
+  return record[field] as string;
+}
+
+function optionalStringArray(record: Record<string, unknown>, field: string, context: string): string[] {
+  if (record[field] === undefined) return [];
+  return requireStringArray(record, field, context);
+}
+
+function optionalNumber(record: Record<string, unknown>, field: string, context: string): number | undefined {
+  if (record[field] === undefined) return undefined;
+  if (typeof record[field] !== "number" || !Number.isFinite(record[field])) {
+    throw new Error(`${context}.${field} must be a number.`);
+  }
+  return record[field] as number;
+}
+
 function validateQuizQuestion(value: unknown, context: string): void {
   if (!isRecord(value)) throw new Error(`${context} must be an object.`);
-  requireString(value, "id", context);
+  if (value.id !== undefined && typeof value.id !== "string") throw new Error(`${context}.id must be a string.`);
   const prompt = value.prompt ?? value.text ?? value.question;
-  if (typeof prompt !== "string") throw new Error(`${context}.prompt must be a string.`);
+  if (prompt !== undefined && typeof prompt !== "string") throw new Error(`${context}.prompt must be a string.`);
   const type = typeof value.type === "string" ? value.type : "multiple_choice";
   if (!QUIZ_TYPES.includes(type as (typeof QUIZ_TYPES)[number])) {
     throw new Error(`${context}.type is not a supported quiz question type.`);
   }
   if (type === "multiple_choice") {
-    requireStringArray(value, "options", context);
-    requireString(value, "correct_answer", context);
+    optionalStringArray(value, "options", context);
+    optionalString(value, "correct_answer", context);
+    optionalString(value, "correctAnswer", context);
   }
   if (type === "true_false_not_given") {
-    requireString(value, "correct_answer", context);
+    optionalString(value, "correct_answer", context);
+    optionalString(value, "correctAnswer", context);
   }
   if (type === "fill_in_the_blanks") {
     const blankText = value.text ?? value.prompt ?? value.question;
-    if (typeof blankText !== "string") throw new Error(`${context}.text must be a string.`);
+    if (blankText !== undefined && typeof blankText !== "string") throw new Error(`${context}.text must be a string.`);
     const acceptableAnswers = value.acceptableAnswers;
-    if (!Array.isArray(acceptableAnswers) || acceptableAnswers.some((answers) =>
+    if (acceptableAnswers !== undefined && (!Array.isArray(acceptableAnswers) || acceptableAnswers.some((answers) =>
       !Array.isArray(answers) || answers.some((answer) => typeof answer !== "string")
-    )) {
+    ))) {
       throw new Error(`${context}.acceptableAnswers must be an array of answer arrays.`);
     }
+  }
+  if (value.sectionHeader !== undefined && typeof value.sectionHeader !== "string") {
+    throw new Error(`${context}.sectionHeader must be a string.`);
+  }
+  if (value.explanation !== undefined && typeof value.explanation !== "string") {
+    throw new Error(`${context}.explanation must be a string.`);
+  }
+  if (value.sample_answer !== undefined && typeof value.sample_answer !== "string") {
+    throw new Error(`${context}.sample_answer must be a string.`);
+  }
+  if (value.wordBank !== undefined && (!Array.isArray(value.wordBank) || value.wordBank.some((word) => typeof word !== "string"))) {
+    throw new Error(`${context}.wordBank must be an array of strings.`);
+  }
+  if (value.caseSensitive !== undefined && typeof value.caseSensitive !== "boolean") {
+    throw new Error(`${context}.caseSensitive must be a boolean.`);
   }
 }
 
 function validateContentBlock(value: unknown, context: string): asserts value is ContentBlock {
   if (!isRecord(value)) throw new Error(`${context} must be an object.`);
-  requireString(value, "id", context);
+  if (value.id !== undefined && typeof value.id !== "string") throw new Error(`${context}.id must be a string.`);
   requireString(value, "type", context);
   if (!BLOCK_TYPES.includes(value.type as (typeof BLOCK_TYPES)[number])) {
     throw new Error(`${context}.type is not a canonical content block type.`);
   }
-  if (typeof value.title !== "string") throw new Error(`${context}.title must be a string.`);
-  if (typeof value.enabled !== "boolean") throw new Error(`${context}.enabled must be a boolean.`);
+  optionalString(value, "title", context);
+  optionalString(value, "icon", context);
+  optionalString(value, "explanation", context);
+  if (value.enabled !== undefined && typeof value.enabled !== "boolean") throw new Error(`${context}.enabled must be a boolean.`);
+  if (value.is_active !== undefined && typeof value.is_active !== "boolean") throw new Error(`${context}.is_active must be a boolean.`);
+  if (value.layoutMode !== undefined && value.layoutMode !== "global" && value.layoutMode !== "inline-row") {
+    throw new Error(`${context}.layoutMode must be "global" or "inline-row".`);
+  }
+  if (value.rowEmptyMode !== undefined && value.rowEmptyMode !== "full" && value.rowEmptyMode !== "empty") {
+    throw new Error(`${context}.rowEmptyMode must be "full" or "empty".`);
+  }
+  if (value.whenEmpty !== undefined && value.whenEmpty !== "full" && value.whenEmpty !== "empty") {
+    throw new Error(`${context}.whenEmpty must be "full" or "empty".`);
+  }
 
   switch (value.type) {
     case "text":
-      requireString(value, "body", context);
+      optionalString(value, "body", context);
       break;
     case "audio":
-      requireString(value, "audioUrl", context);
+      optionalString(value, "audioUrl", context);
       break;
     case "video":
-      requireString(value, "videoUrl", context);
+      optionalString(value, "videoUrl", context);
       break;
     case "image":
-      requireString(value, "imageUrl", context);
-      requireString(value, "caption", context);
+      optionalString(value, "imageUrl", context);
+      optionalString(value, "caption", context);
       break;
     case "resource":
-      requireString(value, "resourceUrl", context);
+      optionalString(value, "resourceUrl", context);
       break;
     case "question":
-      requireString(value, "prompt", context);
-      requireStringArray(value, "options", context);
-      requireString(value, "correct_answer", context);
+      optionalString(value, "prompt", context);
+      optionalStringArray(value, "options", context);
+      optionalString(value, "correct_answer", context);
+      optionalString(value, "sample_answer", context);
+      if (value.question_type !== undefined && value.question_type !== "multiple_choice" && value.question_type !== "open_ended") {
+        throw new Error(`${context}.question_type must be "multiple_choice" or "open_ended".`);
+      }
       break;
     case "quiz": {
-      if (!Array.isArray(value.questions) || value.questions.length === 0) {
-        throw new Error(`${context}.questions must be a non-empty array.`);
+      if (value.questions !== undefined && (!Array.isArray(value.questions) || value.questions.some((question) => !isRecord(question)))) {
+        throw new Error(`${context}.questions must be an array of objects.`);
       }
-      value.questions.forEach((question, index) => validateQuizQuestion(question, `${context}.questions[${index}]`));
+      if (Array.isArray(value.questions)) {
+        value.questions.forEach((question, index) => validateQuizQuestion(question, `${context}.questions[${index}]`));
+      }
       break;
     }
     case "fill-in-the-blanks":
-      requireString(value, "textWithBlanks", context);
-      if (!Array.isArray(value.acceptableAnswers) || value.acceptableAnswers.some((answers) =>
+      optionalString(value, "textWithBlanks", context);
+      if (value.acceptableAnswers !== undefined && (!Array.isArray(value.acceptableAnswers) || value.acceptableAnswers.some((answers) =>
         !Array.isArray(answers) || answers.some((answer) => typeof answer !== "string")
-      )) {
+      ))) {
         throw new Error(`${context}.acceptableAnswers must be an array of answer arrays.`);
+      }
+      optionalStringArray(value, "wordBank", context);
+      if (value.caseSensitive !== undefined && typeof value.caseSensitive !== "boolean") {
+        throw new Error(`${context}.caseSensitive must be a boolean.`);
       }
       break;
     case "writing":
-      requireString(value, "prompt", context);
-      if (typeof value.minWordCount !== "number" || typeof value.maxWordCount !== "number") {
-        throw new Error(`${context}.minWordCount and maxWordCount must be numbers.`);
-      }
+      optionalString(value, "prompt", context);
+      optionalString(value, "guidance", context);
+      optionalNumber(value, "minWordCount", context);
+      optionalNumber(value, "maxWordCount", context);
       break;
   }
 }
 
 function validateSidebarBlocks(value: unknown): void {
-  if (!isRecord(value)) throw new Error("content.sidebarBlocks must be an object.");
+  if (!isRecord(value)) throw new Error("sidebarBlocks must be an object.");
   for (const step of STEP_KEYS) {
     const blocks = value[step];
-    if (!Array.isArray(blocks)) throw new Error(`content.sidebarBlocks.${step} must be an array.`);
+    if (blocks === undefined) continue;
+    if (!Array.isArray(blocks)) throw new Error(`sidebarBlocks.${step} must be an array.`);
     blocks.forEach((block, index) => {
-      const context = `content.sidebarBlocks.${step}[${index}]`;
+      const context = `sidebarBlocks.${step}[${index}]`;
       if (!isRecord(block)) throw new Error(`${context} must be an object.`);
-      requireString(block, "id", context);
-      requireString(block, "title", context);
-      requireString(block, "body", context);
+      if (block.id !== undefined && typeof block.id !== "string") throw new Error(`${context}.id must be a string.`);
+      optionalString(block, "title", context);
+      optionalString(block, "body", context);
       if (block.icon !== undefined && typeof block.icon !== "string") throw new Error(`${context}.icon must be a string.`);
       if (block.parentMainBlockId !== undefined && typeof block.parentMainBlockId !== "string") {
         throw new Error(`${context}.parentMainBlockId must be a string.`);
       }
       if (block.imageUrl !== undefined && typeof block.imageUrl !== "string") throw new Error(`${context}.imageUrl must be a string.`);
       if (block.altText !== undefined && typeof block.altText !== "string") throw new Error(`${context}.altText must be a string.`);
+      if (block.includeImage !== undefined && typeof block.includeImage !== "boolean") {
+        throw new Error(`${context}.includeImage must be a boolean.`);
+      }
     });
   }
+}
+
+function normalizeSidebarBlocks(raw: unknown): Record<SidebarStep, Record<string, unknown>[]> {
+  const normalized: Record<SidebarStep, Record<string, unknown>[]> = {
+    warm_up: [],
+    lesson: [],
+    listening: [],
+    reading: [],
+    writing: [],
+    speaking: [],
+  };
+  if (!isRecord(raw)) return normalized;
+
+  for (const step of STEP_KEYS) {
+    const blocks = raw[step];
+    if (!Array.isArray(blocks)) continue;
+    normalized[step] = blocks.flatMap((block, index) => {
+      if (!isRecord(block)) return [];
+      return [{
+        ...block,
+        id: typeof block.id === "string" && block.id.trim() ? block.id : `sidebar-${step}-${index + 1}`,
+        title: typeof block.title === "string" ? block.title : "",
+        body: typeof block.body === "string" ? block.body : "",
+      }];
+    });
+  }
+  return normalized;
+}
+
+function normalizeQuizQuestion(question: unknown, questionIndex: number, blockId: string): Record<string, unknown> {
+  if (!isRecord(question)) return {};
+  const type = typeof question.type === "string" ? question.type : "multiple_choice";
+  const prompt = typeof question.prompt === "string"
+    ? question.prompt
+    : typeof question.text === "string"
+      ? question.text
+      : typeof question.question === "string"
+        ? question.question
+        : "";
+  const normalized: Record<string, unknown> = {
+    ...question,
+    id: typeof question.id === "string" && question.id.trim() ? question.id : `${blockId}-q${questionIndex + 1}`,
+    type,
+    prompt,
+  };
+  if (type === "multiple_choice" || type === "true_false_not_given") {
+    if (!Array.isArray(normalized.options)) {
+      normalized.options = type === "true_false_not_given" ? ["True", "False", "Not Given"] : [];
+    }
+  }
+  if (typeof normalized.correct_answer !== "string") normalized.correct_answer = "";
+  if (typeof normalized.acceptableAnswers !== "undefined" && !Array.isArray(normalized.acceptableAnswers)) {
+    normalized.acceptableAnswers = [];
+  }
+  return normalized;
+}
+
+function normalizeContentBlock(block: unknown, step: string, index: number): Record<string, unknown> {
+  if (!isRecord(block)) return {};
+  const id = typeof block.id === "string" && block.id.trim() ? block.id : `${step}-block-${index + 1}`;
+  const normalized: Record<string, unknown> = {
+    ...block,
+    id,
+    title: typeof block.title === "string" ? block.title : "",
+    enabled: typeof block.enabled === "boolean" ? block.enabled : true,
+    is_active: typeof block.is_active === "boolean" ? block.is_active : true,
+  };
+
+  switch (block.type) {
+    case "text":
+      normalized.body = typeof block.body === "string" ? block.body : "";
+      break;
+    case "audio":
+      normalized.audioUrl = typeof block.audioUrl === "string" ? block.audioUrl : "";
+      break;
+    case "video":
+      normalized.videoUrl = typeof block.videoUrl === "string" ? block.videoUrl : "";
+      break;
+    case "image":
+      normalized.imageUrl = typeof block.imageUrl === "string" ? block.imageUrl : "";
+      normalized.caption = typeof block.caption === "string" ? block.caption : "";
+      break;
+    case "resource":
+      normalized.resourceUrl = typeof block.resourceUrl === "string" ? block.resourceUrl : "";
+      break;
+    case "question":
+      normalized.prompt = typeof block.prompt === "string" ? block.prompt : "";
+      normalized.options = Array.isArray(block.options) ? block.options : [];
+      normalized.correct_answer = typeof block.correct_answer === "string" ? block.correct_answer : "";
+      normalized.question_type = block.question_type === "open_ended" ? "open_ended" : "multiple_choice";
+      break;
+    case "quiz":
+      normalized.questions = Array.isArray(block.questions)
+        ? block.questions.map((question, questionIndex) =>
+          normalizeQuizQuestion(question, questionIndex, id),
+        )
+        : [];
+      break;
+    case "fill-in-the-blanks":
+      normalized.textWithBlanks = typeof block.textWithBlanks === "string" ? block.textWithBlanks : "";
+      normalized.acceptableAnswers = Array.isArray(block.acceptableAnswers) ? block.acceptableAnswers : [];
+      normalized.wordBank = Array.isArray(block.wordBank) ? block.wordBank : [];
+      normalized.caseSensitive = typeof block.caseSensitive === "boolean" ? block.caseSensitive : false;
+      break;
+    case "writing":
+      normalized.prompt = typeof block.prompt === "string" ? block.prompt : "";
+      normalized.minWordCount = typeof block.minWordCount === "number" ? block.minWordCount : 0;
+      normalized.maxWordCount = typeof block.maxWordCount === "number" ? block.maxWordCount : 0;
+      break;
+  }
+  return normalized;
 }
 
 export interface RichModuleDraft {
@@ -161,6 +335,8 @@ export interface RichModuleDraft {
     lesson_specific_guidance?: string;
   };
   content: Record<string, unknown>;
+  sidebarBlocks?: Record<string, unknown>;
+  sidebar_blocks?: Record<string, unknown>;
 }
 
 export function getRichModuleDraft(): RichModuleDraft {
@@ -170,22 +346,38 @@ export function getRichModuleDraft(): RichModuleDraft {
   if (!isRecord(raw.content)) throw new Error("The rich module draft must contain content.");
 
   const details = raw.lesson_details;
-  const lessonTitle = requireString(details, "lesson_title", "lesson_details");
-  const studentEmail = requireString(details, "student_email", "lesson_details");
+  requireString(details, "lesson_title", "lesson_details");
+  requireString(details, "student_email", "lesson_details");
   if (typeof details.module_number !== "number") throw new Error("lesson_details.module_number must be a number.");
   if (details.visibility !== "Draft") throw new Error("Rich module visibility must be \"Draft\".");
 
-  const content = raw.content;
+  const content = { ...raw.content };
   for (const step of STEP_KEYS) {
     const stepContent = content[step];
     if (!isRecord(stepContent) || !Array.isArray(stepContent.blocks)) {
       throw new Error(`content.${step}.blocks must be an array.`);
     }
     stepContent.blocks.forEach((block, index) => validateContentBlock(block, `content.${step}.blocks[${index}]`));
+    content[step] = {
+      ...stepContent,
+      blocks: stepContent.blocks.map((block, index) => normalizeContentBlock(block, step, index)),
+    };
   }
-  validateSidebarBlocks(content.sidebarBlocks);
 
-  return raw as unknown as RichModuleDraft;
+  const sidebarCandidate =
+    content.sidebarBlocks
+    ?? content.sidebar_blocks
+    ?? content.sidebarBlocksByStep
+    ?? content.sidebar_blocks_by_step
+    ?? raw.sidebarBlocks
+    ?? raw.sidebar_blocks
+    ?? raw.sidebarBlocksByStep
+    ?? raw.sidebar_blocks_by_step
+    ?? {};
+  validateSidebarBlocks(sidebarCandidate);
+  content.sidebarBlocks = normalizeSidebarBlocks(sidebarCandidate);
+
+  return { ...raw, content } as unknown as RichModuleDraft;
 }
 
 export function buildRichModuleLessonInput(
