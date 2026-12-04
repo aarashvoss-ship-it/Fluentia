@@ -1,11 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useLessonEditorStore } from "@/lib/lesson-editor-store";
-import { assignLessonToStudent, createLesson } from "@/lib/lessons";
-import { getStudentDirectory } from "@/lib/student-profiles";
-import { buildPrep1Mod01LessonInput, PREP_DRAFT_STUDENT_EMAIL } from "@/lib/prep-1-mod-01-draft";
 import { StudentContextPanel } from "@/components/instructor/student-context-panel";
 import { LessonTailorEditor } from "@/components/instructor/lesson-tailor-editor";
 import { InstructorBannerManager } from "@/components/instructor/banner-manager";
@@ -19,7 +15,6 @@ interface InstructorLessonPageProps {
 }
 
 export function InstructorLessonPage({ lessonId }: InstructorLessonPageProps) {
-  const router = useRouter();
   const {
     lesson,
     content,
@@ -33,8 +28,6 @@ export function InstructorLessonPage({ lessonId }: InstructorLessonPageProps) {
   const [publishStatus, setPublishStatus] = useState<string | null>(null);
   const [isPublishing, setIsPublishing] = useState(false);
   const [showSaveError, setShowSaveError] = useState(false);
-  const [isLoadingPrepDraft, setIsLoadingPrepDraft] = useState(false);
-  const [prepDraftError, setPrepDraftError] = useState<string | null>(null);
 
   // Monitor save errors
   useEffect(() => {
@@ -65,35 +58,6 @@ export function InstructorLessonPage({ lessonId }: InstructorLessonPageProps) {
       await updateBanner(url);
     } catch (error) {
       console.error("Banner update failed:", error);
-    }
-  };
-
-  const handleLoadPrepDraft = async () => {
-    setIsLoadingPrepDraft(true);
-    setPrepDraftError(null);
-    try {
-      const students = await getStudentDirectory();
-      const student = students.find(
-        (entry) => entry.email.trim().toLowerCase() === PREP_DRAFT_STUDENT_EMAIL.trim().toLowerCase(),
-      );
-      if (!student?.id) {
-        throw new Error(`The test student ${PREP_DRAFT_STUDENT_EMAIL} was not found in the student directory.`);
-      }
-
-      const created = await createLesson(buildPrep1Mod01LessonInput(student.id, student.token));
-      try {
-        await assignLessonToStudent(created.id, student.id);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Unknown assignment error";
-        setPrepDraftError(`Draft ${created.id} was created, but assignment failed: ${message}`);
-        router.push(`/instructor/lessons/${created.id}`);
-        return;
-      }
-      router.push(`/instructor/lessons/${created.id}`);
-    } catch (error) {
-      setPrepDraftError(error instanceof Error ? error.message : "Unable to load the Prep 1 Module 1 draft.");
-    } finally {
-      setIsLoadingPrepDraft(false);
     }
   };
 
@@ -134,15 +98,6 @@ export function InstructorLessonPage({ lessonId }: InstructorLessonPageProps) {
               </span>
             )}
             <button
-              type="button"
-              onClick={handleLoadPrepDraft}
-              disabled={isLoadingPrepDraft || isSaving || isPublishing}
-              title="Creates a new assigned Draft and opens it without overwriting this lesson."
-              className="px-4 py-2 border border-amber-500/40 hover:bg-amber-500/10 disabled:opacity-50 text-amber-300 text-sm rounded-lg transition-colors"
-            >
-              {isLoadingPrepDraft ? "Loading draft..." : "Load Prep 1 Mod 1 Draft"}
-            </button>
-            <button
               onClick={handlePublish}
               disabled={isPublishing || isSaving}
               className="px-5 py-2 bg-amber-500/20 hover:bg-amber-500/20 disabled:opacity-50 text-amber-400 text-sm  rounded-lg transition-colors"
@@ -151,12 +106,6 @@ export function InstructorLessonPage({ lessonId }: InstructorLessonPageProps) {
             </button>
           </div>
         </div>
-
-        {prepDraftError && (
-          <div className="mb-6 p-4 bg-red-900/30 border border-red-700 rounded-lg text-red-200 text-sm" role="alert">
-            <span className="font-medium">Draft Load Error:</span> {prepDraftError}
-          </div>
-        )}
 
         {/* Save Error Alert */}
         {showSaveError && saveError && (

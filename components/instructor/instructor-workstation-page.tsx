@@ -53,7 +53,7 @@ import { ResourceHubImportDialog } from "@/components/instructor/resource-hub-im
 import { LessonAssignmentResourceDialog, type LessonAssignmentCustomResourceDraft } from "@/components/instructor/lesson-assignment-resource-dialog";
 import type { MainCategory, ResourceAsset, ResourceAssetInput, SubCategory } from "@/types/resource-hub";
 import { createLessonTrack, getLessonTracks, updateLessonTrack, type LessonTrack } from "@/lib/lesson-tracks";
-import { buildPrep1Mod01LessonInput, PREP_DRAFT_STUDENT_EMAIL } from "@/lib/prep-1-mod-01-draft";
+import { buildRichModuleLessonInput, getRichModuleDraft } from "@/lib/rich-module-draft";
 
 interface InstructorWorkstationProps {
   instructorId: string;
@@ -1124,8 +1124,8 @@ export default function InstructorWorkstationPage({
   const [studentsLoading, setStudentsLoading] = useState(true);
   const [studentsError, setStudentsError] = useState<string | null>(null);
   const [publishStatus, setPublishStatus] = useState<string | null>(null);
-  const [isLoadingPrepDraft, setIsLoadingPrepDraft] = useState(false);
-  const [prepDraftError, setPrepDraftError] = useState<string | null>(null);
+  const [isImportingRichDraft, setIsImportingRichDraft] = useState(false);
+  const [richDraftError, setRichDraftError] = useState<string | null>(null);
 
   const [databaseLessonId, setDatabaseLessonId] = useState<string | null>(null);
   const [reviewSubmissionId, setReviewSubmissionId] = useState<string | null>(null);
@@ -2113,33 +2113,34 @@ export default function InstructorWorkstationPage({
     setActiveTab("builder");
   };
 
-  const handleLoadPrepDraft = async () => {
-    setIsLoadingPrepDraft(true);
-    setPrepDraftError(null);
+  const handleImportRichModuleDraft = async () => {
+    setIsImportingRichDraft(true);
+    setRichDraftError(null);
     try {
+      const draft = getRichModuleDraft();
       const directory = await getStudentDirectory();
       const student = directory.find(
-        (entry) => entry.email.trim().toLowerCase() === PREP_DRAFT_STUDENT_EMAIL.trim().toLowerCase(),
+        (entry) => entry.email.trim().toLowerCase() === draft.lesson_details.student_email.trim().toLowerCase(),
       );
       if (!student?.id) {
-        throw new Error(`The test student ${PREP_DRAFT_STUDENT_EMAIL} was not found in the student directory.`);
+        throw new Error(`The student ${draft.lesson_details.student_email} was not found in the student directory.`);
       }
 
-      const created = await createLesson(buildPrep1Mod01LessonInput(student.id, student.token));
+      const created = await createLesson(buildRichModuleLessonInput(student.id, student.token, draft));
       try {
         const assigned = await setLessonAssignments(created.id, [student.id]);
         setCreatedLessons((current) => [assigned, ...current.filter((lesson) => lesson.id !== assigned.id)]);
         handleEditLesson(assigned);
       } catch (error) {
         const message = error instanceof Error ? error.message : "Unknown assignment error";
-        setPrepDraftError(`Draft ${created.id} was created, but assignment failed: ${message}`);
+        setRichDraftError(`Draft ${created.id} was created, but assignment failed: ${message}`);
         setCreatedLessons((current) => [created, ...current.filter((lesson) => lesson.id !== created.id)]);
         handleEditLesson(created);
       }
     } catch (error) {
-      setPrepDraftError(error instanceof Error ? error.message : "Unable to load the Prep 1 Module 1 draft.");
+      setRichDraftError(error instanceof Error ? error.message : "Unable to import the rich module draft.");
     } finally {
-      setIsLoadingPrepDraft(false);
+      setIsImportingRichDraft(false);
     }
   };
 
@@ -4918,12 +4919,12 @@ export default function InstructorWorkstationPage({
               <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-semibold ${lessonStatus === "published" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "border-amber-500/40 bg-amber-500/20 text-amber-400"}`}><span className={`h-1.5 w-1.5 rounded-full ${lessonStatus === "published" ? "bg-emerald-400" : "bg-amber-500/20"}`} />{lessonStatus === "published" ? "Published" : "Draft"}</span>
               <button
                 type="button"
-                onClick={handleLoadPrepDraft}
-                disabled={isLoadingPrepDraft || saveIndicator === "saving" || isPublishing}
-                title="Creates a new assigned Draft and opens it without overwriting this lesson."
+                onClick={handleImportRichModuleDraft}
+                disabled={isImportingRichDraft || saveIndicator === "saving" || isPublishing}
+                title="Imports drafts/rich-module-draft.json as a new assigned Draft."
                 className="rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20 disabled:cursor-wait disabled:opacity-60"
               >
-                {isLoadingPrepDraft ? "Loading draft..." : "Load Prep 1 Mod 1 Draft"}
+                {isImportingRichDraft ? "Importing draft..." : "Import Rich Module Draft"}
               </button>
               <button type="button" aria-pressed={isSplitPreviewOpen} onClick={() => setIsSplitPreviewOpen((open) => !open)} className={`rounded border px-2.5 py-1.5 text-[11px]  transition ${isSplitPreviewOpen ? "border-amber-500/40 bg-amber-500/20 text-amber-400" : "border-border bg-background text-stone-300 hover:border-amber-500/40 hover:text-stone-100"}`}>Split Preview</button>
               <button type="button" onClick={() => { window.open("/instructor/preview", "fluentia-student-live-preview"); }} className="rounded border border-border bg-background px-2.5 py-1.5 text-[11px]  text-stone-300 transition hover:border-amber-500/40 hover:text-stone-100">Pop-out Preview</button>
@@ -4931,7 +4932,7 @@ export default function InstructorWorkstationPage({
               {lessonStatus === "published" ? <Tooltip content="Remove this lesson from student access"><button type="button" onClick={handleUnpublish} disabled={isPublishing || !databaseLessonId} className="rounded-md border border-border px-3 py-2 text-xs  text-stone-300 transition hover:border-red-400 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50">Unpublish</button></Tooltip> : <Tooltip content="Publish this lesson for students"><button type="button" onClick={handleConfirmPublish} disabled={isPublishing} className="rounded-md border border-border px-3 py-2 text-xs  text-stone-300 transition hover:border-amber-500/40 hover:text-amber-400 disabled:cursor-wait disabled:opacity-60">Publish</button></Tooltip>}
             </div>
             <div className="flex min-h-5 w-full max-w-xl justify-end gap-3 text-xs" aria-live="polite">
-              {prepDraftError && <span className="truncate text-red-300" role="alert">{prepDraftError}</span>}
+              {richDraftError && <span className="truncate text-red-300" role="alert">{richDraftError}</span>}
               {publishStatus && <span className="truncate text-amber-400">{publishStatus}</span>}
               {databaseLessonId && <span className={saveIndicator === "error" ? "text-red-300" : "text-stone-500"}>{saveIndicator === "saving" ? "Saving" : saveIndicator === "saved" ? "Saved" : saveIndicator === "error" ? "Save failed" : "Ready"}</span>}
             </div>

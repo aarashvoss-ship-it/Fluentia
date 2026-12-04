@@ -1,0 +1,249 @@
+{
+  "lesson_details": {
+    "lesson_title": "Who I Am & My Daily World",
+    "subtitle": "IELTS Preparation 1 — Introducing yourself, your hometown, and everyday life with confidence",
+    "student_email": "aarashvossoughi@gmail.com",
+    "module_number": 1,
+    "cefr_level": "B1",
+    "visibility": "Draft",
+    "domain": "Personal Life, Family & Hometown",
+    "skill_focus": "Listening, Reading, Writing, Speaking",
+    "practice_type": "Guided Modeling & Personalization",
+    "custom_tags": [
+      "ielts-prep-1",
+      "module-1",
+      "foundation",
+      "personal-profile",
+      "band-6-track"
+    ],
+    "lesson_specific_guidance": "Focus on clarity and comfort rather than complicated words. Adapt the model language to share a clear story about yourself."
+  },
+  "content": {
+    "warm_up": {
+      "blocks": [
+        {
+          "id": "warm-up-intro",
+          "type": "text",
+          "title": "Warm-up: Stepping Into Your Story",
+          "body": "Take a deep breath and think about your everyday life. There are no wrong answers—just share a few simple thoughts.",
+          "enabled": true,
+          "is_active": true
+        },
+        {
+          "id": "warm-up-question",
+          "type": "question",
+          "title": "Warm-up Prompt",
+          "prompt": "What are the first two things you usually share about yourself?",
+          "options": [],
+          "correct_answer": "",
+          "question_type": "open_ended",
+          "optionIndexingStyle": "none",
+          "sample_answer": "",
+          "enabled": true,
+          "is_active": true
+        }
+      ]
+    },
+    "lesson": {
+      "blocks": [
+        {
+          "id": "lesson-vocabulary",
+          "type": "text",
+          "title": "Lesson: Useful Vocabulary & Natural Chunks",
+          "body": "### Key chunks\n\n- I'm originally from...\n- I currently live in...\n- What I love most about my city is...\n- I come from a close-knit family.\n- In my day-to-day life...\n- One of my main goals right now is to...",
+          "enabled": true,
+          "is_active": true
+        },
+        {
+          "id": "lesson-image",
+          "type": "image",
+          "title": "Personal Profile Map",
+          "imageUrl": "",
+          "caption": "A simple visual organizer for hometown, family, daily life, and goals.",
+          "enabled": true,
+          "is_active": true
+        },
+        {
+          "id": "lesson-resource",
+          "type": "resource",
+          "title": "Extra Reference",
+          "resourceUrl": "",
+          "description": "Open a supporting document or external resource.",
+          "enabled": true,
+          "is_active": true
+        }
+      ]
+    },
+    "listening": {
+      "blocks": [
+        {
+          "id": "listening-script",
+          "type": "audio",
+          "title": "Listening: Meet Sara",
+          "audioUrl": "",
+          "transcript": "Hi, my name is Sara. I'm originally from Isfahan, though I currently live in Tehran.",
+          "transcriptUnlockedByDefault": false,
+          "enabled": true,
+          "is_active": true
+        },
+        {
+          "id": "listening-quiz",
+          "type": "quiz",
+          "title": "Listening Comprehension",
+          "block_id": "listening-quiz",
+          "block_type": "quiz",
+          "enabled": true,
+          "is_active": true,
+          "questions": [
+            {
+              "id": "lis-q1",
+              "type": "multiple_choice",
+              "prompt": "Where is Sara originally from?",
+              "options": ["Tehran", "Isfahan", "Shiraz"],
+              "correct_answer": "Isfahan"
+            },
+            {
+              "id": "lis-q2",
+              "type": "true_false_not_given",
+              "prompt": "Sara currently lives in Isfahan.",
+              "options": ["True", "False", "Not Given"],
+              "correct_answer": "False"
+            },
+            {
+              "id": "lis-q3",
+              "type": "fill_in_the_blanks",
+              "text": "Sara currently lives in [Tehran].",
+              "prompt": "Sara currently lives in [Tehran].",
+              "acceptableAnswers": [["Tehran"]],
+              "wordBank": ["Tehran", "Isfahan", "Shiraz"],
+              "caseSensitive": false
+            },
+            {
+              "id": "lis-q4",
+              "type": "short_answer",
+              "prompt": "Why does Sara want to improve her English?",
+              "sample_answer": "She wants to read original books and communicate with people."
+            }
+          ]
+        }
+      ]
+    },
+    "reading": {
+      "blocks": [
+        {
+          "id": "reading-passage",
+          "type": "text",
+          "title": "Reading: Sara's Background & Everyday Life",
+          "body": "Sara is originally from Isfahan, although she currently lives in Tehran. She comes from a close-knit family and balances a part-time job with reading.",
+          "enabled": true,
+          "is_active": true
+        },
+        {
+          "id": "reading-cloze",
+          "type": "fill-in-the-blanks",
+          "title": "Reading Practice",
+          "textWithBlanks": "Sara is originally from [Isfahan].",
+          "acceptableAnswers": [["Isfahan"]],
+          "wordBank": ["Isfahan", "Tehran"],
+          "caseSensitive": false,
+          "enabled": true,
+          "is_active": true
+        }
+      ]
+    },
+    "writing": {
+      "blocks": [
+        {
+          "id": "writing-profile",
+          "type": "writing",
+          "title": "Writing: Build Your Own Personal Profile",
+          "prompt": "Write a clear paragraph introducing yourself, your hometown, your family or daily life, and one current goal.",
+          "minWordCount": 80,
+          "maxWordCount": 110,
+          "guidance": "Use at least three natural chunks from the Lesson step.",
+          "enabled": true,
+          "is_active": true
+        }
+      ]
+    },
+    "speaking": {
+      "blocks": [
+        {
+          "id": "speaking-video",
+          "type": "video",
+          "title": "Speaking: Share Your Story Naturally",
+          "videoUrl": "",
+          "transcript": "",
+          "transcriptUnlockedByDefault": false,
+          "show_reflection_prompt": true,
+          "reflection_prompt_text": "Which part of your introduction felt most natural?",
+          "enabled": true,
+          "is_active": true
+        },
+        {
+          "id": "speaking-prompt",
+          "type": "question",
+          "title": "Speaking Prompt",
+          "prompt": "Where are you from, and what do you like most about your hometown?",
+          "options": [],
+          "correct_answer": "",
+          "question_type": "open_ended",
+          "optionIndexingStyle": "none",
+          "sample_answer": "",
+          "enabled": true,
+          "is_active": true
+        }
+      ]
+    },
+    "sidebarBlocks": {
+      "warm_up": [
+        {
+          "id": "warm-up-tip",
+          "title": "Warm-up Tip",
+          "body": "Use short, complete sentences. Accuracy matters more than complexity.",
+          "icon": "Lightbulb"
+        }
+      ],
+      "lesson": [
+        {
+          "id": "lesson-chunks",
+          "title": "Key Chunks",
+          "body": "**Chunk:** I'm originally from...\n\n**Meaning:** Introduce the place where you grew up.",
+          "icon": "BookOpen"
+        }
+      ],
+      "listening": [
+        {
+          "id": "listening-note",
+          "title": "Listening Note",
+          "body": "Listen for places, family details, daily routines, and goals.",
+          "icon": "Headphones"
+        }
+      ],
+      "reading": [
+        {
+          "id": "reading-vocabulary",
+          "title": "Vocabulary",
+          "body": "**close-knit:** a family or group that is strongly connected.",
+          "icon": "Languages"
+        }
+      ],
+      "writing": [
+        {
+          "id": "writing-framing",
+          "title": "Framing Box",
+          "body": "Opening → hometown/city → family or daily life → current goal",
+          "icon": "NotebookPen"
+        }
+      ],
+      "speaking": [
+        {
+          "id": "speaking-tip",
+          "title": "Speaking Tip",
+          "body": "Speak calmly and use simple connectors such as **and**, **but**, **though**, and **because**.",
+          "icon": "Mic"
+        }
+      ]
+    }
+  }
+}
