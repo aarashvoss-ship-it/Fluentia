@@ -1,200 +1,212 @@
 {
   "lesson_details": {
-    "lesson_title": "My Work, Studies & Daily Routine",
-    "subtitle": "IELTS Preparation 1 (Module 2 of 18 Prep Modules) — Talking about work, studies, and weekly routines with calm clarity",
+    "lesson_title": "Free Time, Hobbies & Staying Active",
+    "subtitle": "IELTS Preparation 1 (Module 3 of 18 Prep Modules) — Talking about leisure habits, hobbies, and recharging naturally",
     "student_name": "Arash Vossoughi (Test Student)",
     "student_email": "aarashvossoughi@gmail.com",
-    "module_number": 2,
+    "module_number": 3,
     "cefr_level": "B1",
     "visibility": "Draft",
-    "domain": "Work, Studies & Daily Routine",
+    "domain": "Leisure, Hobbies & Personal Well-being",
     "skill_focus": "Listening, Reading, Writing, Speaking",
     "practice_type": "Paired Skill Transfer, Shadowing & Register Awareness",
     "custom_tags": [
       "ielts-prep-1",
-      "module-2",
-      "work-and-studies",
+      "module-3",
+      "hobbies-and-leisure",
       "shadowing",
       "formal-vs-informal"
     ],
-    "lesson_specific_guidance": "Welcome to Module 2 of your IELTS Preparation 1 Track (Module 2 of 18 foundation modules before Band 5–5.5).\n\nIn Module 1, you practiced introducing who you are and where you live. Now we move to a very common IELTS topic: your work, your studies, and how you organize your week.\n\nHow to get the most out of this module:\n- Simple & Steady (5–10% Step Up): Every sentence is clear and practical. No heavy academic jargon—just natural English you can really use.\n- Paired Skills That Connect: Listening and Reading share the same story about Nima so you build confidence effortlessly. Then Writing and Speaking share the same routine ideas so you can write and speak smoothly.\n- Formal vs. Informal Chunks: Notice how talking to a friendly classmate is different from explaining a routine in a short study note or interview.\n- Shadowing Practice: In Stage 6, repeat out loud right after the model rhythm to build natural flow."
+    "lesson_specific_guidance": "Welcome to Module 3 of your IELTS Preparation 1 Track (Module 3 of 18 foundation modules before Band 5–5.5).\n\nIn Module 1, you introduced yourself and your hometown. In Module 2, you described your work, studies, and weekly routine. Now, in Module 3, we explore a favorite IELTS Part 1 & Part 2 topic: your free time, hobbies, and how you stay active and refreshed.\n\nHow to get the most out of this module:\n- Simple & Steady (5–10% Step Up): We add just a touch more depth and practice while keeping every sentence clear, warm, and easy to follow.\n- Paired Skills That Connect: Listening and Reading follow Leila's hobby story as a connected pair. Writing and Speaking then guide you to share your own free-time habits.\n- Informal vs. Semi-Formal Chunks: Notice how chatting casually with a friend about weekend fun differs slightly from describing hobbies in a structured interview or short profile.\n- Shadowing Practice: In Stage 6, repeat out loud with natural rhythm and key-word stress to build effortless speaking flow."
   },
   "content": {
     "warm_up": {
       "blocks": [
         {
-          "id": "m2-wu-intro-1",
+          "id": "m3-wu-intro-1",
           "type": "text",
-          "title": "Stage 1: Warm-up — Your Week at a Glance",
+          "title": "Stage 1: Warm-up — What Brings You Energy?",
           "icon": "Compass",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m2-sb-wu-framing",
+          "sidebarBlockId": "m3-sb-wu-framing",
           "rowEmptyMode": "full",
-          "body": "Whether you are studying, working, or balancing both at the same time, your weekly routine is one of the easiest topics in English—once you have simple, natural phrases ready.\n\nIn this warm-up, take a relaxed look at how your days usually flow. Don't worry about sounding 'advanced' or writing long essays yet. Just notice what a typical weekday and a typical weekend look like for you."
+          "body": "Free time is one of the most enjoyable topics in English because you get to talk about things you genuinely like—whether that is walking in a park, sketching, cooking, playing a sport, or reading a good story.\n\nIn IELTS Speaking, examiners love hearing simple, honest reasons *why* you enjoy an activity. You never need an unusual or expensive hobby—everyday habits explained clearly always sound best."
         },
         {
-          "id": "m2-wu-q1",
+          "id": "m3-wu-q1",
           "type": "question",
-          "title": "Warm-up Question 1: Busy vs. Calm Days",
+          "title": "Warm-up Question 1: Indoor vs. Outdoor Recharge",
           "icon": "MessageCircle",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m2-sb-wu-tip",
+          "sidebarBlockId": "m3-sb-wu-tip",
           "rowEmptyMode": "full",
           "question_type": "open_ended",
-          "prompt": "On a normal weekday, are your mornings or your evenings usually busier with work or study tasks? Why?",
+          "prompt": "When you finally have two free hours on a weekend, do you prefer staying indoors (reading, watching something, resting) or going outdoors (walking, sports, meeting a friend)? Why?",
           "options": [],
           "correct_answer": "",
-          "sample_answer": "My mornings are usually busier because I check messages and do focused study or work tasks early in the day."
+          "sample_answer": "I usually prefer going outdoors for a walk in a quiet park because fresh air clears my mind after looking at screens all week."
         },
         {
-          "id": "m2-wu-q2",
+          "id": "m3-wu-q2",
           "type": "question",
-          "title": "Warm-up Question 2: A Helpful Habit",
+          "title": "Warm-up Question 2: A Hobby You Would Like to Try",
           "icon": "Heart",
           "enabled": true,
           "is_active": true,
           "question_type": "open_ended",
-          "prompt": "What is one simple habit (like making a short to-do list or taking a short walk) that helps you stay organized during a busy week?",
+          "prompt": "Is there one simple hobby or physical activity you haven't started yet, or haven't done for a while, that you would like to make time for this year?",
           "options": [],
           "correct_answer": "",
-          "sample_answer": "Writing a short list of three main tasks the night before helps me stay calm and organized."
+          "sample_answer": "I would love to get back into swimming or sketching on weekends because both feel relaxing and creative."
         },
         {
-          "id": "m2-wu-q3",
+          "id": "m3-wu-q3",
           "type": "question",
-          "title": "Warm-up Snapshot: Two Short Sentences",
+          "title": "Warm-up Snapshot: Hobby + Feeling",
           "icon": "Edit3",
           "enabled": true,
           "is_active": true,
           "question_type": "open_ended",
-          "prompt": "Write 2 short sentences: one about what you currently study or do for work, and one about how you unwind at the end of the day.",
+          "prompt": "Write 2 short sentences: name one hobby you enjoy right now, and explain in simple words how it makes you feel.",
           "options": [],
           "correct_answer": "",
-          "sample_answer": "I am currently studying and working on a few personal projects. In the evening, I unwind by having tea and resting my eyes from screens."
+          "sample_answer": "In my spare time, I enjoy photography and taking short walks. It helps me slow down and notice small details around me."
         }
       ]
     },
     "lesson": {
       "blocks": [
         {
-          "id": "m2-les-core-1",
+          "id": "m3-les-core-1",
           "type": "text",
-          "title": "Stage 2: Core Lesson — Work, Studies & Routine Chunks (Informal vs. Formal)",
+          "title": "Stage 2: Core Lesson — Leisure & Hobby Chunks (Informal vs. Semi-Formal)",
           "icon": "BookOpen",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m2-sb-les-register",
+          "sidebarBlockId": "m3-sb-les-register",
           "rowEmptyMode": "full",
-          "body": "### Talking About Work & Studies Without Stress\n\nIn English, the **meaning** can stay simple while the **tone (register)** changes slightly depending on who you are talking to:\n\n* **Informal / Casual tone** fits a chat with a friend, peer, or study partner—warm, relaxed, and direct.\n* **Slightly more formal / structured tone** fits a short study summary, an advisor chat, or a clear IELTS answer—still simple, just neater and more complete.\n\nNotice how the core chunks in this module (all new and different from Module 1) cover four useful parts of work, study, and routine:\n\n1. **Current focus:** *\"I'm currently working on...\"* (casual/everyday) vs. *\"My main focus at the moment is...\"* (clear/semi-formal).\n2. **Balancing tasks:** *\"I juggle [A] and [B]\"* (informal/lively) vs. *\"I balance my time between [A] and [B]\"* (clear/semi-formal).\n3. **Weekly structure:** *\"On a typical weekday, I...\"* (everyday) vs. *\"My weekly schedule usually revolves around...\"* (structured/semi-formal).\n4. **Rest & reset:** *\"After a long day, I wind down by...\"* (natural/everyday) vs. *\"To recharge my energy, I set aside time for...\"* (purposeful/semi-formal)."
+          "body": "### Talking About Hobbies Naturally in Different Contexts\n\nWhen you talk about your free time, you usually do four simple things: **introduce the hobby**, **say how often you do it**, **explain why it feels good**, and **mention something new you want to try**.\n\nNotice how the tone shifts gently between casual chat and a slightly more structured answer:\n\n1. **Introducing a hobby:** *\"I'm really into...\"* (casual/warm—great with friends) vs. *\"In my spare time, I enjoy...\"* (clear/semi-formal—great for IELTS & profiles).\n2. **Frequency & habit:** *\"Whenever I get a free moment, I...\"* (conversational) vs. *\"I try to make time for... on a regular basis\"* (structured/semi-formal).\n3. **Why you like it:** *\"It really helps me clear my head\"* (natural/everyday) vs. *\"It is a great way to stay active and relieve stress\"* (clear/semi-formal).\n4. **Trying something new:** *\"I've been meaning to pick up...\"* (casual/idiomatic) vs. *\"I'm hoping to take up... in the near future\"* (polite/semi-formal)."
         },
         {
-          "id": "m2-les-chunks-1",
+          "id": "m3-les-chunks-1",
           "type": "text",
-          "title": "6 New Chunks for Module 2 (Informal vs. Formal Context)",
+          "title": "6 Fresh Chunks for Module 3 (Informal vs. Formal Context)",
           "icon": "Layers",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m2-sb-les-chunks",
+          "sidebarBlockId": "m3-sb-les-chunks",
           "rowEmptyMode": "full",
-          "body": "* **1. I'm currently working on...** *(Everyday / Informal)*\n  * *Use:* Great for casual chats with friends or classmates about a project or course.\n  * *Example:* \"I'm currently working on a short English presentation for my class.\"\n* **2. My main focus at the moment is...** *(Clear / Semi-Formal)*\n  * *Use:* Clean and steady for study notes, interviews, or short writing.\n  * *Example:* \"My main focus at the moment is building steady reading and listening habits.\"\n* **3. I juggle [A] and [B]** *(Informal / Conversational)*\n  * *Use:* Shows you handle two things at once in a lively, friendly way.\n  * *Example:* \"I juggle part-time work and evening classes most weeks.\"\n* **4. I balance my time between [A] and [B]** *(Semi-Formal / Structured)*\n  * *Use:* Ideal for neat writing or calm speaking when explaining how you divide your hours.\n  * *Example:* \"I balance my time between coursework and practical skill practice.\"\n* **5. My weekly schedule usually revolves around...** *(Semi-Formal / Clear)*\n  * *Use:* Helpful for describing what anchors your week.\n  * *Example:* \"My weekly schedule usually revolves around morning study sessions and afternoon meetings.\"\n* **6. After a long day, I wind down by...** *(Everyday / Informal-to-Neutral)*\n  * *Use:* Natural way to talk about relaxing after work or study.\n  * *Example:* \"After a long day, I wind down by going for a slow walk.\""
+          "body": "* **1. I'm really into...** *(Informal / Conversational)*\n  * *Use:* Warm, enthusiastic way to tell a friend or classmate what you love doing.\n  * *Example:* \"I'm really into nature photography and weekend hiking.\"\n* **2. In my spare time, I enjoy...** *(Clear / Semi-Formal)*\n  * *Use:* Clean, natural opener for IELTS Speaking or a short personal bio.\n  * *Example:* \"In my spare time, I enjoy reading historical stories and cycling.\"\n* **3. I try to make time for... on a regular basis.** *(Semi-Formal / Structured)*\n  * *Use:* Shows consistency and healthy habits in a polished, simple way.\n  * *Example:* \"I try to make time for light exercise on a regular basis.\"\n* **4. It really helps me clear my head.** *(Everyday / Conversational-to-Neutral)*\n  * *Use:* Explains the mental benefit of a hobby in natural spoken English.\n  * *Example:* \"Going for a brisk walk after study really helps me clear my head.\"\n* **5. It's a great way to stay active and relieve stress.** *(Semi-Formal / Clear)*\n  * *Use:* Connects physical movement with well-being in clean, balanced English.\n  * *Example:* \"Playing badminton with friends is a great way to stay active and relieve stress.\"\n* **6. I'd love to take up...** *(Neutral-to-Semi-Formal)*\n  * *Use:* Natural phrasal verb meaning 'to start a new hobby or activity'.\n  * *Example:* \"I'd love to take up pottery or watercolor painting this summer.\""
         },
         {
-          "id": "m2-les-quiz-1",
+          "id": "m3-les-quiz-1",
           "type": "quiz",
-          "title": "Quick Register & Chunk Check",
+          "title": "Quick Register & Hobby Chunk Check",
           "icon": "HelpCircle",
           "enabled": true,
           "is_active": true,
           "questions": [
             {
-              "id": "m2-les-q1",
+              "id": "m3-les-q1",
               "type": "multiple_choice",
-              "question": "Which phrasing is more natural for a friendly chat with a classmate about handling two tasks at once?",
+              "question": "Which opener sounds warmer and more casual when chatting with a new friend about your hobbies?",
               "options": [
-                "I juggle part-time work and study tasks during the week.",
-                "My weekly schedule usually revolves around a close-knit family.",
-                "I'm originally from a long day of study."
+                "I'm really into acoustic music and weekend cycling.",
+                "I balance my time between acoustic music and hometown.",
+                "I'm originally from weekend cycling."
               ],
-              "correct_answer": "I juggle part-time work and study tasks during the week.",
-              "explanation": "'I juggle [A] and [B]' is a natural, lively everyday chunk for handling two commitments at once."
+              "correct_answer": "I'm really into acoustic music and weekend cycling.",
+              "explanation": "'I'm really into...' is a friendly, natural everyday phrase for sharing what you enjoy."
             },
             {
-              "id": "m2-les-q2",
+              "id": "m3-les-q2",
               "type": "multiple_choice",
-              "question": "Which chunk is cleaner and slightly more formal for a short study note or structured answer?",
+              "question": "What does the phrasal verb 'take up' mean in 'I'd love to take up swimming'?",
               "options": [
-                "I balance my time between reading practice and writing tasks.",
-                "After a long day, I wind down by my hometown.",
-                "I'm currently working on a close-knit routine."
+                "To stop doing an activity forever",
+                "To start learning or doing a new hobby or sport",
+                "To watch a sport on television"
               ],
-              "correct_answer": "I balance my time between reading practice and writing tasks.",
-              "explanation": "'I balance my time between [A] and [B]' gives a clear, organized structure suited to slightly more formal notes and answers."
+              "correct_answer": "To start learning or doing a new hobby or sport",
+              "explanation": "'Take up' is a classic, high-frequency English chunk for starting a new hobby or sport."
             },
             {
-              "id": "m2-les-q3",
+              "id": "m3-les-q3",
               "type": "true_false_not_given",
-              "question": "'After a long day, I wind down by...' means 'After a long day, I relax and slow down.'",
+              "question": "'It really helps me clear my head' means the activity makes you feel confused.",
               "options": [
                 "True",
                 "False",
                 "Not Given"
               ],
-              "correct_answer": "True",
-              "explanation": "True—to 'wind down' means to gradually relax after busy work or study."
+              "correct_answer": "False",
+              "explanation": "False—'clear my head' means to remove stress and think calmly and clearly again."
+            },
+            {
+              "id": "m3-les-q4",
+              "type": "multiple_choice",
+              "question": "Which sentence sounds slightly more formal and structured for an IELTS Part 1 answer?",
+              "options": [
+                "In my spare time, I enjoy swimming because it's a great way to stay active and relieve stress.",
+                "Yeah, I'm super into swimming and stuff.",
+                "After a long day, I wind down by my close-knit family."
+              ],
+              "correct_answer": "In my spare time, I enjoy swimming because it's a great way to stay active and relieve stress.",
+              "explanation": "Pairing 'In my spare time, I enjoy...' with 'it's a great way to stay active and relieve stress' creates a clean, natural Band 6+ sentence."
             }
           ]
         },
         {
-          "id": "m2-les-apply-1",
+          "id": "m3-les-apply-1",
           "type": "question",
-          "title": "Guided Pair Practice (Casual vs. Clear)",
+          "title": "Guided Pair Practice (Casual vs. Structured)",
           "icon": "PenTool",
           "enabled": true,
           "is_active": true,
           "question_type": "open_ended",
-          "prompt": "Write two short sentences on the same work/study topic: first using 'I juggle...' or 'After a long day, I wind down by...', and second using 'My main focus at the moment is...' or 'I balance my time between...'.",
+          "prompt": "Write two short sentences about a hobby you like: first in a casual friend tone using 'I'm really into...' or 'It really helps me clear my head', and second in a clear IELTS tone using 'In my spare time, I enjoy...' or 'I'd love to take up...'.",
           "options": [],
           "correct_answer": "",
-          "sample_answer": "After a long day, I wind down by listening to soft music. My main focus at the moment is practicing clear sentences for IELTS."
+          "sample_answer": "I'm really into brisk evening walks because they really help me clear my head. In my spare time, I also enjoy reading, and I'd love to take up photography soon."
         }
       ]
     },
     "listening": {
       "blocks": [
         {
-          "id": "m2-lis-intro-1",
+          "id": "m3-lis-intro-1",
           "type": "text",
-          "title": "Stage 3: Listening (Paired with Reading) — Nima's Study & Work Week",
+          "title": "Stage 3: Listening (Paired with Reading) — Leila's Weekend Hobbies",
           "icon": "Headphones",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m2-sb-lis-pair",
+          "sidebarBlockId": "m3-sb-lis-pair",
           "rowEmptyMode": "full",
-          "body": "In this module, **Listening and Reading work together as a pair** around **Nima**, a student who also does part-time design work.\n\nFirst, listen to Nima's spoken update. Pay attention to how he speaks in a friendly, natural way about his weekly schedule and how he relaxes."
+          "body": "**Listening and Reading form a connected pair** around **Leila**, who loves simple creative and outdoor hobbies.\n\nFirst, listen to Leila talking casually to a friend about what she does on weekends and why staying active matters to her."
         },
         {
-          "id": "m2-lis-audio-1",
+          "id": "m3-lis-audio-1",
           "type": "audio",
-          "title": "Core Audio: Nima Talks About His Routine",
+          "title": "Core Audio: Leila Talks About Her Free Time",
           "icon": "Volume2",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m2-sb-lis-notes",
+          "sidebarBlockId": "m3-sb-lis-notes",
           "rowEmptyMode": "full",
           "audioUrl": "",
           "transcriptUnlockedByDefault": true,
-          "transcript": "Hey, so right now my weekly schedule usually revolves around morning classes and a few afternoon hours of freelance design. I juggle my university assignments and small client tasks, which keeps my week pretty lively. I'm currently working on a short research project for one of my courses. After a long day, I wind down by making tea and taking a twenty-minute walk outside without my phone. On weekends, I catch up on rest and prepare a simple plan for Monday."
+          "transcript": "Honestly, on weekends I'm really into two simple things: morning cycling and sketching in my notebook. I try to make time for cycling on a regular basis because sitting at a desk all week makes me feel tired. Riding my bike in the park really helps me clear my head and stay active. Then in the afternoon, I sit at a quiet cafe and draw whatever catches my eye. Next month, I'd love to take up a beginner pottery class just to try something new with my hands."
         },
         {
-          "id": "m2-lis-quiz-1",
+          "id": "m3-lis-quiz-1",
           "type": "quiz",
           "title": "Listening Comprehension Check",
           "icon": "CheckCircle",
@@ -202,46 +214,46 @@
           "is_active": true,
           "questions": [
             {
-              "id": "m2-lis-q1",
+              "id": "m3-lis-q1",
               "type": "multiple_choice",
-              "question": "What does Nima do in the afternoons on many days?",
+              "question": "What two weekend activities is Leila really into?",
               "options": [
-                "Freelance design work",
-                "Teaching at a language school",
-                "Working in a bookshop"
+                "Morning cycling and sketching",
+                "Swimming and cooking",
+                "Running marathons and painting walls"
               ],
-              "correct_answer": "Freelance design work",
-              "explanation": "Nima says his weekly schedule usually revolves around morning classes and afternoon hours of freelance design."
+              "correct_answer": "Morning cycling and sketching",
+              "explanation": "Leila says she is really into 'morning cycling and sketching in my notebook'."
             },
             {
-              "id": "m2-lis-q2",
+              "id": "m3-lis-q2",
               "type": "multiple_choice",
-              "question": "How does Nima wind down after a long day?",
+              "question": "Why does Leila make time for cycling regularly?",
               "options": [
-                "By watching long movies until midnight",
-                "By making tea and taking a 20-minute walk outside without his phone",
-                "By answering work emails late at night"
+                "Because she wants to win a race",
+                "Because sitting at a desk all week makes her tired, and cycling helps clear her head",
+                "Because her office is ten kilometers away"
               ],
-              "correct_answer": "By making tea and taking a 20-minute walk outside without his phone",
-              "explanation": "He explains that making tea and walking without his phone helps him relax after a busy day."
+              "correct_answer": "Because sitting at a desk all week makes her tired, and cycling helps clear her head",
+              "explanation": "She explains that desk work makes her feel tired, while cycling clears her head and keeps her active."
             },
             {
-              "id": "m2-lis-q3",
+              "id": "m3-lis-q3",
               "type": "true_false_not_given",
-              "question": "Nima has classes every evening from 6 to 9 p.m.",
+              "question": "Leila has already been taking pottery classes for two years.",
               "options": [
                 "True",
                 "False",
                 "Not Given"
               ],
-              "correct_answer": "Not Given",
-              "explanation": "Not Given—the audio mentions morning classes and afternoon freelance work, with no evening class hours mentioned."
+              "correct_answer": "False",
+              "explanation": "False—she says next month she would love to take up a beginner pottery class to try something new."
             },
             {
-              "id": "m2-lis-q4",
+              "id": "m3-lis-q4",
               "type": "short_answer",
-              "question": "What is one thing Nima does on weekends to get ready for the new week?",
-              "sample_answer": "He catches up on rest and makes a simple plan for Monday."
+              "question": "Where does Leila usually go in the afternoon to sketch?",
+              "sample_answer": "She sits at a quiet cafe."
             }
           ]
         }
@@ -250,31 +262,31 @@
     "reading": {
       "blocks": [
         {
-          "id": "m2-read-intro-1",
+          "id": "m3-read-intro-1",
           "type": "text",
-          "title": "Stage 4: Reading (Paired with Listening) — Nima's Study Note",
+          "title": "Stage 4: Reading (Paired with Listening) — Leila's Leisure Profile",
           "icon": "FileText",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m2-sb-read-pair",
+          "sidebarBlockId": "m3-sb-read-pair",
           "rowEmptyMode": "full",
-          "body": "Now read a short, slightly more formal study note about **the exact same topic and person (Nima)**. Compare how a casual spoken update in Listening turns into a neat, clear written summary in Reading."
+          "body": "Now read a clean, semi-formal profile describing **Leila's exact same hobbies**. Notice how casual spoken phrases from Stage 3 become smooth written expressions here."
         },
         {
-          "id": "m2-read-passage-1",
+          "id": "m3-read-passage-1",
           "type": "text",
-          "title": "Reading Passage: Organizing Study & Part-Time Work",
+          "title": "Reading Passage: Balancing Desk Work with Active & Creative Hobbies",
           "icon": "Book",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m2-sb-read-register",
+          "sidebarBlockId": "m3-sb-read-register",
           "rowEmptyMode": "full",
-          "body": "Nima's **weekly schedule usually revolves around** morning lectures and flexible afternoon design tasks. Rather than letting his workload feel overwhelming, he **balances his time between** coursework and freelance projects.\n\n**His main focus at the moment is** completing a short course project while keeping his daily routine realistic. Instead of working late into the night, he **winds down** after a busy day with a calm walk and tea, which helps him stay steady throughout the week."
+          "body": "**In her spare time, Leila enjoys** two complementary activities: outdoor cycling and observational sketching. Because she spends most weekdays working at a desk, she **tries to make time for** cycling **on a regular basis**, noting that **it is a great way to stay active and relieve stress**.\n\nLater in the day, she often visits a quiet cafe to sketch scenes from everyday life, which allows her to slow down and recharge creatively. Looking ahead to next month, **she would love to take up** a beginner pottery class so she can explore a new hands-on craft."
         },
         {
-          "id": "m2-read-quiz-1",
+          "id": "m3-read-quiz-1",
           "type": "quiz",
           "title": "Reading & Paired-Skill Check",
           "icon": "CheckSquare",
@@ -282,46 +294,58 @@
           "is_active": true,
           "questions": [
             {
-              "id": "m2-read-q1",
+              "id": "m3-read-q1",
               "type": "true_false_not_given",
-              "question": "The reading passage says Nima prefers to study late into the night every day.",
+              "question": "Leila's two hobbies are both indoor computer activities.",
               "options": [
                 "True",
                 "False",
                 "Not Given"
               ],
               "correct_answer": "False",
-              "explanation": "False—the text says he avoids working late into the night and winds down with a calm walk and tea."
+              "explanation": "False—one is outdoor cycling and the other is sketching in a notebook."
             },
             {
-              "id": "m2-read-q2",
+              "id": "m3-read-q2",
               "type": "multiple_choice",
-              "question": "Compare Listening and Reading: how is Nima's handling of two commitments expressed in the reading note?",
+              "question": "Compare Listening and Reading: how is 'I'm really into' expressed in the semi-formal reading profile?",
               "options": [
-                "He balances his time between coursework and freelance projects.",
-                "He gives up freelance design completely.",
-                "He studies all weekend without resting."
+                "In her spare time, Leila enjoys",
+                "Looking ahead to next month",
+                "spends most weekdays"
               ],
-              "correct_answer": "He balances his time between coursework and freelance projects.",
-              "explanation": "In Listening he said 'I juggle...', and in the slightly more formal Reading note this becomes 'balances his time between...'."
+              "correct_answer": "In her spare time, Leila enjoys",
+              "explanation": "'In her spare time, Leila enjoys...' is the clean written equivalent of the casual spoken 'I'm really into...'."
             },
             {
-              "id": "m2-read-q3",
+              "id": "m3-read-q3",
               "type": "multiple_choice",
-              "question": "Which phrase in the reading passage has a similar meaning to 'I'm currently working on' from the listening?",
+              "question": "Which phrase in the passage replaces 'helps me clear my head' from the listening?",
               "options": [
-                "His main focus at the moment is",
-                "throughout the week",
-                "a calm walk"
+                "it is a great way to stay active and relieve stress",
+                "scenes from everyday life",
+                "a beginner pottery class"
               ],
-              "correct_answer": "His main focus at the moment is",
-              "explanation": "Both express what Nima is concentrating on right now in his studies."
+              "correct_answer": "it is a great way to stay active and relieve stress",
+              "explanation": "Both explain how cycling refreshes her body and mind."
             },
             {
-              "id": "m2-read-q4",
+              "id": "m3-read-q4",
+              "type": "true_false_not_given",
+              "question": "Leila plans to sell her pottery online next year.",
+              "options": [
+                "True",
+                "False",
+                "Not Given"
+              ],
+              "correct_answer": "Not Given",
+              "explanation": "Not Given—the passage only mentions she wants to take a beginner class to explore a new hands-on craft."
+            },
+            {
+              "id": "m3-read-q5",
               "type": "short_answer",
-              "question": "Why does winding down after a busy day help Nima according to the passage?",
-              "sample_answer": "It helps him stay steady throughout the week."
+              "question": "Why does Leila want to take a beginner pottery class next month?",
+              "sample_answer": "She wants to try something new and explore a hands-on craft."
             }
           ]
         }
@@ -330,54 +354,58 @@
     "writing": {
       "blocks": [
         {
-          "id": "m2-wrt-task-1",
+          "id": "m3-wrt-task-1",
           "type": "writing",
-          "title": "Stage 5 — Task 1 (Paired with Speaking): Describe Your Work, Studies & Routine (85–115 Words)",
+          "title": "Stage 5 — Task 1 (Paired with Speaking): Your Free Time & Hobbies (90–120 Words)",
           "icon": "Edit",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m2-sb-wrt-register",
+          "sidebarBlockId": "m3-sb-wrt-register",
           "rowEmptyMode": "full",
-          "minWordCount": 85,
-          "maxWordCount": 130,
-          "prompt": "Writing and Speaking are paired on this same routine topic. First, write a clear, friendly paragraph (about 85–115 words) about your work, studies, and weekly routine—then you will use these same ideas in Speaking.\n\nYou can adapt this simple guide:\n\"At the moment, my main focus is [your main study or work focus]. My weekly schedule usually revolves around [your main weekly activities], and I balance my time between [Activity A] and [Activity B]. On busy days, I try to keep my plans simple so I don't feel rushed. After a long day, I wind down by [your relaxing habit]. This routine helps me [positive result].\"",
-          "guidance": "Write 85–115 clear words using at least 3 chunks from Stage 2. Keep sentences simple and natural."
+          "minWordCount": 90,
+          "maxWordCount": 135,
+          "prompt": "Writing and Speaking are paired on this same leisure topic. Write a clear, natural paragraph (90–120 words) about how you spend your free time—then you will use these exact ideas in Speaking.\n\nUse or adapt this friendly guide:\n\"In my spare time, I enjoy [Hobby 1] and [Hobby 2]. Because my weekdays can be busy, I try to make time for [one active or relaxing habit] on a regular basis. For me, [this activity] is a great way to stay active and relieve stress, and it really helps me clear my head. When I want something quieter, I usually [quiet indoor habit]. In the near future, I'd love to take up [new hobby or skill] because [simple reason].\"",
+          "guidance": "Write 90–120 clear words using at least 3 chunks from Stage 2. Keep sentences smooth and connected."
         },
         {
-          "id": "m2-wrt-task-2",
+          "id": "m3-wrt-task-2",
           "type": "quiz",
-          "title": "Stage 5 — Task 2: Routine & Tone Completion",
+          "title": "Stage 5 — Task 2: Hobby & Register Completion",
           "icon": "Puzzle",
           "enabled": true,
           "is_active": true,
           "questions": [
             {
-              "id": "m2-wrt-q1",
+              "id": "m3-wrt-q1",
               "type": "fill_in_the_blanks",
-              "question": "Complete Nima's short routine note by filling in the missing phrases from the word bank:",
-              "textWithBlanks": "Right now, my [main focus at the moment] is finishing my weekly assignments. My [weekly schedule usually revolves around] morning study and short afternoon tasks. I [balance my time between] focused work and rest, and after a long day I [wind down] with a quiet walk.",
+              "question": "Complete this short leisure paragraph using the best chunks from the word bank:",
+              "textWithBlanks": "[In my spare time, I enjoy] playing table tennis and listening to podcasts. I [try to make time for] a match with my brother [on a regular basis] because [it's a great way to stay active and relieve stress]. Next year, [I'd love to take up] acoustic guitar.",
               "acceptableAnswers": [
                 [
-                  "main focus at the moment"
+                  "In my spare time, I enjoy"
                 ],
                 [
-                  "weekly schedule usually revolves around"
+                  "try to make time for"
                 ],
                 [
-                  "balance my time between"
+                  "on a regular basis"
                 ],
                 [
-                  "wind down"
+                  "it's a great way to stay active and relieve stress"
+                ],
+                [
+                  "I'd love to take up"
                 ]
               ],
               "wordBank": [
-                "main focus at the moment",
-                "weekly schedule usually revolves around",
-                "balance my time between",
-                "wind down",
-                "originally from",
-                "close-knit"
+                "In my spare time, I enjoy",
+                "try to make time for",
+                "on a regular basis",
+                "it's a great way to stay active and relieve stress",
+                "I'd love to take up",
+                "I'm originally from",
+                "juggle work and"
               ],
               "caseSensitive": false
             }
@@ -388,144 +416,144 @@
     "speaking": {
       "blocks": [
         {
-          "id": "m2-spk-shadow-1",
+          "id": "m3-spk-shadow-1",
           "type": "text",
-          "title": "Stage 6 — Task 1: Shadowing Practice — Chunks & Connected Sentences",
+          "title": "Stage 6 — Task 1: Shadowing Practice — Hobby Chunks & Natural Rhythm",
           "icon": "Mic",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m2-sb-spk-shadow",
+          "sidebarBlockId": "m3-sb-spk-shadow",
           "rowEmptyMode": "full",
           "hasStudentResponseInput": true,
           "studentResponseType": "voice",
           "allowStudentVoiceResponse": true,
-          "body": "**How to Shadow:** Read/repeat each line out loud right after the model (or right after listening to yourself once), matching the natural rhythm and stressing the **BOLD** words smoothly:\n\n1. Chunk shadow (Casual): \"I'm **CUR-RENT-LY** working on a **NEW** project.\"\n2. Chunk shadow (Clear/Formal): \"My **MAIN FO-CUS** at the moment is **STEAD-Y** progress.\"\n3. Sentence shadow (Routine): \"My **WEEK-LY** schedule usually revolves around **MORN-ING** study and **SHOR-TER** tasks.\"\n4. Sentence shadow (Relaxing): \"After a **LONG** day, I **WIND DOWN** with a **QUI-ET** walk.\""
+          "body": "**How to Shadow:** Repeat each chunk and sentence out loud right after the model rhythm, emphasizing the **BOLD** stress words naturally:\n\n1. Chunk shadow (Casual): \"I'm **REAL-LY IN-TO** weekend **CY-CLING**.\"\n2. Chunk shadow (Clear/IELTS): \"In my **SPARE TIME**, I en-**JOY** reading and **WALK-ING**.\"\n3. Sentence shadow (Benefit): \"It's a **GREAT WAY** to stay **AC-TIVE** and re-**LIEVE STRESS**.\"\n4. Sentence shadow (Future hobby): \"Next **SUM-MER**, I'd **LOVE** to **TAKE UP** swim-**MING**.\""
         },
         {
-          "id": "m2-spk-pair-1",
+          "id": "m3-spk-pair-1",
           "type": "text",
-          "title": "Stage 6 — Task 2 (Paired with Writing): Speaking About Your Routine",
+          "title": "Stage 6 — Task 2 (Paired with Writing): IELTS Speaking Part 1 — Free Time & Hobbies",
           "icon": "Radio",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m2-sb-spk-register",
+          "sidebarBlockId": "m3-sb-spk-register",
           "rowEmptyMode": "full",
           "hasStudentResponseInput": true,
           "studentResponseType": "voice",
           "allowStudentVoiceResponse": true,
-          "body": "Using the ideas you wrote in Stage 5—but speaking naturally like a friendly conversation—record a 35–50 second answer covering these points:\n\n* What is your main focus in work or studies right now?\n* How do you balance your time during a typical week?\n* How do you wind down after a busy day?"
+          "body": "Using the ideas you prepared in Stage 5—without reading word for word—record a calm 40–55 second answer covering these three IELTS Part 1 questions:\n\n* What do you enjoy doing in your spare time?\n* How does your favorite hobby help you feel better after a busy week?\n* Is there any new hobby or sport you would like to take up in the future?"
         },
         {
-          "id": "m2-spk-pair-2",
+          "id": "m3-spk-pair-2",
           "type": "text",
-          "title": "Stage 6 — Task 3: Quick Shift — Friend vs. Study Advisor",
+          "title": "Stage 6 — Task 3: Register Switch — Chatting with a Friend vs. Interview Answer",
           "icon": "Award",
           "enabled": true,
           "is_active": true,
           "hasStudentResponseInput": true,
           "studentResponseType": "voice",
           "allowStudentVoiceResponse": true,
-          "body": "Record two short spoken replies (15–20 seconds each) on the same routine:\n\n* **To a close friend (casual):** \"How's your week going with work and study?\"\n* **To a study advisor (clear & polite):** \"How do you organize your weekly study routine?\""
+          "body": "Record two short replies (15–20 seconds each) about the same hobby:\n\n* **Casual reply to a friend:** \"Hey! What are you up to this weekend to relax?\"\n* **Clear IELTS-style reply:** \"Why do you think having a regular hobby is important for busy people?\""
         }
       ]
     },
     "sidebarBlocks": {
       "warm_up": [
         {
-          "id": "m2-sb-wu-framing",
-          "parentMainBlockId": "m2-wu-intro-1",
-          "title": "Module 2 Focus (Prep 1 — Step 2 of 18)",
+          "id": "m3-sb-wu-framing",
+          "parentMainBlockId": "m3-wu-intro-1",
+          "title": "Module 3 Focus (Prep 1 — Step 3 of 18)",
           "icon": "Sparkles",
-          "body": "You do not need complex words to talk about work, study, and daily habits. Simple, accurate sentences with clear rhythm build real IELTS confidence."
+          "body": "Simple hobbies make the best answers. Focus on **what** you do, **how often** you do it, and **how it makes you feel**."
         },
         {
-          "id": "m2-sb-wu-tip",
-          "parentMainBlockId": "m2-wu-q1",
-          "title": "Warm-up Tip: Keep It Real",
+          "id": "m3-sb-wu-tip",
+          "parentMainBlockId": "m3-wu-q1",
+          "title": "Warm-up Tip: Add One 'Because'",
           "icon": "Lightbulb",
-          "body": "Start with 1–2 honest facts about your real week. You don't need to invent a 'perfect' schedule—real routines are easiest to describe."
+          "body": "Whenever you name a hobby, add **because...** right after it. That single word turns a short phrase into a complete IELTS sentence."
         }
       ],
       "lesson": [
         {
-          "id": "m2-sb-les-register",
-          "parentMainBlockId": "m2-les-core-1",
-          "title": "Informal vs. Slightly Formal",
+          "id": "m3-sb-les-register",
+          "parentMainBlockId": "m3-les-core-1",
+          "title": "Informal vs. Semi-Formal",
           "icon": "Sliders",
-          "body": "* **Informal / Chat:** *I juggle...*, *I'm currently working on...*\n* **Clear / Semi-Formal:** *I balance my time between...*, *My main focus at the moment is...*"
+          "body": "* **Casual / Friend:** *I'm really into...*, *It really helps me clear my head.*\n* **Clear / Semi-Formal:** *In my spare time, I enjoy...*, *It's a great way to stay active and relieve stress.*"
         },
         {
-          "id": "m2-sb-les-chunks",
-          "parentMainBlockId": "m2-les-chunks-1",
-          "title": "No Overlap with Module 1",
+          "id": "m3-sb-les-chunks",
+          "parentMainBlockId": "m3-les-chunks-1",
+          "title": "Fresh Vocabulary (No Overlap)",
           "icon": "Layers",
-          "body": "Module 1 focused on **hometown, family & basic intro**. Module 2 gives you **6 fresh chunks** specifically for **work, studies, schedule & winding down**."
+          "body": "Module 1 covered **home & family**, Module 2 covered **work & schedule**, and Module 3 gives you **6 fresh chunks** for **hobbies, stress relief & trying new activities**."
         }
       ],
       "listening": [
         {
-          "id": "m2-sb-lis-pair",
-          "parentMainBlockId": "m2-lis-intro-1",
+          "id": "m3-sb-lis-pair",
+          "parentMainBlockId": "m3-lis-intro-1",
           "title": "Paired Skills: Listening + Reading",
           "icon": "Link2",
-          "body": "Both Listening and Reading follow **Nima's routine**. Hearing the idea first makes reading the short note in Stage 4 much easier and faster."
+          "body": "Both stages tell **Leila's hobby story**. Listening gives you her natural casual voice; Reading shows the same ideas in clean written form."
         },
         {
-          "id": "m2-sb-lis-notes",
-          "parentMainBlockId": "m2-lis-audio-1",
+          "id": "m3-sb-lis-notes",
+          "parentMainBlockId": "m3-lis-audio-1",
           "title": "Quick Note Keywords",
           "icon": "FileEdit",
-          "body": "Catch 3 quick anchors as you listen:\n`Morning classes + afternoon design → Wind down: tea & walk → Weekend: rest & plan`"
+          "body": "Catch 3 quick anchors:\n`Morning: cycling (clears head) → Afternoon: cafe sketching → Next month: pottery`"
         }
       ],
       "reading": [
         {
-          "id": "m2-sb-read-pair",
-          "parentMainBlockId": "m2-read-intro-1",
-          "title": "Same Topic, Slightly More Formal",
+          "id": "m3-sb-read-pair",
+          "parentMainBlockId": "m3-read-intro-1",
+          "title": "Spoken vs. Written Shift",
           "icon": "BookOpenCheck",
-          "body": "Notice how Nima's spoken *'I juggle...'* becomes *'balances his time between'* in the short reading note."
+          "body": "*Spoken (Stage 3):* 'I'm really into...' / 'clear my head'\n*Written (Stage 4):* 'In her spare time, Leila enjoys...' / 'stay active and relieve stress'"
         },
         {
-          "id": "m2-sb-read-register",
-          "parentMainBlockId": "m2-read-passage-1",
-          "title": "Spot the Tone Shift",
+          "id": "m3-sb-read-register",
+          "parentMainBlockId": "m3-read-passage-1",
+          "title": "Spot the Connector",
           "icon": "Search",
-          "body": "*Spoken:* 'keeps my week pretty lively'\n*Written note:* 'helps him stay steady throughout the week'"
+          "body": "Notice **Because** and **so she can** in the passage—these simple connectors link a hobby to its purpose."
         }
       ],
       "writing": [
         {
-          "id": "m2-sb-wrt-register",
-          "parentMainBlockId": "m2-wrt-task-1",
+          "id": "m3-sb-wrt-register",
+          "parentMainBlockId": "m3-wrt-task-1",
           "title": "Paired Skills: Writing + Speaking",
           "icon": "ArrowLeftRight",
-          "body": "Use the sentences you draft here as your idea bank for **Stage 6 Speaking**—then say them out loud without reading word for word."
+          "body": "Draft your free-time paragraph here first, then use the same 3 points naturally when you record your voice in **Stage 6**."
         },
         {
-          "id": "m2-sb-wrt-checklist",
-          "parentMainBlockId": "m2-wrt-task-2",
-          "title": "Quick Check Before Moving On",
+          "id": "m3-sb-wrt-checklist",
+          "parentMainBlockId": "m3-wrt-task-2",
+          "title": "Quick Check (90–120 Words)",
           "icon": "CheckCircle2",
-          "body": "* ~85–115 words?\n* At least 3 Module 2 chunks used?\n* Clear contrast between busy work/study and winding down?"
+          "body": "* 90–120 clear words?\n* At least 3 Module 3 chunks included?\n* Did you explain *why* you enjoy the activity?"
         }
       ],
       "speaking": [
         {
-          "id": "m2-sb-spk-shadow",
-          "parentMainBlockId": "m2-spk-shadow-1",
-          "title": "Shadowing Rule (Repeat & Match)",
+          "id": "m3-sb-spk-shadow",
+          "parentMainBlockId": "m3-spk-shadow-1",
+          "title": "Shadowing Tip: Stress + Pause",
           "icon": "Mic",
-          "body": "Repeat the phrase out loud right away—aim for **clear stress** on key words rather than speaking fast."
+          "body": "Give **SPARE TIME**, **REG-u-lar BA-sis**, and **TAKE UP** clear vocal stress, and pause briefly after commas."
         },
         {
-          "id": "m2-sb-spk-register",
-          "parentMainBlockId": "m2-spk-pair-1",
-          "title": "Matching Tone to Listener",
+          "id": "m3-sb-spk-register",
+          "parentMainBlockId": "m3-spk-pair-1",
+          "title": "Natural Speaking Flow",
           "icon": "MessageSquare",
-          "body": "With a friend, keep it warm and relaxed (*'I juggle...'*). In a study chat or interview, keep it steady and clear (*'My main focus...'*)."
+          "body": "Don't memorize sentences—just glance at three keywords (e.g., *walking — relieves stress — photography*) and talk naturally."
         }
       ]
     }
