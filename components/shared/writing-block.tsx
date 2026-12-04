@@ -54,25 +54,20 @@ export function WritingBlockEditor({ block, onChange }: WritingBlockEditorProps)
         </label>
       </div>
       <label className="block text-xs text-stone-500">
-        Guidance / model answer notes (optional)
+        Guidance / Instruction
         <TiptapEditor
           value={block.guidance || ""}
           onChange={(guidance) => onChange({ guidance })}
-          placeholder="Private guidance for evaluation or a model answer..."
-          ariaLabel="Writing guidance or model answer notes"
+          placeholder="Add guidance or instructions for the student..."
+          ariaLabel="Writing guidance or instruction"
         />
       </label>
-      <div className="rounded border border-border bg-background/50 p-3">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-400">Student preview</p>
-        {block.prompt.trim() ? <MarkdownContent value={block.prompt} className="text-sm leading-relaxed text-stone-300" /> : <p className="text-sm text-stone-500">Add instructions to preview this writing task.</p>}
-        <WritingBlockRenderer block={block} value="" isPreview />
-      </div>
     </div>
   );
 }
 
 export interface WritingBlockRendererProps {
-  block: Pick<WritingContentBlock, "id" | "prompt" | "minWordCount" | "maxWordCount">;
+  block: Pick<WritingContentBlock, "id" | "prompt" | "guidance" | "minWordCount" | "maxWordCount">;
   value?: string;
   onChange?: (value: string) => void;
   isPreview?: boolean;
@@ -103,6 +98,7 @@ export function WritingBlockRenderer({ block, value = "", onChange, isPreview = 
   return (
     <div className={`mt-4 space-y-2 ${className}`}>
       {showPrompt && block.prompt.trim() && <MarkdownContent value={block.prompt} className="text-sm leading-relaxed text-stone-300" />}
+      {block.guidance?.trim() && <MarkdownContent value={block.guidance} className="text-sm leading-relaxed text-stone-300" />}
       <div className="relative">
         <textarea
           ref={textareaRef}

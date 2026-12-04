@@ -64,6 +64,7 @@ const BLOCK_PICKER_OPTIONS: {
   { type: "image", label: "Image", description: "Show an image with an optional caption.", icon: Image },
   { type: "resource", label: "Resource", description: "Link a document or external learning resource.", icon: FileText },
   { type: "quiz", label: "Quiz", description: "Create an exercise with questions and answer keys.", icon: CircleHelp },
+  { type: "fill-in-the-blanks", label: "Fill in the Blanks", description: "Create a standalone cloze exercise with answers and an optional word bank.", icon: CircleHelp },
   { type: "writing", label: "Writing", description: "Set a writing task with guidance and word-count limits.", icon: PenLine },
 ];
 
