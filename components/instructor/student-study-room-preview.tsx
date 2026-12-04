@@ -129,7 +129,7 @@ export function StudentStudyRoomPreview({
               {block.type === "fill-in-the-blanks" && <FillInBlanksMarkdown blockId={block.id} text={block.textWithBlanks} acceptableAnswers={block.acceptableAnswers} wordBank={block.wordBank} caseSensitive={block.caseSensitive} values={{}} readOnly className="text-sm leading-relaxed text-stone-300" />}
               {block.type === "question" && <ExerciseQuestions mode="interactive" questions={[{ id: block.id, type: block.question_type === "open_ended" ? "short_answer" : "multiple_choice", prompt: block.prompt || "", options: block.options, correct_answer: block.correct_answer, sample_answer: block.sample_answer }]} readOnly />}
               {block.type === "quiz" && <ExerciseQuestions mode="interactive" questions={block.questions} readOnly />}
-              {block.type === "writing" && <WritingBlockRenderer block={block} isPreview />}
+              {block.type === "writing" && <WritingBlockRenderer block={block} isPreview showPrompt />}
             </article>
           );
 

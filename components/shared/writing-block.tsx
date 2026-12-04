@@ -76,6 +76,7 @@ export interface WritingBlockRendererProps {
   value?: string;
   onChange?: (value: string) => void;
   isPreview?: boolean;
+  showPrompt?: boolean;
   readOnly?: boolean;
   className?: string;
 }
@@ -85,7 +86,7 @@ function countWords(value: string) {
   return trimmed ? trimmed.split(/\s+/).length : 0;
 }
 
-export function WritingBlockRenderer({ block, value = "", onChange, isPreview = false, readOnly = false, className = "" }: WritingBlockRendererProps) {
+export function WritingBlockRenderer({ block, value = "", onChange, isPreview = false, showPrompt = !isPreview, readOnly = false, className = "" }: WritingBlockRendererProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const wordCount = countWords(value);
   const characterCount = value.length;
@@ -101,7 +102,7 @@ export function WritingBlockRenderer({ block, value = "", onChange, isPreview = 
 
   return (
     <div className={`mt-4 space-y-2 ${className}`}>
-      {!isPreview && block.prompt.trim() && <MarkdownContent value={block.prompt} className="text-sm leading-relaxed text-stone-300" />}
+      {showPrompt && block.prompt.trim() && <MarkdownContent value={block.prompt} className="text-sm leading-relaxed text-stone-300" />}
       <div className="relative">
         <textarea
           ref={textareaRef}

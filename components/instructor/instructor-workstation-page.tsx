@@ -4537,7 +4537,7 @@ export default function InstructorWorkstationPage({
           {block.type === "resource" && block.resourceUrl && <a href={block.resourceUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded border border-amber-500/40 bg-amber-500/20 p-3 text-sm text-amber-400 hover:border-amber-500/40">Open document{block.description ? `: ${block.description}` : ""}</a>}
           {block.type === "question" && <ExerciseQuestions mode="interactive" questions={[{ id: block.id, type: block.question_type === "open_ended" ? "short_answer" : "multiple_choice", prompt: block.prompt || "", options: block.options, correct_answer: block.correct_answer, sample_answer: block.sample_answer }]} readOnly />}
           {block.type === "quiz" && <ExerciseQuestions mode="interactive" questions={block.questions || []} readOnly />}
-          {block.type === "writing" && <WritingBlockRenderer block={block} isPreview />}
+          {block.type === "writing" && <WritingBlockRenderer block={block} isPreview showPrompt />}
         </article>
         );
         return {
