@@ -65,6 +65,7 @@ import { DEFAULT_BANNER_IMAGE_URL, getBannerOverlayStyles, getBannerPositionStyl
 import { HeroBanner, HeroBannerContent, HeroBannerLogo } from "@/components/shared/hero-banner";
 import { BannerPositionControls } from "@/components/shared/banner-position-controls";
 import { DEFAULT_MEMBERSHIP_TIER, MEMBERSHIP_BADGE_LABELS, MEMBERSHIP_TIERS, isMembershipTier, type MembershipTier } from "@/types/membership";
+import { getCreditReminderTier } from "@/lib/credit-reminders";
 
 const MEMBERSHIP_TIER_DETAILS: Record<MembershipTier, { description: string; Icon: LucideIcon }> = {
   Associate: {
@@ -167,8 +168,6 @@ const BANNER_PRESETS = [
       "https://images.unsplash.com/photo-1674340344714-60088fbfbde3?q=80&w=747&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
   },
 ] as const;
-
-const WALLET_REMINDER_THRESHOLD = 35;
 
 type ProfilePreferences = {
   level?: string;
@@ -926,8 +925,17 @@ function DashboardContent() {
   const membershipTier = isMembershipTier(activeStudent.profile.membershipTier)
     ? activeStudent.profile.membershipTier
     : DEFAULT_MEMBERSHIP_TIER;
-  const walletCreditLimit = Math.max(1, activeStudent.profile.creditLimit ?? 100);
-  const walletCreditBalance = Math.max(0, Math.min(walletCreditLimit, activeStudent.profile.creditBalance ?? 100));
+  const profileCreditLimit = activeStudent.profile.creditLimit;
+  const walletCreditLimit = typeof profileCreditLimit === "number" && Number.isFinite(profileCreditLimit) && profileCreditLimit > 0
+    ? profileCreditLimit
+    : 100;
+  const profileCreditBalance = activeStudent.profile.creditBalance;
+  const walletCreditBalance = typeof profileCreditBalance === "number" && Number.isFinite(profileCreditBalance)
+    ? Math.max(0, Math.min(walletCreditLimit, profileCreditBalance))
+    : walletCreditLimit;
+  const walletReminderTier = getCreditReminderTier(walletCreditBalance, walletCreditLimit);
+  const walletNeedsAttention = walletReminderTier === "low" || walletReminderTier === "critical";
+  const hasUnstartedLessons = displayLessons.some((lesson) => getLessonStatus(lessonStates[lesson.id]) === "not-started");
   const walletProgress = Math.max(
     0,
     Math.min(
@@ -1419,8 +1427,8 @@ function DashboardContent() {
                     <span className="ml-1.5 text-xs font-medium text-stone-400">credits</span>
                   </p>
                 </div>
-                <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${walletCreditBalance === 0 ? "border-rose-500/20 bg-rose-500/10 text-rose-300" : walletCreditBalance < WALLET_REMINDER_THRESHOLD ? "border-amber-500/20 bg-amber-500/10 text-amber-300" : "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"}`}>
-                  {walletCreditBalance === 0 ? "Depleted" : walletCreditBalance < WALLET_REMINDER_THRESHOLD ? "Low balance" : "Available"}
+                <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${walletCreditBalance === 0 ? "border-rose-500/20 bg-rose-500/10 text-rose-300" : walletNeedsAttention ? "border-amber-500/20 bg-amber-500/10 text-amber-300" : walletReminderTier ? "border-amber-500/20 bg-amber-500/10 text-amber-300" : "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"}`}>
+                  {walletCreditBalance === 0 ? "Depleted" : walletNeedsAttention ? "Needs attention" : walletReminderTier ? "Low balance" : "Available"}
                 </span>
               </div>
               <div
@@ -1449,7 +1457,17 @@ function DashboardContent() {
                 </div>
               </dl>
             </div>
-            <p className="mt-3 text-[11px] leading-relaxed text-stone-500">We never restrict your access. However, to ensure your studies remain completely seamless and steady, we kindly suggest keeping your credit balance above 50.</p>
+            {walletReminderTier && (
+              <div role="status" className={`mt-3 rounded-lg border p-3 text-[11px] leading-relaxed ${walletReminderTier === "critical" ? "border-rose-500/20 bg-rose-500/5 text-rose-200" : "border-amber-500/20 bg-amber-500/5 text-amber-100"}`}>
+                {walletReminderTier === "heads-up" ? (
+                  <p>More than half of your evaluation credits have been used. Topping up soon can help your study momentum stay smooth. Access to your existing lessons is never restricted.</p>
+                ) : walletReminderTier === "low" ? (
+                  <p>Your balance is low. Below 25% of your credit limit, top up before loading a new lesson or starting a credit-based evaluation. Lessons already assigned or purchased remain accessible.</p>
+                ) : (
+                  <p>Very few credits remain. Top up before loading new lessons or starting credit-based evaluations; all lessons already assigned or purchased remain open.</p>
+                )}
+              </div>
+            )}
           </section>
         </div>
       )}
@@ -1833,14 +1851,19 @@ function DashboardContent() {
                             <Award className="h-4 w-4" />
                           </button>
                         </Tooltip>
-                        <Tooltip content="Wallet and credits" placement="right">
+                        <Tooltip content={walletReminderTier ? walletNeedsAttention ? "Needs attention — low credits" : "Credit reminder" : "Wallet and credits"} placement="right">
                           <button
                             type="button"
                             onClick={() => { setMembershipModalOpen(false); setWalletModalOpen(true); }}
-                            aria-label="Open credit wallet"
-                            className="flex h-9 w-9 items-center justify-center rounded-md text-stone-400 transition hover:bg-amber-500/10 hover:text-amber-300"
+                            aria-label={walletReminderTier ? `Open credit wallet: ${walletNeedsAttention ? "Needs attention — low credits" : "Credit reminder"}` : "Open credit wallet"}
+                            className={`relative flex h-9 w-9 items-center justify-center rounded-md transition hover:bg-amber-500/10 hover:text-amber-300 ${walletReminderTier ? "text-amber-300" : "text-stone-400"}`}
                           >
                             <WalletCards className="h-4 w-4" />
+                            {walletReminderTier && (
+                              <span aria-hidden="true" className={`absolute -right-0.5 -top-0.5 flex h-3 w-3 items-center justify-center rounded-full ring-2 ring-background ${walletNeedsAttention ? "bg-amber-400 text-[8px] font-bold text-slate-950" : "bg-amber-400"}`}>
+                                {walletNeedsAttention ? "!" : ""}
+                              </span>
+                            )}
                           </button>
                         </Tooltip>
                         <Tooltip content="Dictionary" placement="right">
@@ -2016,6 +2039,22 @@ function DashboardContent() {
             )}
           </section>
 
+          {walletNeedsAttention && hasUnstartedLessons && (
+            <div role="status" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3">
+              <p className="max-w-3xl text-xs leading-relaxed text-amber-100">
+                {walletReminderTier === "critical"
+                  ? "Very few credits remain. Top up before loading a new lesson or starting a credit-based evaluation; lessons already assigned to you remain accessible."
+                  : "Below 25% of your credit limit, top up before loading a new lesson or starting a credit-based evaluation. Your currently assigned or purchased lessons remain accessible."}
+              </p>
+              <button
+                type="button"
+                onClick={() => setWalletModalOpen(true)}
+                className="shrink-0 rounded-md border border-amber-500/30 px-3 py-1.5 text-xs font-medium text-amber-200 transition hover:bg-amber-500/10"
+              >
+                Open Credit wallet
+              </button>
+            </div>
+          )}
           {nextLesson && (
             <section className="mt-6" aria-label="Continue learning">
               <article className="group relative h-64 w-full overflow-hidden rounded-xl border border-border bg-surface transition-colors duration-300 hover:border-amber-500/40">
