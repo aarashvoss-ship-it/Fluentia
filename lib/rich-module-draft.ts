@@ -143,6 +143,11 @@ function validateContentBlock(value: unknown, context: string): asserts value is
   switch (value.type) {
     case "text":
       optionalString(value, "body", context);
+      optionalString(value, "modelAudioUrl", context);
+      optionalString(value, "model_audio_url", context);
+      if (value.modelAudioEnabled !== undefined && typeof value.modelAudioEnabled !== "boolean") {
+        throw new Error(`${context}.modelAudioEnabled must be a boolean.`);
+      }
       break;
     case "audio":
       optionalString(value, "audioUrl", context);
@@ -303,6 +308,11 @@ function normalizeContentBlock(block: unknown, step: string, index: number): Rec
   switch (block.type) {
     case "text":
       normalized.body = typeof block.body === "string" ? block.body : "";
+      if (typeof block.modelAudioUrl === "string") {
+        normalized.modelAudioUrl = block.modelAudioUrl;
+      } else if (typeof block.model_audio_url === "string") {
+        normalized.modelAudioUrl = block.model_audio_url;
+      }
       break;
     case "audio":
       normalized.audioUrl = typeof block.audioUrl === "string" ? block.audioUrl : "";

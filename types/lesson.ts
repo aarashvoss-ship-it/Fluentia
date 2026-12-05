@@ -123,6 +123,8 @@ export interface WordCountConfig {
 export interface TextContentBlock extends ContentBlockBase {
   type: "text";
   body: string;
+  modelAudioUrl?: string;
+  modelAudioEnabled?: boolean;
   wordCountConfig?: WordCountConfig;
 }
 

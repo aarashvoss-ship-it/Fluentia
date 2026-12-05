@@ -305,12 +305,14 @@ function MediaAssetInput({
   onChange,
   disabled = false,
   label,
+  urlLabel,
 }: {
   kind: MediaBlockType;
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
   label?: string;
+  urlLabel?: string;
 }) {
   const [mode, setMode] = useState<"upload" | "url">(value ? "url" : "upload");
   const [isDragging, setIsDragging] = useState(false);
@@ -357,7 +359,7 @@ function MediaAssetInput({
         <button type="button" role="tab" aria-selected={mode === "url"} onClick={() => setMode("url")} className={`flex-1 px-2 py-1.5 text-[11px]  ${mode === "url" ? "bg-amber-500/20 text-amber-400" : "text-stone-400 hover:text-stone-200"}`}>External URL</button>
       </div>
       {mode === "url" ? (
-        <input value={value} onChange={(event) => onChange(event.target.value)} placeholder={`Paste ${kind} URL`} disabled={disabled} className="w-full rounded border border-border bg-background p-2 text-xs text-stone-200 outline-none focus:border-amber-500/40 disabled:opacity-50" aria-label={`${kind} external URL`} />
+        <input value={value} onChange={(event) => onChange(event.target.value)} placeholder={`Paste ${urlLabel || kind} URL`} disabled={disabled} className="w-full rounded border border-border bg-background p-2 text-xs text-stone-200 outline-none focus:border-amber-500/40 disabled:opacity-50" aria-label={urlLabel ? `${urlLabel} URL` : `${kind} external URL`} />
       ) : (
         <>
           <label htmlFor={inputId} onDragOver={(event) => { event.preventDefault(); setIsDragging(true); }} onDragLeave={() => setIsDragging(false)} onDrop={(event) => { event.preventDefault(); setIsDragging(false); void handleFile(event.dataTransfer.files[0]); }} className={`flex cursor-pointer flex-col items-center justify-center rounded border border-dashed p-4 text-center transition ${isDragging ? "border-amber-500/40 bg-amber-500/20" : "border-border hover:border-amber-500/40"} ${disabled || isUploading ? "cursor-not-allowed opacity-60" : ""}`}>
@@ -995,6 +997,45 @@ export function LessonTailorEditor({
             </div>
             </div>
             {block.type === "text" && <div className="space-y-3">
+                {(() => {
+                  const hasResponseField = block.hasStudentResponseInput === true || block.studentResponseConfig?.enabled === true;
+                  const responseType = block.studentResponseType
+                    || (block.studentResponseConfig?.allowedTypes.includes("audio") ? "audio" : "text");
+                  const isVoiceResponse = responseType === "voice" || responseType === "audio";
+                  const modelAudioEnabled = block.modelAudioEnabled === true
+                    || (block.modelAudioEnabled === undefined && Boolean(block.modelAudioUrl));
+                  if (!hasResponseField || !isVoiceResponse) return null;
+                  return (
+                    <div className="overflow-hidden rounded border border-border bg-background/50">
+                      <label className="flex cursor-pointer items-center gap-2 px-3 py-2.5 text-xs text-stone-300">
+                        <input
+                          type="checkbox"
+                          checked={modelAudioEnabled}
+                          onChange={(event) => updateDynamicBlock(step, index, { modelAudioEnabled: event.target.checked })}
+                          className="h-4 w-4 accent-amber-500"
+                        />
+                        Add Model Audio (URL or Upload)
+                      </label>
+                      <div
+                        aria-hidden={!modelAudioEnabled}
+                        inert={!modelAudioEnabled}
+                        className={`grid transition-[grid-template-rows,opacity] duration-200 ease-in-out ${modelAudioEnabled ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+                      >
+                        <div className="min-h-0 overflow-hidden">
+                          <div className="border-t border-border p-3">
+                            <MediaAssetInput
+                              kind="audio"
+                              value={block.modelAudioUrl || ""}
+                              onChange={(modelAudioUrl) => updateDynamicBlockById(step, block.id, { modelAudioUrl, modelAudioEnabled: true })}
+                              label="Model audio"
+                              urlLabel="Model Audio"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
               <label className="flex cursor-pointer items-start gap-3 rounded border border-border bg-background/60 p-3">
                 <input type="checkbox" checked={block.hasStudentResponseInput === true || block.studentResponseConfig?.enabled === true} onChange={(event) => updateDynamicBlock(step, index, { hasStudentResponseInput: event.target.checked, studentResponseConfig: { ...(block.studentResponseConfig || { allowedTypes: ["text"] }), enabled: event.target.checked } })} className="mt-0.5 h-4 w-4 shrink-0 accent-amber-500" />
                 <span>
