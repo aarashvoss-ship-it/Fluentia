@@ -1,290 +1,289 @@
 {
   "lesson_details": {
-    "lesson_title": "Neighborhood, Places & Getting Around",
-    "subtitle": "IELTS Preparation 1 (Module 5 of 18 Prep Modules) — Describing your local area, favorite spots, and daily transport clearly",
+    "lesson_title": "Memorable Experiences, Travel & Personal Milestones",
+    "subtitle": "IELTS Preparation 1 (Module 6 of 18 Prep Modules — Track 1 Finale) — Sharing meaningful trips, past experiences, and small milestones clearly",
     "student_name": "Arash Vossoughi (Test Student)",
     "student_email": "aarashvossoughi@gmail.com",
-    "module_number": 5,
+    "module_number": 6,
     "cefr_level": "B1",
     "visibility": "Draft",
-    "domain": "Local Area, Places & Everyday Transport",
+    "domain": "Travel, Memorable Experiences & Personal Milestones",
     "skill_focus": "Listening, Reading, Writing, Speaking",
-    "practice_type": "Paired Skill Transfer, Individual Shadowing Blocks & Register Awareness",
+    "practice_type": "Capstone Integration, Paired Skill Transfer & Model-Audio Shadowing",
     "custom_tags": [
       "ielts-prep-1",
-      "module-5",
-      "neighborhood-and-transport",
+      "module-6",
+      "track-1-capstone",
+      "travel-and-experiences",
       "shadowing",
       "formal-vs-informal"
     ],
-    "lesson_specific_guidance": "Welcome to Module 5 of your IELTS Preparation 1 Track (Module 5 of 18 foundation modules before Band 5–5.5).\n\nAcross Modules 1–4, you learned how to introduce yourself, describe your routine, talk about hobbies, and discuss food and healthy eating. Now, in Module 5, we focus on another high-frequency IELTS topic: your neighborhood, useful local places, and how you get around town.\n\nHow to get the most out of this module:\n- Steady Step-Up (+5–10% Depth): You will see richer exercise types—including matching tasks and short 1–3 word completion items—while keeping the language clear, friendly, and practical.\n- Paired Skills That Connect: Listening and Reading follow Mina's neighborhood and commute as a connected pair. Writing and Speaking then guide you to describe your own area and transport habits.\n- Informal vs. Semi-Formal Chunks: Notice how giving casual directions or chatting with a neighbor differs slightly from describing a residential area in an IELTS interview or short report.\n- Individual Shadowing Tasks: In Stage 6, each shadowing sentence has its own dedicated audio/recorder block so you can listen, repeat, and record one clean sentence at a time."
+    "lesson_specific_guidance": "Welcome to Module 6—the final milestone of your IELTS Preparation 1 Track (Module 6 of 18 foundation modules before Band 5–5.5)!\n\nAcross Modules 1–5, you built solid foundations in introducing yourself, daily routines, hobbies, healthy eating, and your neighborhood. In Module 6, we bring everything together around a classic IELTS Speaking Part 1 & Part 2 theme: memorable trips, everyday experiences, and what you learned from them.\n\nHow to get the most out of this capstone module:\n- Gentle Capstone Step-Up (+5–10% Depth): You will practice matching, short 1–3 word completion, a 110–140 word narrative paragraph, and individual model-audio shadowing blocks—all in clear, natural B1 English.\n- Paired Skills That Connect: Listening and Reading follow Reza's memorable weekend trip to a mountain village as a connected pair. Writing and Speaking then guide you to share one of your own meaningful trips or experiences.\n- Informal vs. Semi-Formal Chunks: Notice how telling a friend excitedly about a fun trip differs slightly from describing a memorable experience in an IELTS interview or reflective note.\n- Individual Model-Audio Shadowing: Each shadowing sentence in Stage 6 has its own dedicated Model Audio field and voice recorder so you can listen, repeat, and record one sentence at a time."
   },
   "content": {
     "warm_up": {
       "blocks": [
         {
-          "id": "m5-wu-intro-1",
+          "id": "m6-wu-intro-1",
           "type": "text",
-          "title": "Stage 1: Warm-up — Your Neighborhood & Daily Commute",
+          "title": "Stage 1: Warm-up — Small Trips & Moments That Stay With You",
           "icon": "Compass",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m5-sb-wu-framing",
+          "sidebarBlockId": "m6-sb-wu-framing",
           "rowEmptyMode": "full",
-          "body": "Questions about your neighborhood, nearby shops or parks, and how you travel around your city appear in almost every IELTS Speaking test and many IELTS Listening Part 1 & Part 2 recordings.\n\nIn this warm-up, picture the streets right around your home—where you walk, buy groceries, catch a bus or metro, or relax."
+          "body": "In IELTS Speaking Part 2, you are very often asked to describe a memorable trip, a pleasant day out, or an experience that taught you something useful. The secret to a great answer is **not** traveling to the other side of the world—even a simple weekend visit to a nearby town, a museum, or a quiet mountain trail makes a wonderful story when you explain **what happened** and **how you felt**.\n\nIn this opening stage, think back to a simple trip or special day that still brings a smile to your face."
         },
         {
-          "id": "m5-wu-q1",
+          "id": "m6-wu-q1",
           "type": "question",
-          "title": "Warm-up Question 1: Quiet vs. Lively Area",
+          "title": "Warm-up Question 1: Short Day Trip vs. Longer Journey",
           "icon": "MessageCircle",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m5-sb-wu-tip",
+          "sidebarBlockId": "m6-sb-wu-tip",
           "rowEmptyMode": "full",
           "question_type": "open_ended",
-          "prompt": "Would you describe your current neighborhood as quiet and peaceful, or busy and lively? Mention one detail (such as traffic, trees, or shops) that shows why.",
+          "prompt": "When you need a break from your usual routine, do you prefer a quick one-day trip somewhere nearby or a longer multi-day vacation? Share one simple reason why.",
           "options": [],
           "correct_answer": "",
-          "sample_answer": "My neighborhood is mostly quiet and residential, with tree-lined streets and a small local bakery just around the corner."
+          "sample_answer": "I usually prefer a quick one-day trip somewhere nearby because it takes very little planning and still gives me a fresh change of scenery."
         },
         {
-          "id": "m5-wu-q2",
+          "id": "m6-wu-q2",
           "type": "question",
-          "title": "Warm-up Question 2: Getting Around Town",
+          "title": "Warm-up Question 2: A Moment You Remember Clearly",
           "icon": "Heart",
           "enabled": true,
           "is_active": true,
           "question_type": "open_ended",
-          "prompt": "How do you usually travel around your city (walking, metro, bus, taxi, or driving), and what is one good or frustrating thing about it?",
+          "prompt": "Think of a pleasant trip, event, or day out from the past year or two. Who were you with, and what was the best part of that day?",
           "options": [],
           "correct_answer": "",
-          "sample_answer": "I usually take the metro for longer trips because it avoids traffic jams, although it can get crowded during rush hour."
+          "sample_answer": "Last autumn, I visited a small historic village with two close friends. The best part was walking through the quiet stone alleys and sharing tea at a local terrace."
         },
         {
-          "id": "m5-wu-q3",
+          "id": "m6-wu-q3",
           "type": "question",
-          "title": "Warm-up Snapshot: Your Favorite Local Spot",
+          "title": "Warm-up Snapshot: Setting the Scene (2–3 Sentences)",
           "icon": "Edit3",
           "enabled": true,
           "is_active": true,
           "question_type": "open_ended",
-          "prompt": "Write 2–3 short sentences about one place near your home (a park, cafe, library, or market) that you visit often.",
+          "prompt": "Write 2–3 short sentences in the past tense describing a place you visited, when you went there, and what the atmosphere was like.",
           "options": [],
           "correct_answer": "",
-          "sample_answer": "There is a small neighborhood park within walking distance of my house. I often go there in the late afternoon to walk and enjoy the fresh air."
+          "sample_answer": "Two months ago, I took a short weekend trip to the mountains north of the city. The weather was cool and crisp, and the peaceful scenery helped me forget my busy schedule."
         }
       ]
     },
     "lesson": {
       "blocks": [
         {
-          "id": "m5-les-core-1",
+          "id": "m6-les-core-1",
           "type": "text",
-          "title": "Stage 2: Core Lesson — Neighborhood & Transport Chunks (Informal vs. Semi-Formal)",
+          "title": "Stage 2: Core Lesson — Travel & Memorable Experience Chunks (Informal vs. Semi-Formal)",
           "icon": "BookOpen",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m5-sb-les-register",
+          "sidebarBlockId": "m6-sb-les-register",
           "rowEmptyMode": "full",
-          "body": "### Describing Places & Getting Around Naturally\n\nWhen describing where you live and how you travel in English, four practical ideas carry almost every conversation:\n\n1. **Location & proximity:** *\"It's right around the corner\"* (casual/everyday—great with friends) vs. *\"It's within walking distance of...\"* (clear/semi-formal—great for IELTS).\n2. **Type of area:** *\"It's a pretty laid-back area\"* (informal/conversational) vs. *\"It's a quiet residential neighborhood\"* (clear/semi-formal).\n3. **Transport & commuting:** *\"I usually hop on the metro\"* (casual/spoken) vs. *\"I rely on public transport to get around\"* (structured/semi-formal).\n4. **Traffic & convenience:** *\"The streets get packed during rush hour\"* (everyday) vs. *\"The area is well-connected, though traffic can be heavy at peak times\"* (semi-formal)."
+          "body": "### Telling a Clear Story About a Trip or Experience\n\nWhen you share a past experience in English, four simple storytelling building blocks keep your answer smooth and natural from start to finish:\n\n1. **Why you went / Refreshing your mind:** *\"I needed a quick getaway\"* (casual/everyday—great with friends) vs. *\"I wanted a brief change of scenery\"* (clear/semi-formal—great for IELTS).\n2. **What stood out:** *\"The highlight of the trip was...\"* (versatile—works naturally in both conversation and writing).\n3. **Atmosphere & impression:** *\"It was such a breath of fresh air\"* (informal/expressive) vs. *\"It turned out to be a truly memorable experience\"* (structured/semi-formal).\n4. **Takeaway / What you learned:** *\"It reminded me to slow down\"* (everyday) vs. *\"Looking back, that trip taught me the value of...\"* (reflective/semi-formal)."
         },
         {
-          "id": "m5-les-chunks-1",
+          "id": "m6-les-chunks-1",
           "type": "text",
-          "title": "6 Fresh Chunks for Module 5 (Informal vs. Semi-Formal Context)",
+          "title": "6 Fresh Chunks for Module 6 (Informal vs. Semi-Formal Context)",
           "icon": "Layers",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m5-sb-les-chunks",
+          "sidebarBlockId": "m6-sb-les-chunks",
           "rowEmptyMode": "full",
-          "body": "* **1. Right around the corner** *(Informal / Conversational)*\n  * *Use:* Friendly, everyday phrase meaning 'very close by'.\n  * *Example:* \"There's a great little fruit shop right around the corner from my building.\"\n* **2. Within walking distance (of...)** *(Clear / Semi-Formal)*\n  * *Use:* Clean, natural expression meaning close enough to reach comfortably on foot.\n  * *Example:* \"Two grocery stores and a metro station are within walking distance of my home.\"\n* **3. A quiet residential neighborhood** *(Semi-Formal / Clear)*\n  * *Use:* Ideal phrase for describing an area mostly made up of homes rather than noisy factories or nightlife.\n  * *Example:* \"I live in a quiet residential neighborhood on the northern side of the city.\"\n* **4. Rely on public transport** *(Semi-Formal / Neutral)*\n  * *Use:* Clear way to say you regularly use buses, trains, or the metro instead of a private car.\n  * *Example:* \"Most students in my city rely on public transport to get to class.\"\n* **5. Get stuck in rush-hour traffic** *(Everyday / Conversational-to-Neutral)*\n  * *Use:* Natural collocation for being delayed when roads are busiest in the morning or evening.\n  * *Example:* \"If I leave after 8 a.m., I usually get stuck in rush-hour traffic.\"\n* **6. Well-connected to the rest of the city** *(Semi-Formal / Structured)*\n  * *Use:* Polished way to say an area has easy bus, metro, or road links to other parts of town.\n  * *Example:* \"Even though our street is peaceful, it is well-connected to the rest of the city.\""
+          "body": "* **1. A quick weekend getaway** *(Informal / Conversational)*\n  * *Use:* Friendly, natural noun phrase for a short relaxing trip away from your everyday routine.\n  * *Example:* \"Last month, my family and I went on a quick weekend getaway to the coast.\"\n* **2. A welcome change of scenery** *(Clear / Semi-Formal)*\n  * *Use:* Clean expression for visiting a different place to refresh your mind.\n  * *Example:* \"Spending two days in the countryside was a welcome change of scenery.\"\n* **3. The highlight of the trip was...** *(Neutral-to-Semi-Formal)*\n  * *Use:* High-value storytelling chunk to introduce the single best moment of a trip or event.\n  * *Example:* \"The highlight of the trip was watching the sunset from a quiet hilltop.\"\n* **4. It was such a breath of fresh air.** *(Informal / Expressive)*\n  * *Use:* Idiomatic spoken phrase meaning something felt refreshing, new, and energizing.\n  * *Example:* \"Talking with friendly local people was such a breath of fresh air.\"\n* **5. It turned out to be a memorable experience.** *(Semi-Formal / Structured)*\n  * *Use:* Great closing or summary chunk—especially when a simple plan went even better than expected.\n  * *Example:* \"Even though it rained briefly, it turned out to be a memorable experience.\"\n* **6. Looking back, it taught me the value of...** *(Semi-Formal / Reflective)*\n  * *Use:* Polished way to share a simple lesson or takeaway at the end of a story.\n  * *Example:* \"Looking back, that journey taught me the value of traveling light and staying flexible.\""
         },
         {
-          "id": "m5-les-quiz-1",
+          "id": "m6-les-quiz-1",
           "type": "quiz",
-          "title": "Register & Location Chunk Practice (Matching & Multiple Choice)",
+          "title": "Register & Storytelling Chunk Practice (Matching & Multiple Choice)",
           "icon": "HelpCircle",
           "enabled": true,
           "is_active": true,
           "questions": [
             {
-              "id": "m5-les-q1",
+              "id": "m6-les-q1",
               "type": "matching",
-              "question": "Match each chunk on the left with its best context or meaning on the right:",
+              "question": "Match each Module 6 chunk on the left with its best role or tone on the right:",
               "pairs": [
                 {
-                  "left": "Right around the corner",
-                  "right": "Casual spoken phrase meaning very close to where you are"
+                  "left": "A quick weekend getaway",
+                  "right": "Casual conversational phrase for a short, relaxing trip"
                 },
                 {
-                  "left": "Within walking distance",
-                  "right": "Clear semi-formal phrase meaning easy to reach on foot"
+                  "left": "A welcome change of scenery",
+                  "right": "Clear semi-formal phrase for visiting a new place to refresh your mind"
                 },
                 {
-                  "left": "Rely on public transport",
-                  "right": "Use buses, trains, or the metro as your main way to travel"
+                  "left": "The highlight of the trip was...",
+                  "right": "Storytelling anchor used to introduce the best moment of a journey"
                 },
                 {
-                  "left": "Get stuck in rush-hour traffic",
-                  "right": "Be delayed on busy roads during morning or evening peak times"
+                  "left": "Looking back, it taught me the value of...",
+                  "right": "Reflective semi-formal ending that shares a personal takeaway"
                 }
               ]
             },
             {
-              "id": "m5-les-q2",
+              "id": "m6-les-q2",
               "type": "multiple_choice",
-              "question": "Which sentence sounds cleaner and more structured for an IELTS Part 1 answer about where you live?",
+              "question": "Which sentence sounds most natural and structured for concluding an IELTS Speaking Part 2 story?",
               "options": [
-                "I live in a quiet residential neighborhood that is well-connected to the rest of the city.",
-                "Yeah, my street is totally chill and near stuff.",
-                "I'm a big fan of rush-hour traffic from scratch."
+                "Overall, it turned out to be a memorable experience, and looking back, it taught me the value of slowing down.",
+                "Yeah, it was super cool and a quick bite from scratch.",
+                "I'm originally from a quiet residential getaway."
               ],
-              "correct_answer": "I live in a quiet residential neighborhood that is well-connected to the rest of the city.",
-              "explanation": "Combining 'quiet residential neighborhood' with 'well-connected to the rest of the city' creates a clear, natural Band 6+ description."
+              "correct_answer": "Overall, it turned out to be a memorable experience, and looking back, it taught me the value of slowing down.",
+              "explanation": "Combining 'turned out to be a memorable experience' with 'looking back, it taught me the value of...' gives a strong, reflective Band 6+ ending."
             },
             {
-              "id": "m5-les-q3",
+              "id": "m6-les-q3",
               "type": "true_false_not_given",
-              "question": "If a library is 'within walking distance' of your home, you need a two-hour flight to reach it.",
+              "question": "If a trip 'turned out to be' wonderful, it means the experience ended up being wonderful in reality.",
               "options": [
                 "True",
                 "False",
                 "Not Given"
               ],
-              "correct_answer": "False",
-              "explanation": "False—'within walking distance' means it is close enough to walk to easily."
+              "correct_answer": "True",
+              "explanation": "True—'turned out to be' describes how an event or experience actually ended up."
             },
             {
-              "id": "m5-les-q4",
+              "id": "m6-les-q4",
               "type": "multiple_choice",
-              "question": "Which reply sounds most natural when giving a friend quick directions to a nearby bakery?",
+              "question": "Which reply sounds warmest and most informal when telling a friend about a refreshing day out?",
               "options": [
-                "Don't worry, it's right around the corner—just two minutes on foot.",
-                "The establishment is situated within a residential zone.",
-                "I try to maintain a balanced diet around the corner."
+                "Honestly, getting out of the city for a day was such a breath of fresh air!",
+                "The excursion provided a residential change of scenery.",
+                "I rely on public transport for my balanced diet."
               ],
-              "correct_answer": "Don't worry, it's right around the corner—just two minutes on foot.",
-              "explanation": "'Right around the corner' is warm, natural, and conversational."
+              "correct_answer": "Honestly, getting out of the city for a day was such a breath of fresh air!",
+              "explanation": "'Such a breath of fresh air' is expressive, warm, and natural in casual conversation."
             }
           ]
         },
         {
-          "id": "m5-les-apply-1",
+          "id": "m6-les-apply-1",
           "type": "question",
-          "title": "Guided Pair Practice (Casual vs. Clear)",
+          "title": "Guided Pair Practice (Casual vs. Reflective)",
           "icon": "PenTool",
           "enabled": true,
           "is_active": true,
           "question_type": "open_ended",
-          "prompt": "Write two short sentences about your local area: first in a casual friend tone using 'right around the corner' or 'get stuck in rush-hour traffic', and second in a clear IELTS tone using 'within walking distance' or 'well-connected to the rest of the city'.",
+          "prompt": "Write two short past-tense sentences about a trip or pleasant day: first in a casual tone using 'a quick weekend getaway' or 'such a breath of fresh air', and second in a clear IELTS tone using 'The highlight of the trip was...' or 'Looking back, it taught me the value of...'.",
           "options": [],
           "correct_answer": "",
-          "sample_answer": "There's a cozy coffee shop right around the corner from my apartment. Overall, I live in a quiet residential neighborhood that is well-connected to the rest of the city by metro."
+          "sample_answer": "Taking a quick weekend getaway to a nearby garden town was such a breath of fresh air. The highlight of the trip was walking along the old stone paths at sunrise."
         }
       ]
     },
     "listening": {
       "blocks": [
         {
-          "id": "m5-lis-intro-1",
+          "id": "m6-lis-intro-1",
           "type": "text",
-          "title": "Stage 3: Listening (Paired with Reading) — Mina's Neighborhood & Commute",
+          "title": "Stage 3: Listening (Paired with Reading) — Reza's Autumn Mountain Trip",
           "icon": "Headphones",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m5-sb-lis-pair",
+          "sidebarBlockId": "m6-sb-lis-pair",
           "rowEmptyMode": "full",
-          "body": "**Listening and Reading form a connected pair** around **Mina**, who recently moved to a new apartment.\n\nFirst, listen to Mina telling a friend about her new street, nearby places, and how she travels to work. Pay special attention to short details (1–3 words or numbers) for the completion task below."
+          "body": "**Listening and Reading work together as a connected pair** around **Reza**, who recently took a short trip to a mountain village.\n\nFirst, listen to Reza telling a friend casually about his trip, what went slightly off plan, and why it still became one of his favorite memories."
         },
         {
-          "id": "m5-lis-audio-1",
+          "id": "m6-lis-audio-1",
           "type": "audio",
-          "title": "Core Audio: Mina Describes Her New Neighborhood",
+          "title": "Core Audio: Reza Shares His Weekend Getaway Story",
           "icon": "Volume2",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m5-sb-lis-notes",
+          "sidebarBlockId": "m6-sb-lis-notes",
           "rowEmptyMode": "full",
           "audioUrl": "",
           "transcriptUnlockedByDefault": true,
-          "transcript": "I moved into my new place about six weeks ago, and I really love the area. It's a quiet residential neighborhood with wide sidewalks and lots of old trees. Everything I need is within walking distance—there's a local supermarket right around the corner and a public library ten minutes away on foot. Since I don't own a car, I rely on public transport to get to my office downtown. Taking the metro takes around twenty-five minutes, and it's so much better than getting stuck in rush-hour traffic."
+          "transcript": "Last October, my cousin and I went on a quick weekend getaway to a small mountain village about ninety kilometers north of our city. After weeks of busy work, we really wanted a welcome change of scenery. On Saturday morning, a light rain started, so our original hiking plan had to change. Instead, we visited a tiny local museum and chatted with an elderly woodcarver who showed us his workshop. Honestly, the highlight of the trip was drinking hot herbal tea on a wooden balcony while watching mist move across the valley. Even without a strict schedule, it turned out to be a memorable experience, and looking back, it taught me the value of staying flexible."
         },
         {
-          "id": "m5-lis-quiz-1",
+          "id": "m6-lis-quiz-1",
           "type": "quiz",
-          "title": "Listening Comprehension Check (IELTS Note Completion & True/False)",
+          "title": "Listening Comprehension Check (IELTS Note Completion, Matching & True/False)",
           "icon": "CheckCircle",
           "enabled": true,
           "is_active": true,
           "questions": [
             {
-              "id": "m5-lis-q1",
+              "id": "m6-lis-q1",
               "type": "fill_in_the_blanks",
-              "question": "Complete Mina's neighborhood notes using NO MORE THAN TWO WORDS OR A NUMBER for each gap:",
-              "textWithBlanks": "• Moved into new apartment: [six weeks] ago\n• Walk to the public library: [ten minutes]\n• Main transport to downtown office: the [metro]\n• Total commute time: around [twenty-five minutes]",
+              "question": "Complete Reza's trip notes using NO MORE THAN TWO WORDS OR A NUMBER for each gap:",
+              "textWithBlanks": "• Time of trip: Last [October]\n• Distance from city: about [ninety kilometers]\n• Reason original hiking plan changed: a [light rain]\n• Person they met in a workshop: an elderly [woodcarver]",
               "acceptableAnswers": [
                 [
-                  "six weeks",
-                  "6 weeks"
+                  "October"
                 ],
                 [
-                  "ten minutes",
-                  "10 minutes"
+                  "ninety kilometers",
+                  "90 kilometers",
+                  "90 km"
                 ],
                 [
-                  "metro",
-                  "the metro"
+                  "light rain"
                 ],
                 [
-                  "twenty-five minutes",
-                  "25 minutes"
+                  "woodcarver"
                 ]
               ],
               "wordBank": [],
               "caseSensitive": false
             },
             {
-              "id": "m5-lis-q2",
+              "id": "m6-lis-q2",
               "type": "multiple_choice",
-              "question": "Why does Mina rely on public transport to reach her office?",
+              "question": "What was the highlight of the trip for Reza?",
               "options": [
-                "Because she does not own a car and wants to avoid rush-hour traffic",
-                "Because the metro station is inside her apartment building",
-                "Because her company pays for daily taxis"
+                "Drinking hot herbal tea on a wooden balcony while watching mist over the valley",
+                "Driving ninety kilometers in heavy snow",
+                "Buying expensive souvenirs in a shopping mall"
               ],
-              "correct_answer": "Because she does not own a car and wants to avoid rush-hour traffic",
-              "explanation": "Mina explains she doesn't own a car and prefers the 25-minute metro ride over getting stuck in rush-hour traffic."
+              "correct_answer": "Drinking hot herbal tea on a wooden balcony while watching mist over the valley",
+              "explanation": "Reza specifically states: 'the highlight of the trip was drinking hot herbal tea on a wooden balcony while watching mist move across the valley.'"
             },
             {
-              "id": "m5-lis-q3",
+              "id": "m6-lis-q3",
               "type": "true_false_not_given",
-              "question": "Mina's neighborhood has narrow streets with no trees.",
+              "question": "Reza traveled alone because his cousin was sick.",
               "options": [
                 "True",
                 "False",
                 "Not Given"
               ],
               "correct_answer": "False",
-              "explanation": "False—she says it has 'wide sidewalks and lots of old trees'."
+              "explanation": "False—Reza says he went with his cousin."
             },
             {
-              "id": "m5-lis-q4",
+              "id": "m6-lis-q4",
               "type": "true_false_not_given",
-              "question": "Mina plans to buy an electric bicycle next spring.",
+              "question": "Reza plans to return to the same village next summer.",
               "options": [
                 "True",
                 "False",
                 "Not Given"
               ],
               "correct_answer": "Not Given",
-              "explanation": "Not Given—buying a bicycle is never mentioned in the audio."
+              "explanation": "Not Given—future travel plans are not mentioned in the recording."
             }
           ]
         }
@@ -293,104 +292,104 @@
     "reading": {
       "blocks": [
         {
-          "id": "m5-read-intro-1",
+          "id": "m6-read-intro-1",
           "type": "text",
-          "title": "Stage 4: Reading (Paired with Listening) — City Profile: Mina's District",
+          "title": "Stage 4: Reading (Paired with Listening) — Reflective Travel Note: Reza's Journey",
           "icon": "FileText",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m5-sb-read-pair",
+          "sidebarBlockId": "m6-sb-read-pair",
           "rowEmptyMode": "full",
-          "body": "Now read a short, slightly more formal neighborhood profile describing **Mina's exact same area**. Notice how her casual spoken description in Stage 3 is expressed in clean written English here."
+          "body": "Now read a short, slightly more formal travel reflection describing **Reza's exact same autumn trip**. Compare how his casual spoken story in Stage 3 is structured cleanly in written form here."
         },
         {
-          "id": "m5-read-passage-1",
+          "id": "m6-read-passage-1",
           "type": "text",
-          "title": "Reading Passage: A Walkable, Well-Connected Residential District",
+          "title": "Reading Passage: When an Unplanned Change Creates the Best Memory",
           "icon": "Book",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m5-sb-read-register",
+          "sidebarBlockId": "m6-sb-read-register",
           "rowEmptyMode": "full",
-          "body": "Mina lives in a **quiet residential neighborhood** known for its wide, tree-lined sidewalks and calm atmosphere. Daily essentials such as a grocery store and a public library are **within walking distance**, allowing residents to run errands on foot without needing a car.\n\nAlthough the district feels peaceful, it remains **well-connected to the rest of the city**. Most commuters **rely on public transport**, especially the underground metro line, which reaches the downtown business area in roughly 25 minutes and helps residents avoid **rush-hour traffic** on the main roads."
+          "body": "Seeking **a welcome change of scenery** after several demanding weeks at work, Reza and his cousin took a short weekend trip to a mountain village 90 kilometers north of their city. Although morning rainfall forced them to cancel their planned hike, they adapted quickly by exploring a small heritage museum and visiting a traditional woodcarving workshop.\n\nFor Reza, **the highlight of the trip was** sitting on a quiet wooden balcony with a warm cup of herbal tea as mist drifted across the valley below. Even without following their original itinerary, the journey **turned out to be a memorable experience**. **Looking back, it taught him the value of** remaining flexible and appreciating unexpected moments."
         },
         {
-          "id": "m5-read-quiz-1",
+          "id": "m6-read-quiz-1",
           "type": "quiz",
-          "title": "Reading & Paired-Skill Check (Matching, Gap-Fill & Comprehension)",
+          "title": "Reading & Capstone Comprehension Check (Matching, Gap-Fill & Inference)",
           "icon": "CheckSquare",
           "enabled": true,
           "is_active": true,
           "questions": [
             {
-              "id": "m5-read-q1",
+              "id": "m6-read-q1",
               "type": "matching",
-              "question": "Match each spoken phrase from Stage 3 Listening with its written counterpart in Stage 4 Reading:",
+              "question": "Match each casual spoken phrase from Stage 3 Listening with its written counterpart in Stage 4 Reading:",
               "pairs": [
                 {
-                  "left": "right around the corner (spoken)",
-                  "right": "within walking distance (written)"
+                  "left": "weeks of busy work (spoken)",
+                  "right": "several demanding weeks at work (written)"
                 },
                 {
-                  "left": "lots of old trees (spoken)",
-                  "right": "tree-lined sidewalks (written)"
+                  "left": "tiny local museum (spoken)",
+                  "right": "small heritage museum (written)"
                 },
                 {
-                  "left": "my office downtown (spoken)",
-                  "right": "the downtown business area (written)"
+                  "left": "without a strict schedule (spoken)",
+                  "right": "without following their original itinerary (written)"
                 }
               ]
             },
             {
-              "id": "m5-read-q2",
+              "id": "m6-read-q2",
               "type": "fill_in_the_blanks",
               "question": "Complete the summary below using NO MORE THAN TWO WORDS from the passage for each blank:",
-              "textWithBlanks": "Residents in Mina's district can easily run daily [errands] on foot. For longer trips, most local [commuters] use the underground metro instead of driving through heavy [rush-hour traffic].",
+              "textWithBlanks": "Because of morning [rainfall], Reza and his cousin had to cancel their [hike]. Instead, they visited a heritage museum and a woodcarving [workshop], discovering that unexpected changes can create lasting memories.",
               "acceptableAnswers": [
                 [
-                  "errands"
+                  "rainfall"
                 ],
                 [
-                  "commuters"
+                  "hike"
                 ],
                 [
-                  "rush-hour traffic"
+                  "workshop"
                 ]
               ],
               "wordBank": [],
               "caseSensitive": false
             },
             {
-              "id": "m5-read-q3",
+              "id": "m6-read-q3",
               "type": "true_false_not_given",
-              "question": "According to the passage, the neighborhood is noisy because it is near factories.",
+              "question": "Reza felt disappointed throughout the entire weekend because they could not go hiking.",
               "options": [
                 "True",
                 "False",
                 "Not Given"
               ],
               "correct_answer": "False",
-              "explanation": "False—the passage describes it as a 'quiet residential neighborhood' with a 'calm atmosphere'."
+              "explanation": "False—the passage explains they adapted quickly and the journey turned out to be a memorable experience."
             },
             {
-              "id": "m5-read-q4",
+              "id": "m6-read-q4",
               "type": "true_false_not_given",
-              "question": "Ticket prices for the underground metro were reduced last year.",
+              "question": "The heritage museum was founded over two hundred years ago.",
               "options": [
                 "True",
                 "False",
                 "Not Given"
               ],
               "correct_answer": "Not Given",
-              "explanation": "Not Given—metro ticket prices are not mentioned in the text."
+              "explanation": "Not Given—the age of the museum is not mentioned in the text."
             },
             {
-              "id": "m5-read-q5",
+              "id": "m6-read-q5",
               "type": "short_answer",
-              "question": "How long does the underground metro take to reach the downtown business area?",
-              "sample_answer": "Roughly 25 minutes."
+              "question": "What key lesson did Reza take away from the trip according to the final sentence?",
+              "sample_answer": "It taught him the value of remaining flexible and appreciating unexpected moments."
             }
           ]
         }
@@ -399,58 +398,60 @@
     "writing": {
       "blocks": [
         {
-          "id": "m5-wrt-task-1",
+          "id": "m6-wrt-task-1",
           "type": "writing",
-          "title": "Stage 5 — Task 1 (Paired with Speaking): Describe Your Neighborhood & Transport (100–130 Words)",
+          "title": "Stage 5 — Task 1 (Paired with Speaking): Write About a Memorable Trip or Experience (110–140 Words)",
           "icon": "Edit",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m5-sb-wrt-register",
+          "sidebarBlockId": "m6-sb-wrt-register",
           "rowEmptyMode": "full",
-          "minWordCount": 100,
-          "maxWordCount": 145,
-          "prompt": "Writing and Speaking are paired on this same neighborhood and transport topic. Write a clear, natural paragraph (100–130 words) describing where you live and how you get around—then you will use these exact ideas in Speaking.\n\nUse or adapt this friendly guide:\n\"I currently live in a [quiet residential / lively] neighborhood in [city or part of town]. One thing I appreciate about my area is that [shops / a park / a metro station] are within walking distance, and there is a [cafe / bakery / park] right around the corner. When I need to travel farther, I usually rely on [public transport / my car / taxis] because [simple reason]. Although the main streets can get busy during rush-hour traffic, my neighborhood is well-connected to the rest of the city, which makes daily life convenient.\"",
-          "guidance": "Write 100–130 clear words using at least 3 chunks from Stage 2. Keep sentences natural and well-linked."
+          "minWordCount": 110,
+          "maxWordCount": 155,
+          "prompt": "Writing and Speaking are paired on this capstone topic. Write a clear, well-structured narrative paragraph (110–140 words) about a memorable trip, weekend outing, or personal milestone—then you will use these exact ideas in Stage 6 Speaking.\n\nUse or adapt this 4-step storytelling guide:\n\"[Last year / A few months ago], I went on a quick weekend getaway to [place] with [family / a friend / myself] because I wanted a welcome change of scenery. When we arrived, the atmosphere was [calm / lively / refreshing], and we spent time [1–2 simple activities]. For me, the highlight of the trip was [best moment] because [simple reason]. Even though [one small challenge or detail], it turned out to be a memorable experience. Looking back, that trip taught me the value of [simple lesson, e.g., taking time to rest / staying flexible].\"",
+          "guidance": "Write 110–140 clear words in past tense using at least 3 chunks from Stage 2. Keep your 4-step flow (Setting -> Activity -> Highlight -> Takeaway) clear."
         },
         {
-          "id": "m5-wrt-task-2",
+          "id": "m6-wrt-task-2",
           "type": "quiz",
-          "title": "Stage 5 — Task 2: Neighborhood & Transport Completion (1–3 Words)",
+          "title": "Stage 5 — Task 2: Storytelling & Track 1 Review Completion",
           "icon": "Puzzle",
           "enabled": true,
           "is_active": true,
           "questions": [
             {
-              "id": "m5-wrt-q1",
+              "id": "m6-wrt-q1",
               "type": "fill_in_the_blanks",
-              "question": "Complete this short neighborhood description using the exact chunks from the word bank:",
-              "textWithBlanks": "I live in a [quiet residential neighborhood] where two parks are [within walking distance] of my home. There is also a small pharmacy [right around the corner]. Most mornings, I [rely on public transport] so I don't [get stuck in rush-hour traffic].",
+              "question": "Complete this short travel reflection using the exact chunks from the word bank:",
+              "textWithBlanks": "After a busy month at work, I needed [a welcome change of scenery], so I planned [a quick weekend getaway] to a quiet lake town. [The highlight of the trip was] walking by the water at sunset. Overall, it [turned out to be a memorable experience], and [looking back, it taught me the value of] taking regular breaks.",
               "acceptableAnswers": [
                 [
-                  "quiet residential neighborhood"
+                  "a welcome change of scenery"
                 ],
                 [
-                  "within walking distance"
+                  "a quick weekend getaway"
                 ],
                 [
-                  "right around the corner"
+                  "The highlight of the trip was",
+                  "the highlight of the trip was"
                 ],
                 [
-                  "rely on public transport"
+                  "turned out to be a memorable experience"
                 ],
                 [
-                  "get stuck in rush-hour traffic"
+                  "looking back, it taught me the value of",
+                  "Looking back, it taught me the value of"
                 ]
               ],
               "wordBank": [
-                "quiet residential neighborhood",
+                "a welcome change of scenery",
+                "a quick weekend getaway",
+                "The highlight of the trip was",
+                "turned out to be a memorable experience",
+                "looking back, it taught me the value of",
                 "within walking distance",
-                "right around the corner",
-                "rely on public transport",
-                "get stuck in rush-hour traffic",
-                "grab a quick bite",
-                "take up pottery"
+                "cut down on"
               ],
               "caseSensitive": false
             }
@@ -461,180 +462,188 @@
     "speaking": {
       "blocks": [
         {
-          "id": "m5-spk-shadow-1",
+          "id": "m6-spk-shadow-1",
           "type": "text",
-          "title": "Stage 6 — Shadowing 1 (Casual Location): \"There's a great little cafe RIGHT AROUND the COR-ner.\"",
+          "title": "Stage 6 — Shadowing 1 (Casual Getaway): \"Last month, we went on a QUICK WEEK-end GET-a-way.\"",
           "icon": "Mic",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m5-sb-spk-shadow",
+          "sidebarBlockId": "m6-sb-spk-shadow",
           "rowEmptyMode": "full",
           "hasStudentResponseInput": true,
           "studentResponseType": "voice",
           "allowStudentVoiceResponse": true,
-          "body": "**Single-Sentence Shadowing (Block 1 of 4):** Listen to the model audio (or read once silently), then hit **Record** and say this single sentence out loud in one smooth breath, stressing the **BOLD** words:\n\n> \"There's a **GREAT LIT-tle** ca-**FE** **RIGHT** a-**ROUND** the **COR-ner**.\""
+          "modelAudioEnabled": true,
+          "modelAudioUrl": "",
+          "body": "**Single-Sentence Shadowing (Block 1 of 4):** Play the model audio above, then hit **Record** and repeat this single sentence in one smooth breath, stressing the **BOLD** syllables:\n\n> \"Last **MONTH**, we **WENT** on a **QUICK** **WEEK-end** **GET-a-way**.\""
         },
         {
-          "id": "m5-spk-shadow-2",
+          "id": "m6-spk-shadow-2",
           "type": "text",
-          "title": "Stage 6 — Shadowing 2 (Semi-Formal Area): \"I live in a QUI-et res-i-DEN-tial NEIGH-bor-hood.\"",
+          "title": "Stage 6 — Shadowing 2 (Semi-Formal Purpose): \"It was a WEL-come CHANGE of SCE-ner-y.\"",
           "icon": "Mic",
           "enabled": true,
           "is_active": true,
           "hasStudentResponseInput": true,
           "studentResponseType": "voice",
           "allowStudentVoiceResponse": true,
-          "body": "**Single-Sentence Shadowing (Block 2 of 4):** Record this single sentence cleanly with clear word stress:\n\n> \"I **LIVE** in a **QUI-et** res-i-**DEN-tial** **NEIGH-bor-hood**.\""
+          "modelAudioEnabled": true,
+          "modelAudioUrl": "",
+          "body": "**Single-Sentence Shadowing (Block 2 of 4):** Listen to the model audio, then record this sentence with clear stress:\n\n> \"It **WAS** a **WEL-come** **CHANGE** of **SCE-ner-y**.\""
         },
         {
-          "id": "m5-spk-shadow-3",
+          "id": "m6-spk-shadow-3",
           "type": "text",
-          "title": "Stage 6 — Shadowing 3 (Walkability): \"Most dai-ly SHOPS are with-IN WALK-ing DIS-tance.\"",
+          "title": "Stage 6 — Shadowing 3 (Story Highlight): \"The HIGH-light of the TRIP was WATCH-ing the SUN-set.\"",
           "icon": "Mic",
           "enabled": true,
           "is_active": true,
           "hasStudentResponseInput": true,
           "studentResponseType": "voice",
           "allowStudentVoiceResponse": true,
-          "body": "**Single-Sentence Shadowing (Block 3 of 4):** Record this single sentence smoothly without rushing:\n\n> \"Most **DAI-ly** **SHOPS** are with-**IN** **WALK-ing** **DIS-tance**.\""
+          "modelAudioEnabled": true,
+          "modelAudioUrl": "",
+          "body": "**Single-Sentence Shadowing (Block 3 of 4):** Listen to the model audio, then record smoothly without rushing:\n\n> \"The **HIGH-light** of the **TRIP** was **WATCH-ing** the **SUN-set**.\""
         },
         {
-          "id": "m5-spk-shadow-4",
+          "id": "m6-spk-shadow-4",
           "type": "text",
-          "title": "Stage 6 — Shadowing 4 (Transport): \"I re-LY on PUB-lic TRANS-port to a-VOID RUSH-hour TRAF-fic.\"",
+          "title": "Stage 6 — Shadowing 4 (Reflective Takeaway): \"LOOK-ing BACK, it TAUGHT me the VAL-ue of STAY-ing FLEX-i-ble.\"",
           "icon": "Mic",
           "enabled": true,
           "is_active": true,
           "hasStudentResponseInput": true,
           "studentResponseType": "voice",
           "allowStudentVoiceResponse": true,
-          "body": "**Single-Sentence Shadowing (Block 4 of 4):** Record this single sentence with natural rhythm:\n\n> \"I re-**LY** on **PUB-lic** **TRANS-port** to a-**VOID** **RUSH-hour** **TRAF-fic**.\""
+          "modelAudioEnabled": true,
+          "modelAudioUrl": "",
+          "body": "**Single-Sentence Shadowing (Block 4 of 4):** Listen to the model audio, then record this reflective closing sentence:\n\n> \"**LOOK-ing** **BACK**, it **TAUGHT** me the **VAL-ue** of **STAY-ing** **FLEX-i-ble**.\""
         },
         {
-          "id": "m5-spk-pair-1",
+          "id": "m6-spk-pair-1",
           "type": "text",
-          "title": "Stage 6 — Task 5 (Paired with Writing): IELTS Speaking Part 1 — Your Area & Transport",
+          "title": "Stage 6 — Task 5 (Paired with Writing): IELTS Speaking Part 2 Mini-Talk — A Memorable Trip or Experience",
           "icon": "Radio",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m5-sb-spk-register",
+          "sidebarBlockId": "m6-sb-spk-register",
           "rowEmptyMode": "full",
           "hasStudentResponseInput": true,
           "studentResponseType": "voice",
           "allowStudentVoiceResponse": true,
-          "body": "Using the ideas you prepared in Stage 5—without reading word for word—record a calm 45–60 second answer covering these three IELTS Part 1 questions:\n\n* What kind of neighborhood do you live in, and what do you like most about it?\n* Are there many useful places (like shops, parks, or stations) within walking distance?\n* How do you usually travel around your city, and what is traffic like in your area?"
+          "body": "Using the 4-step story you built in Stage 5—without reading word for word—record a calm **60–75 second** mini-talk covering these IELTS Part 2 bullet points:\n\n* **Where** you went and **when** it happened\n* **Who** you were with and **what** you did there\n* **What** the highlight of the experience was\n* And explain **why** it turned out to be a memorable experience for you."
         },
         {
-          "id": "m5-spk-pair-2",
+          "id": "m6-spk-pair-2",
           "type": "text",
-          "title": "Stage 6 — Task 6: Register Switch — Helping a Friend vs. IELTS Question",
+          "title": "Stage 6 — Task 6 (Track 1 Finale): Register Switch — Friend Chat vs. IELTS Follow-up",
           "icon": "Award",
           "enabled": true,
           "is_active": true,
           "hasStudentResponseInput": true,
           "studentResponseType": "voice",
           "allowStudentVoiceResponse": true,
-          "body": "Record two short replies (15–20 seconds each) on the same topic:\n\n* **Casual reply to a friend visiting your street:** \"Hey, I'm near your building—is there a supermarket close by?\"\n* **Clear IELTS-style reply:** \"Why do many people in big cities prefer to rely on public transport?\""
+          "body": "Celebrate completing all 6 modules of **IELTS Preparation 1** with two short spoken replies (15–25 seconds each):\n\n* **Casual reply to a friend:** \"Hey! How was your weekend trip—did you get a good break?\"\n* **Clear IELTS Part 3-style reply:** \"Why do you think even short trips away from home are important for people who work or study hard?\""
         }
       ]
     },
     "sidebarBlocks": {
       "warm_up": [
         {
-          "id": "m5-sb-wu-framing",
-          "parentMainBlockId": "m5-wu-intro-1",
-          "title": "Module 5 Focus (Prep 1 — Step 5 of 18)",
+          "id": "m6-sb-wu-framing",
+          "parentMainBlockId": "m6-wu-intro-1",
+          "title": "Module 6 Finale (Prep 1 — Step 6 of 18)",
           "icon": "Sparkles",
-          "body": "In IELTS Speaking Part 1, questions about your **hometown/neighborhood** and **transport** are almost guaranteed. Simple, concrete details (trees, metro, local shops) score much better than vague big words."
+          "body": "Congratulations on reaching the final module of **IELTS Preparation 1**! Telling a simple past story in 4 clear steps (**Where → What → Highlight → Lesson**) is your bridge to IELTS Speaking Part 2."
         },
         {
-          "id": "m5-sb-wu-tip",
-          "parentMainBlockId": "m5-wu-q1",
-          "title": "Warm-up Tip: Atmosphere + Detail",
+          "id": "m6-sb-wu-tip",
+          "parentMainBlockId": "m6-wu-q1",
+          "title": "Warm-up Tip: Past Tense Anchors",
           "icon": "Lightbulb",
-          "body": "Name the **mood** first (*quiet*, *lively*, *convenient*), then add **one real example** (*a small park*, *busy main road*)."
+          "body": "Start with a clear time marker like **Last autumn**, **Two months ago**, or **Last weekend**—it sets your past-tense verbs naturally."
         }
       ],
       "lesson": [
         {
-          "id": "m5-sb-les-register",
-          "parentMainBlockId": "m5-les-core-1",
+          "id": "m6-sb-les-register",
+          "parentMainBlockId": "m6-les-core-1",
           "title": "Informal vs. Semi-Formal",
           "icon": "Sliders",
-          "body": "* **Casual / Neighbor:** *right around the corner*, *hop on the metro*\n* **Clear / Semi-Formal:** *within walking distance*, *quiet residential neighborhood*, *well-connected*"
+          "body": "* **Casual / Friend:** *a quick weekend getaway*, *such a breath of fresh air*\n* **Clear / Semi-Formal:** *a welcome change of scenery*, *turned out to be a memorable experience*, *looking back, it taught me...*"
         },
         {
-          "id": "m5-sb-les-chunks",
-          "parentMainBlockId": "m5-les-chunks-1",
-          "title": "Fresh Vocabulary (Zero Overlap)",
+          "id": "m6-sb-les-chunks",
+          "parentMainBlockId": "m6-les-chunks-1",
+          "title": "36 Chunks Mastered Across Track 1",
           "icon": "Layers",
-          "body": "Modules 1–4 covered **intro, routine, hobbies & food**. Module 5 adds **6 fresh chunks** specifically for **neighborhoods, proximity & transport**."
+          "body": "With these **6 fresh travel & reflection chunks**, you now have **36 distinct, high-value chunks** across Modules 1–6 with zero repetition."
         }
       ],
       "listening": [
         {
-          "id": "m5-sb-lis-pair",
-          "parentMainBlockId": "m5-lis-intro-1",
+          "id": "m6-sb-lis-pair",
+          "parentMainBlockId": "m6-lis-intro-1",
           "title": "Paired Skills: Listening + Reading",
           "icon": "Link2",
-          "body": "Both stages follow **Mina's neighborhood**—first as a casual spoken update, then as a clean written district profile."
+          "body": "Both stages follow **Reza's autumn mountain trip**—first as a casual spoken story to a friend, then as a polished written reflection."
         },
         {
-          "id": "m5-sb-lis-notes",
-          "parentMainBlockId": "m5-lis-audio-1",
+          "id": "m6-sb-lis-notes",
+          "parentMainBlockId": "m6-lis-audio-1",
           "title": "IELTS Gap-Fill Tip (1–2 Words)",
           "icon": "FileEdit",
-          "body": "Listen for exact numbers and short nouns:\n`6 weeks` • `10 minutes` • `metro` • `25 minutes`"
+          "body": "Catch the 4 exact details while listening:\n`October` • `90 kilometers` • `light rain` • `woodcarver`"
         }
       ],
       "reading": [
         {
-          "id": "m5-sb-read-pair",
-          "parentMainBlockId": "m5-read-intro-1",
+          "id": "m6-sb-read-pair",
+          "parentMainBlockId": "m6-read-intro-1",
           "title": "Spoken vs. Written Paraphrase",
           "icon": "BookOpenCheck",
-          "body": "*Spoken (Stage 3):* 'right around the corner' / 'lots of old trees'\n*Written (Stage 4):* 'within walking distance' / 'tree-lined sidewalks'"
+          "body": "*Spoken (Stage 3):* 'weeks of busy work' / 'without a strict schedule'\n*Written (Stage 4):* 'several demanding weeks at work' / 'without following their original itinerary'"
         },
         {
-          "id": "m5-sb-read-register",
-          "parentMainBlockId": "m5-read-passage-1",
-          "title": "Spot the Contrast Connector",
+          "id": "m6-sb-read-register",
+          "parentMainBlockId": "m6-read-passage-1",
+          "title": "Spot the Story Structure",
           "icon": "Search",
-          "body": "Notice **Although the district feels peaceful, it remains well-connected...**—a simple, natural way to link two contrasting facts."
+          "body": "Notice how Paragraph 1 gives **Setting & Change of Plan**, and Paragraph 2 gives **Highlight & Lesson Learned**."
         }
       ],
       "writing": [
         {
-          "id": "m5-sb-wrt-register",
-          "parentMainBlockId": "m5-wrt-task-1",
+          "id": "m6-sb-wrt-register",
+          "parentMainBlockId": "m6-wrt-task-1",
           "title": "Paired Skills: Writing + Speaking",
           "icon": "ArrowLeftRight",
-          "body": "Draft your neighborhood paragraph here first, then use your 3 main points naturally in **Stage 6 Speaking**."
+          "body": "Draft your 4-step trip story here first (110–140 words), then use the exact same 4 steps for your **60–75s mini-talk** in Stage 6!"
         },
         {
-          "id": "m5-sb-wrt-checklist",
-          "parentMainBlockId": "m5-wrt-task-2",
-          "title": "Quick Check (100–130 Words)",
+          "id": "m6-sb-wrt-checklist",
+          "parentMainBlockId": "m6-wrt-task-2",
+          "title": "Capstone Check (110–140 Words)",
           "icon": "CheckCircle2",
-          "body": "* 100–130 clear words?\n* At least 3 Module 5 chunks included?\n* Did you mention both nearby places and transport?"
+          "body": "* 110–140 clear words in past tense?\n* At least 3 Module 6 chunks included?\n* Clear ending with *turned out to be* or *looking back*?"
         }
       ],
       "speaking": [
         {
-          "id": "m5-sb-spk-shadow",
-          "parentMainBlockId": "m5-spk-shadow-1",
-          "title": "4 Separate Shadowing Blocks",
+          "id": "m6-sb-spk-shadow",
+          "parentMainBlockId": "m6-spk-shadow-1",
+          "title": "Model-Audio Shadowing",
           "icon": "Mic",
-          "body": "Each shadowing sentence has its **own player and recorder** so you can focus on one clean sentence at a time without needing pause/resume."
+          "body": "Each of the 4 shadowing blocks has its own **Model Audio** player and recorder. Listen once, match the rhythm and pause at commas, then record cleanly."
         },
         {
-          "id": "m5-sb-spk-register",
-          "parentMainBlockId": "m5-spk-pair-1",
-          "title": "Speaking Tip: Place + Transport",
+          "id": "m6-sb-spk-register",
+          "parentMainBlockId": "m6-spk-pair-1",
+          "title": "Part 2 Mini-Talk Pacing",
           "icon": "MessageSquare",
-          "body": "Describe your street in 2 sentences, name 1 nearby place in 1 sentence, and finish with how you commute."
+          "body": "Spend ~15 seconds on each of the 4 bullet points (**Where/When → What you did → Highlight → Why it was memorable**) for a calm 60–75s answer."
         }
       ]
     }
