@@ -11,7 +11,7 @@ import { SubmissionEvaluator, FeedbackPayload } from "@/components/instructor/su
 import { updateSubmission } from "@/lib/evaluations";
 import { isSubmissionMetadataKey, normalizeSubmissionAnswers } from "@/lib/submission-answers";
 import type { UnifiedReportStage } from "@/components/shared/unified-report-card";
-import { ContentBlock, LessonEvaluation, StrictStepContent, StudentProfile, StudentSubmission, StudyStepId, type LessonResource } from "@/types/lesson";
+import { ContentBlock, LessonEvaluation, QuizQuestion, StrictStepContent, StudentProfile, StudentSubmission, StudyStepId, type LessonResource } from "@/types/lesson";
 import { assignLessonToAllActiveStudents, clearStudentLessonResources, createLesson, deleteLesson, getLessons, publishLessonAndAssign, removeLessonResource, removeStudentLessonCustomResource, saveLessonResources, setLessonAssignments, setStudentLessonResourceSelected, unassignLesson, updateLesson, type LessonAssignmentResourceOptions, type LessonTags, type LessonWithVersion } from "@/lib/lessons";
 import { PublishedLessonState } from "@/lib/lesson-store";
 import { deduplicateStudents, StudentUser } from "@/lib/users";
@@ -30,6 +30,7 @@ import { Stepper } from "@/components/study-room/stepper";
 import { StudyRoomStageLayout } from "@/components/study-room/study-room-stage-layout";
 import { parseInteractiveTranscript } from "@/lib/transcripts";
 import { getQuizQuestionPrompt, parseFillInBlanks } from "@/lib/fill-in-blanks";
+import { formatMatchingAnswer, formatMatchingSelections } from "@/lib/quiz-matching";
 import { AmbientMusicPlayer } from "@/components/study-room/ambient-music-player";
 import { getStudentDirectory, getStudentProfile, normalizeStudentLevel, saveStudentProfile, STUDENT_CEFR_LEVELS, updateStudentTargetLevel, type StudentCefrLevel } from "@/lib/student-profiles";
 import { getInstructorDirectory, type InstructorDirectoryEntry, type InstructorStatus } from "@/lib/instructors";
@@ -4177,6 +4178,7 @@ export default function InstructorWorkstationPage({
   if (speakingPrompt) reviewQuestionText.speaking = stripReviewMarkdown(speakingPrompt);
   const reviewModelAnswers: Record<string, string> = {};
   const reviewAutoCheckKeys = new Set<string>();
+  const matchingQuestionsById: Record<string, QuizQuestion> = {};
   const reviewTaskNumbers: Record<string, number> = {};
   const reviewReferenceTranscripts: Record<string, string> = {};
   const reviewTaskCounters: Record<InstructorReviewStageId, number> = {
@@ -4306,10 +4308,23 @@ export default function InstructorWorkstationPage({
         addReviewReference(step, block.id, getReviewPrompt(taskDefinition.prompt, taskDefinition.question, block.title), block.question_type === "open_ended" ? block.sample_answer : block.correct_answer, block.question_type !== "open_ended", taskNumber);
       } else if (block.type === "quiz") {
         block.questions.forEach((question) => {
+          if (question.type === "matching") matchingQuestionsById[question.id] = question;
           const taskNumber = nextReviewTaskNumber(step);
           const taskDefinition = question as typeof question & { title?: string; question?: string };
           const questionText = getQuizQuestionPrompt(taskDefinition);
           const prompt = getReviewPrompt(questionText, taskDefinition.title, taskDefinition.question);
+          if (question.type === "matching") {
+            const pairs = question.pairs || [];
+            addReviewReference(
+              step,
+              question.id,
+              prompt,
+              formatMatchingSelections(pairs.map((pair) => pair.right), pairs),
+              true,
+              taskNumber,
+            );
+            return;
+          }
           if (question.type === "fill_in_the_blanks") {
             const parsedBlanks = parseFillInBlanks(questionText);
             const acceptableAnswers = question.acceptableAnswers?.length
@@ -4455,7 +4470,26 @@ export default function InstructorWorkstationPage({
           fallbackStage: stage,
         });
       }
-      addReviewAnswer(stage, key, answer, undefined, undefined, transcript);
+      const matchingQuestion = matchingQuestionsById[key];
+      const matchingAnswer = matchingQuestion?.type === "matching"
+        ? formatMatchingAnswer(answer, matchingQuestion.pairs || [])
+        : answer;
+      const matchingExpected = matchingQuestion?.type === "matching"
+        ? formatMatchingSelections(
+          matchingQuestion.pairs?.map((pair) => pair.right) || [],
+          matchingQuestion.pairs || [],
+        )
+        : undefined;
+      addReviewAnswer(
+        stage,
+        key,
+        matchingAnswer,
+        undefined,
+        matchingExpected === undefined
+          ? undefined
+          : normalizeReviewAnswer(matchingAnswer) === normalizeReviewAnswer(matchingExpected),
+        transcript,
+      );
     });
   };
   appendAnswers(submittedAnswers?.listeningAnswers, "listening");

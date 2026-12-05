@@ -20,6 +20,7 @@ const QUIZ_TYPES = [
   "true_false_not_given",
   "fill_in_the_blanks",
   "short_answer",
+  "matching",
 ] as const;
 type SidebarStep = (typeof STEP_KEYS)[number];
 
@@ -78,6 +79,17 @@ function validateQuizQuestion(value: unknown, context: string): void {
   if (type === "true_false_not_given") {
     optionalString(value, "correct_answer", context);
     optionalString(value, "correctAnswer", context);
+  }
+  if (type === "matching") {
+    const pairs = value.pairs ?? value.options ?? value.items;
+    if (!Array.isArray(pairs) || pairs.length === 0) {
+      throw new Error(`${context}.pairs must be a non-empty array of { left, right } pairs.`);
+    }
+    pairs.forEach((pair, index) => {
+      if (!isRecord(pair) || typeof pair.left !== "string" || typeof pair.right !== "string") {
+        throw new Error(`${context}.pairs[${index}] must contain string left and right values.`);
+      }
+    });
   }
   if (type === "fill_in_the_blanks") {
     const blankText = value.text ?? value.prompt ?? value.question;
@@ -257,6 +269,18 @@ function normalizeQuizQuestion(question: unknown, questionIndex: number, blockId
     if (!Array.isArray(normalized.options)) {
       normalized.options = type === "true_false_not_given" ? ["True", "False", "Not Given"] : [];
     }
+  }
+  if (type === "matching") {
+    const pairs = question.pairs ?? question.options ?? question.items;
+    if (!Array.isArray(pairs)) {
+      throw new Error(`Quiz question ${questionIndex + 1} must contain matching pairs.`);
+    }
+    normalized.pairs = pairs.map((pair) => {
+      if (!isRecord(pair) || typeof pair.left !== "string" || typeof pair.right !== "string") {
+        throw new Error(`Quiz question ${questionIndex + 1} contains an invalid matching pair.`);
+      }
+      return { ...pair, left: pair.left, right: pair.right };
+    });
   }
   if (typeof normalized.correct_answer !== "string") normalized.correct_answer = "";
   if (typeof normalized.acceptableAnswers !== "undefined" && !Array.isArray(normalized.acceptableAnswers)) {

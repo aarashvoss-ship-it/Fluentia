@@ -18,6 +18,7 @@ import { HeroBanner } from "@/components/shared/hero-banner";
 import { SidebarBlockCard } from "@/components/shared/sidebar-block-card";
 import { ImageBlockRenderer } from "@/components/shared/image-block-renderer";
 import { isFullWidthWhenSidebarEmpty, mapSidebarBlocksToMainBlocks } from "@/lib/sidebar-placement";
+import { formatMatchingSelections } from "@/lib/quiz-matching";
 import type { BannerPosition } from "@/components/instructor/banner-manager";
 import { LearningSidebar } from "@/components/study-room/learning-sidebar";
 import type { StudyHubResource } from "@/components/shared/study-hub-resource-card";
@@ -95,7 +96,9 @@ export function StudentStudyRoomPreview({
         stepBlocks.forEach((block) => {
           if (block.type === "question" && block.correct_answer) answerKeys[block.id] = block.correct_answer;
           if (block.type === "quiz") block.questions.forEach((question) => {
-            const answer = question.correct_answer || question.correctAnswer || "";
+            const answer = question.type === "matching"
+              ? formatMatchingSelections((question.pairs || []).map((pair) => pair.right), question.pairs || [])
+              : question.correct_answer || question.correctAnswer || "";
             if (answer) answerKeys[question.id] = answer;
           });
         });

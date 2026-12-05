@@ -5,6 +5,7 @@ import type { ExerciseQuestionType, QuizQuestion } from "@/types/lesson";
 import { FillInBlanksMarkdown } from "@/components/study-room/fill-in-blanks-markdown";
 import { MarkdownContent } from "@/components/study-room/markdown-content";
 import { getQuizQuestionPrompt } from "@/lib/fill-in-blanks";
+import { formatMatchingSelections, parseMatchingSelections, serializeMatchingSelections } from "@/lib/quiz-matching";
 
 const TRUE_FALSE_NOT_GIVEN_OPTIONS = ["True", "False", "Not Given"];
 
@@ -49,6 +50,8 @@ export function ExerciseQuestions({
         const correctAnswer = question.correct_answer
           || question.correctAnswer
           || (type === "short_answer" ? question.sample_answer : "");
+        const matchingSelections = parseMatchingSelections(choiceAnswers[question.id]);
+        const matchingOptions = (question.pairs || []).map((pair) => pair.right).sort((left, right) => left.localeCompare(right));
 
         return (
           <section key={question.id} className="h-auto min-h-max space-y-3 overflow-visible border-b border-border pb-6 last:border-0 last:pb-1">
@@ -80,7 +83,31 @@ export function ExerciseQuestions({
               </div>
             )}
 
-            {type === "short_answer" ? (
+            {type === "matching" ? (
+              <div className="space-y-2">
+                {(question.pairs || []).map((pair, pairIndex) => (
+                  <label key={`${question.id}-pair-${pairIndex}`} className="grid gap-2 rounded-md border border-border bg-background p-3 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
+                    <span className="text-stone-200">{pair.left}</span>
+                    <select
+                      value={matchingSelections[pairIndex] || ""}
+                      onChange={(event) => {
+                        const nextSelections = [...matchingSelections];
+                        nextSelections[pairIndex] = event.target.value;
+                        onChoiceAnswer?.(question.id, serializeMatchingSelections(nextSelections));
+                      }}
+                      disabled={readOnly || isReview}
+                      aria-label={`Question ${index + 1}, match for ${pair.left}`}
+                      className="w-full rounded border border-border bg-surface p-2 text-sm text-stone-200 [color-scheme:dark] disabled:cursor-default disabled:text-stone-400"
+                    >
+                      <option value="">Choose a match</option>
+                      {matchingOptions.map((option, optionIndex) => (
+                        <option key={`${question.id}-match-option-${optionIndex}`} value={option}>{option}</option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            ) : type === "short_answer" ? (
               <textarea
                 value={textAnswers[question.id] || ""}
                 onChange={(event) => onTextAnswer?.(question.id, event.target.value)}
@@ -138,7 +165,11 @@ export function ExerciseQuestions({
                 {revealedSamples[question.id] && <MarkdownContent value={question.sample_answer} className="rounded border border-amber-500/40 bg-amber-500/20 p-3 text-sm text-stone-300" />}
               </>
             )}
-            {isReview && correctAnswer && <p className="text-xs text-stone-500">Answer key: <span className="text-amber-400">{correctAnswer}</span></p>}
+            {isReview && type === "matching" && question.pairs?.length ? (
+              <p className="text-xs text-stone-500">
+                Answer key: <span className="text-amber-400">{formatMatchingSelections(question.pairs.map((pair) => pair.right), question.pairs)}</span>
+              </p>
+            ) : isReview && correctAnswer ? <p className="text-xs text-stone-500">Answer key: <span className="text-amber-400">{correctAnswer}</span></p> : null}
           </section>
         );
       })}

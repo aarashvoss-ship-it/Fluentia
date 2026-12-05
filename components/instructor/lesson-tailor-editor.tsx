@@ -1169,6 +1169,7 @@ export function LessonTailorEditor({
                             updateQuestion({
                               type,
                               options: type === "true_false_not_given" ? ["True", "False", "Not Given"] : type === "multiple_choice" ? (question.options?.length ? question.options : ["", "", ""]) : [],
+                              pairs: type === "matching" ? (question.pairs?.length ? question.pairs : [{ left: "", right: "" }]) : question.pairs,
                               correct_answer: "",
                               sample_answer: undefined,
                               acceptableAnswers: undefined,
@@ -1181,6 +1182,7 @@ export function LessonTailorEditor({
                           <option value="true_false_not_given">True / False / Not Given</option>
                           <option value="fill_in_the_blanks">Fill in the Blanks (Cloze / Drag & Drop)</option>
                           <option value="short_answer">Short Answer / Open Question</option>
+                          <option value="matching">Matching</option>
                         </select>
                       </label>
                       <div className="space-y-1">
@@ -1249,6 +1251,44 @@ export function LessonTailorEditor({
                           </button>
                         </div>
                       )}
+                      {questionType === "matching" && (
+                        <div className="space-y-2">
+                          {(question.pairs || []).map((pair, pairIndex) => (
+                            <div key={`${question.id}-pair-${pairIndex}`} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                              <input
+                                value={pair.left}
+                                onChange={(event) => updateQuestion({ pairs: (question.pairs || []).map((item, itemIndex) => itemIndex === pairIndex ? { ...item, left: event.target.value } : item) })}
+                                placeholder={`Left item ${pairIndex + 1}`}
+                                className="min-w-0 rounded border border-border bg-surface p-2 text-xs text-stone-200"
+                                aria-label={`Question ${questionIndex + 1} pair ${pairIndex + 1} left item`}
+                              />
+                              <input
+                                value={pair.right}
+                                onChange={(event) => updateQuestion({ pairs: (question.pairs || []).map((item, itemIndex) => itemIndex === pairIndex ? { ...item, right: event.target.value } : item) })}
+                                placeholder={`Right match ${pairIndex + 1}`}
+                                className="min-w-0 rounded border border-border bg-surface p-2 text-xs text-stone-200"
+                                aria-label={`Question ${questionIndex + 1} pair ${pairIndex + 1} right match`}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => requestDelete(`Remove matching pair ${pairIndex + 1}?`, () => updateQuestion({ pairs: (question.pairs || []).filter((_, itemIndex) => itemIndex !== pairIndex) }))}
+                                disabled={(question.pairs || []).length <= 1}
+                                aria-label={`Remove matching pair ${pairIndex + 1}`}
+                                className="rounded border border-border px-2 text-stone-500 hover:text-red-300 disabled:opacity-30"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() => updateQuestion({ pairs: [...(question.pairs || []), { left: "", right: "" }] })}
+                            className="flex items-center gap-1 text-xs text-amber-400"
+                          >
+                            <Plus className="h-3 w-3" /> Add pair
+                          </button>
+                        </div>
+                      )}
                       {questionType === "fill_in_the_blanks" && (
                         <div className="space-y-2">
                           <textarea
@@ -1279,7 +1319,7 @@ export function LessonTailorEditor({
                         <input value={question.correct_answer || question.correctAnswer || ""} onChange={(event) => updateQuestion({ correct_answer: event.target.value })} placeholder="Correct answer (match an option)" className="w-full rounded border border-amber-500/40 bg-surface p-2 text-xs text-stone-200" aria-label={`Question ${questionIndex + 1} correct answer`} />
                       ) : questionType === "short_answer" ? (
                         <TiptapEditor value={question.sample_answer || question.correct_answer || ""} onChange={(sample_answer) => updateQuestion({ sample_answer, correct_answer: sample_answer })} placeholder="Optional sample answer / evaluation key" ariaLabel={`Question ${questionIndex + 1} sample answer`} compact />
-                      ) : (
+                      ) : questionType === "matching" ? null : (
                         <input value={question.correct_answer || ""} onChange={(event) => updateQuestion({ correct_answer: event.target.value })} placeholder="Optional answer key (defaults to bracketed answers)" className="w-full rounded border border-amber-500/40 bg-surface p-2 text-xs text-stone-200" aria-label={`Question ${questionIndex + 1} answer key`} />
                       )}
                     </section>

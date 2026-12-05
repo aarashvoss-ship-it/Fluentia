@@ -38,7 +38,13 @@ export type ExerciseQuestionType =
   | "multiple_choice"
   | "true_false_not_given"
   | "fill_in_the_blanks"
-  | "short_answer";
+  | "short_answer"
+  | "matching";
+
+export interface MatchingPair {
+  left: string;
+  right: string;
+}
 
 export interface QuizQuestion {
   id: string;
@@ -48,6 +54,7 @@ export interface QuizQuestion {
   sectionHeader?: string;
   type?: ExerciseQuestionType;
   options?: string[];
+  pairs?: MatchingPair[];
   optionIndexingStyle?: OptionIndexingStyle;
   correctAnswer?: string;
   correct_answer?: string;

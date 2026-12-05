@@ -38,6 +38,7 @@ import { SidebarBlockCard } from "@/components/shared/sidebar-block-card";
 import { ImageBlockRenderer } from "@/components/shared/image-block-renderer";
 import { isFullWidthWhenSidebarEmpty, mapSidebarBlocksToMainBlocks } from "@/lib/sidebar-placement";
 import { getQuizQuestionPrompt, parseFillInBlanks } from "@/lib/fill-in-blanks";
+import { formatMatchingAnswer, formatMatchingSelections } from "@/lib/quiz-matching";
 import { uploadStudentAudio } from "@/services/storage-service";
 import {
   ArrowRight,
@@ -1171,6 +1172,19 @@ export default function LessonPage() {
                 question.caseSensitive,
               );
             });
+            return;
+          }
+          if (question.type === "matching") {
+            const pairs = question.pairs || [];
+            const submittedAnswer = submission.quizSelections?.[question.id];
+            addResponse(
+              questionPrompt,
+              submittedAnswer ? formatMatchingAnswer(submittedAnswer, pairs) : "",
+              formatMatchingSelections(pairs.map((pair) => pair.right), pairs),
+              question.explanation,
+              undefined,
+              question.id,
+            );
             return;
           }
           const isShortAnswer = question.type === "short_answer";
