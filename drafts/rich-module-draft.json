@@ -1,212 +1,212 @@
 {
   "lesson_details": {
-    "lesson_title": "Free Time, Hobbies & Staying Active",
-    "subtitle": "IELTS Preparation 1 (Module 3 of 18 Prep Modules) — Talking about leisure habits, hobbies, and recharging naturally",
+    "lesson_title": "Food, Meals & Healthy Eating Habits",
+    "subtitle": "IELTS Preparation 1 (Module 4 of 18 Prep Modules) — Talking about favorite dishes, cooking, and balanced eating naturally",
     "student_name": "Arash Vossoughi (Test Student)",
     "student_email": "aarashvossoughi@gmail.com",
-    "module_number": 3,
+    "module_number": 4,
     "cefr_level": "B1",
     "visibility": "Draft",
-    "domain": "Leisure, Hobbies & Personal Well-being",
+    "domain": "Food, Meals & Healthy Lifestyle",
     "skill_focus": "Listening, Reading, Writing, Speaking",
     "practice_type": "Paired Skill Transfer, Shadowing & Register Awareness",
     "custom_tags": [
       "ielts-prep-1",
-      "module-3",
-      "hobbies-and-leisure",
+      "module-4",
+      "food-and-nutrition",
       "shadowing",
       "formal-vs-informal"
     ],
-    "lesson_specific_guidance": "Welcome to Module 3 of your IELTS Preparation 1 Track (Module 3 of 18 foundation modules before Band 5–5.5).\n\nIn Module 1, you introduced yourself and your hometown. In Module 2, you described your work, studies, and weekly routine. Now, in Module 3, we explore a favorite IELTS Part 1 & Part 2 topic: your free time, hobbies, and how you stay active and refreshed.\n\nHow to get the most out of this module:\n- Simple & Steady (5–10% Step Up): We add just a touch more depth and practice while keeping every sentence clear, warm, and easy to follow.\n- Paired Skills That Connect: Listening and Reading follow Leila's hobby story as a connected pair. Writing and Speaking then guide you to share your own free-time habits.\n- Informal vs. Semi-Formal Chunks: Notice how chatting casually with a friend about weekend fun differs slightly from describing hobbies in a structured interview or short profile.\n- Shadowing Practice: In Stage 6, repeat out loud with natural rhythm and key-word stress to build effortless speaking flow."
+    "lesson_specific_guidance": "Welcome to Module 4 of your IELTS Preparation 1 Track (Module 4 of 18 foundation modules before Band 5–5.5).\n\nSo far, you have mastered introducing yourself (Module 1), describing your work and routine (Module 2), and talking about hobbies (Module 3). Now, in Module 4, we explore a warm, universal IELTS topic: food, cooking at home, and healthy eating habits.\n\nHow to get the most out of this module:\n- Simple & Steady (5–10% Step Up): We add slightly richer reading and speaking practice while keeping every phrase clear, practical, and easy to remember.\n- Paired Skills That Connect: Listening and Reading follow Navid's food and cooking habits as a connected pair. Writing and Speaking then guide you to describe your own meals and eating habits.\n- Informal vs. Semi-Formal Chunks: Notice how chatting with a friend about a tasty homemade meal differs slightly from describing nutrition habits in an IELTS interview or short article.\n- Shadowing Practice: In Stage 6, repeat out loud with natural rhythm and key-word stress to strengthen your spoken fluency."
   },
   "content": {
     "warm_up": {
       "blocks": [
         {
-          "id": "m3-wu-intro-1",
+          "id": "m4-wu-intro-1",
           "type": "text",
-          "title": "Stage 1: Warm-up — What Brings You Energy?",
+          "title": "Stage 1: Warm-up — Food, Comfort & Everyday Meals",
           "icon": "Compass",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m3-sb-wu-framing",
+          "sidebarBlockId": "m4-sb-wu-framing",
           "rowEmptyMode": "full",
-          "body": "Free time is one of the most enjoyable topics in English because you get to talk about things you genuinely like—whether that is walking in a park, sketching, cooking, playing a sport, or reading a good story.\n\nIn IELTS Speaking, examiners love hearing simple, honest reasons *why* you enjoy an activity. You never need an unusual or expensive hobby—everyday habits explained clearly always sound best."
+          "body": "Food is one of the easiest and warmest topics in English because everyone eats every day! In IELTS Speaking Part 1 and Part 2, you are often asked about your favorite meal, whether you prefer home-cooked food or eating out, and how you try to eat healthily.\n\nRemember: you do not need complicated cooking terms or medical words. Clear, natural expressions about everyday meals always make your English sound authentic and confident."
         },
         {
-          "id": "m3-wu-q1",
+          "id": "m4-wu-q1",
           "type": "question",
-          "title": "Warm-up Question 1: Indoor vs. Outdoor Recharge",
+          "title": "Warm-up Question 1: Home-Cooked vs. Eating Out",
           "icon": "MessageCircle",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m3-sb-wu-tip",
+          "sidebarBlockId": "m4-sb-wu-tip",
           "rowEmptyMode": "full",
           "question_type": "open_ended",
-          "prompt": "When you finally have two free hours on a weekend, do you prefer staying indoors (reading, watching something, resting) or going outdoors (walking, sports, meeting a friend)? Why?",
+          "prompt": "Do you generally prefer eating a simple home-cooked meal or going to a restaurant or cafe? Give one simple reason why.",
           "options": [],
           "correct_answer": "",
-          "sample_answer": "I usually prefer going outdoors for a walk in a quiet park because fresh air clears my mind after looking at screens all week."
+          "sample_answer": "I generally prefer home-cooked meals because they feel fresher, healthier, and more relaxing after a busy day."
         },
         {
-          "id": "m3-wu-q2",
+          "id": "m4-wu-q2",
           "type": "question",
-          "title": "Warm-up Question 2: A Hobby You Would Like to Try",
+          "title": "Warm-up Question 2: A Dish That Brings Good Memories",
           "icon": "Heart",
           "enabled": true,
           "is_active": true,
           "question_type": "open_ended",
-          "prompt": "Is there one simple hobby or physical activity you haven't started yet, or haven't done for a while, that you would like to make time for this year?",
+          "prompt": "What is one traditional or everyday dish that always puts you in a good mood, and when do you usually eat it?",
           "options": [],
           "correct_answer": "",
-          "sample_answer": "I would love to get back into swimming or sketching on weekends because both feel relaxing and creative."
+          "sample_answer": "A warm bowl of homemade soup or herb stew always puts me in a good mood, especially on cool evenings with family."
         },
         {
-          "id": "m3-wu-q3",
+          "id": "m4-wu-q3",
           "type": "question",
-          "title": "Warm-up Snapshot: Hobby + Feeling",
+          "title": "Warm-up Snapshot: Your Typical Lunch or Dinner",
           "icon": "Edit3",
           "enabled": true,
           "is_active": true,
           "question_type": "open_ended",
-          "prompt": "Write 2 short sentences: name one hobby you enjoy right now, and explain in simple words how it makes you feel.",
+          "prompt": "Write 2–3 short sentences describing what you usually eat for lunch or dinner on a normal weekday.",
           "options": [],
           "correct_answer": "",
-          "sample_answer": "In my spare time, I enjoy photography and taking short walks. It helps me slow down and notice small details around me."
+          "sample_answer": "On a normal weekday, I usually have a light lunch with rice, grilled chicken, or vegetables. For dinner, I prefer something simple like yogurt, bread, and fresh herbs."
         }
       ]
     },
     "lesson": {
       "blocks": [
         {
-          "id": "m3-les-core-1",
+          "id": "m4-les-core-1",
           "type": "text",
-          "title": "Stage 2: Core Lesson — Leisure & Hobby Chunks (Informal vs. Semi-Formal)",
+          "title": "Stage 2: Core Lesson — Food & Healthy Eating Chunks (Informal vs. Semi-Formal)",
           "icon": "BookOpen",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m3-sb-les-register",
+          "sidebarBlockId": "m4-sb-les-register",
           "rowEmptyMode": "full",
-          "body": "### Talking About Hobbies Naturally in Different Contexts\n\nWhen you talk about your free time, you usually do four simple things: **introduce the hobby**, **say how often you do it**, **explain why it feels good**, and **mention something new you want to try**.\n\nNotice how the tone shifts gently between casual chat and a slightly more structured answer:\n\n1. **Introducing a hobby:** *\"I'm really into...\"* (casual/warm—great with friends) vs. *\"In my spare time, I enjoy...\"* (clear/semi-formal—great for IELTS & profiles).\n2. **Frequency & habit:** *\"Whenever I get a free moment, I...\"* (conversational) vs. *\"I try to make time for... on a regular basis\"* (structured/semi-formal).\n3. **Why you like it:** *\"It really helps me clear my head\"* (natural/everyday) vs. *\"It is a great way to stay active and relieve stress\"* (clear/semi-formal).\n4. **Trying something new:** *\"I've been meaning to pick up...\"* (casual/idiomatic) vs. *\"I'm hoping to take up... in the near future\"* (polite/semi-formal)."
+          "body": "### Talking About Food & Eating Habits Naturally\n\nWhen you talk about food in English, you usually cover four simple points: **what you like eating**, **cooking at home vs. eating out**, **keeping a balanced diet**, and **cutting back on unhealthy snacks**.\n\nNotice how the tone shifts smoothly between casual chat with a friend and a slightly more structured IELTS response:\n\n1. **Favorite food:** *\"I'm a big fan of...\"* (casual/warm—great in conversation) vs. *\"I have a strong preference for...\"* (clear/semi-formal—great for written profiles).\n2. **Home cooking:** *\"I love whipping up something quick at home\"* (informal/lively) vs. *\"I prefer preparing fresh meals from scratch\"* (clear/semi-formal).\n3. **Healthy balance:** *\"I try to eat a balanced diet\"* (neutral/semi-formal—useful in both speaking and writing).\n4. **Reducing unhealthy food:** *\"I'm trying to cut down on...\"* (natural everyday phrasal verb) vs. *\"I try to limit my intake of...\"* (structured/semi-formal)."
         },
         {
-          "id": "m3-les-chunks-1",
+          "id": "m4-les-chunks-1",
           "type": "text",
-          "title": "6 Fresh Chunks for Module 3 (Informal vs. Formal Context)",
+          "title": "6 Fresh Chunks for Module 4 (Informal vs. Semi-Formal Context)",
           "icon": "Layers",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m3-sb-les-chunks",
+          "sidebarBlockId": "m4-sb-les-chunks",
           "rowEmptyMode": "full",
-          "body": "* **1. I'm really into...** *(Informal / Conversational)*\n  * *Use:* Warm, enthusiastic way to tell a friend or classmate what you love doing.\n  * *Example:* \"I'm really into nature photography and weekend hiking.\"\n* **2. In my spare time, I enjoy...** *(Clear / Semi-Formal)*\n  * *Use:* Clean, natural opener for IELTS Speaking or a short personal bio.\n  * *Example:* \"In my spare time, I enjoy reading historical stories and cycling.\"\n* **3. I try to make time for... on a regular basis.** *(Semi-Formal / Structured)*\n  * *Use:* Shows consistency and healthy habits in a polished, simple way.\n  * *Example:* \"I try to make time for light exercise on a regular basis.\"\n* **4. It really helps me clear my head.** *(Everyday / Conversational-to-Neutral)*\n  * *Use:* Explains the mental benefit of a hobby in natural spoken English.\n  * *Example:* \"Going for a brisk walk after study really helps me clear my head.\"\n* **5. It's a great way to stay active and relieve stress.** *(Semi-Formal / Clear)*\n  * *Use:* Connects physical movement with well-being in clean, balanced English.\n  * *Example:* \"Playing badminton with friends is a great way to stay active and relieve stress.\"\n* **6. I'd love to take up...** *(Neutral-to-Semi-Formal)*\n  * *Use:* Natural phrasal verb meaning 'to start a new hobby or activity'.\n  * *Example:* \"I'd love to take up pottery or watercolor painting this summer.\""
+          "body": "* **1. I'm a big fan of...** *(Informal / Conversational)*\n  * *Use:* Friendly, natural way to say you really like a type of food or dish.\n  * *Example:* \"I'm a big fan of homemade soups and fresh salads.\"\n* **2. I prefer preparing fresh meals from scratch.** *(Clear / Semi-Formal)*\n  * *Use:* Means cooking with basic, fresh ingredients rather than buying fast food or ready-made meals.\n  * *Example:* \"Whenever I have time, I prefer preparing fresh meals from scratch.\"\n* **3. I try to maintain a balanced diet.** *(Semi-Formal / Structured)*\n  * *Use:* Clean, natural expression for eating a healthy mix of vegetables, protein, and grains.\n  * *Example:* \"Even during busy weeks, I try to maintain a balanced diet.\"\n* **4. I'm trying to cut down on...** *(Everyday / Conversational-to-Neutral)*\n  * *Use:* High-frequency phrasal verb meaning 'to eat or drink less of something'.\n  * *Example:* \"I'm trying to cut down on sugary drinks and late-night snacks.\"\n* **5. Grab a quick bite (to eat)** *(Informal / Casual)*\n  * *Use:* Natural everyday expression for eating a fast, simple meal when you are short on time.\n  * *Example:* \"Between classes, I usually grab a quick bite with a friend.\"\n* **6. It gives me steady energy throughout the day.** *(Semi-Formal / Clear)*\n  * *Use:* Explains the practical benefit of eating well in clear, natural English.\n  * *Example:* \"Eating a proper breakfast gives me steady energy throughout the day.\""
         },
         {
-          "id": "m3-les-quiz-1",
+          "id": "m4-les-quiz-1",
           "type": "quiz",
-          "title": "Quick Register & Hobby Chunk Check",
+          "title": "Quick Register & Food Chunk Check",
           "icon": "HelpCircle",
           "enabled": true,
           "is_active": true,
           "questions": [
             {
-              "id": "m3-les-q1",
+              "id": "m4-les-q1",
               "type": "multiple_choice",
-              "question": "Which opener sounds warmer and more casual when chatting with a new friend about your hobbies?",
+              "question": "Which phrase is best when telling a friend casually that you only have ten minutes for a fast snack?",
               "options": [
-                "I'm really into acoustic music and weekend cycling.",
-                "I balance my time between acoustic music and hometown.",
-                "I'm originally from weekend cycling."
+                "Let's grab a quick bite before our afternoon class.",
+                "I try to maintain a close-knit family.",
+                "I'm originally from a balanced diet."
               ],
-              "correct_answer": "I'm really into acoustic music and weekend cycling.",
-              "explanation": "'I'm really into...' is a friendly, natural everyday phrase for sharing what you enjoy."
+              "correct_answer": "Let's grab a quick bite before our afternoon class.",
+              "explanation": "'Grab a quick bite' is a natural, informal chunk for having a quick, simple meal."
             },
             {
-              "id": "m3-les-q2",
+              "id": "m4-les-q2",
               "type": "multiple_choice",
-              "question": "What does the phrasal verb 'take up' mean in 'I'd love to take up swimming'?",
+              "question": "What does 'preparing meals from scratch' mean?",
               "options": [
-                "To stop doing an activity forever",
-                "To start learning or doing a new hobby or sport",
-                "To watch a sport on television"
+                "Ordering delivery food from a restaurant app",
+                "Cooking food from basic, fresh ingredients at home",
+                "Skipping lunch when you are busy"
               ],
-              "correct_answer": "To start learning or doing a new hobby or sport",
-              "explanation": "'Take up' is a classic, high-frequency English chunk for starting a new hobby or sport."
+              "correct_answer": "Cooking food from basic, fresh ingredients at home",
+              "explanation": "'From scratch' means starting from raw, fresh ingredients rather than pre-packaged food."
             },
             {
-              "id": "m3-les-q3",
+              "id": "m4-les-q3",
               "type": "true_false_not_given",
-              "question": "'It really helps me clear my head' means the activity makes you feel confused.",
+              "question": "'I'm trying to cut down on sugar' means you want to eat more sweets every day.",
               "options": [
                 "True",
                 "False",
                 "Not Given"
               ],
               "correct_answer": "False",
-              "explanation": "False—'clear my head' means to remove stress and think calmly and clearly again."
+              "explanation": "False—'cut down on' means to reduce the amount of something you eat or drink."
             },
             {
-              "id": "m3-les-q4",
+              "id": "m4-les-q4",
               "type": "multiple_choice",
-              "question": "Which sentence sounds slightly more formal and structured for an IELTS Part 1 answer?",
+              "question": "Which sentence sounds cleaner and more structured for an IELTS Part 1 answer?",
               "options": [
-                "In my spare time, I enjoy swimming because it's a great way to stay active and relieve stress.",
-                "Yeah, I'm super into swimming and stuff.",
-                "After a long day, I wind down by my close-knit family."
+                "I try to maintain a balanced diet because it gives me steady energy throughout the day.",
+                "I just grab stuff and eat whenever.",
+                "I'm really into weekly schedule revolves around."
               ],
-              "correct_answer": "In my spare time, I enjoy swimming because it's a great way to stay active and relieve stress.",
-              "explanation": "Pairing 'In my spare time, I enjoy...' with 'it's a great way to stay active and relieve stress' creates a clean, natural Band 6+ sentence."
+              "correct_answer": "I try to maintain a balanced diet because it gives me steady energy throughout the day.",
+              "explanation": "Combining 'maintain a balanced diet' with 'gives me steady energy throughout the day' forms a clear, natural Band 6+ answer."
             }
           ]
         },
         {
-          "id": "m3-les-apply-1",
+          "id": "m4-les-apply-1",
           "type": "question",
-          "title": "Guided Pair Practice (Casual vs. Structured)",
+          "title": "Guided Pair Practice (Casual vs. Clear)",
           "icon": "PenTool",
           "enabled": true,
           "is_active": true,
           "question_type": "open_ended",
-          "prompt": "Write two short sentences about a hobby you like: first in a casual friend tone using 'I'm really into...' or 'It really helps me clear my head', and second in a clear IELTS tone using 'In my spare time, I enjoy...' or 'I'd love to take up...'.",
+          "prompt": "Write two short sentences about your eating habits: first in a casual friend tone using 'I'm a big fan of...' or 'grab a quick bite', and second in a clear IELTS tone using 'I'm trying to cut down on...' or 'It gives me steady energy throughout the day.'",
           "options": [],
           "correct_answer": "",
-          "sample_answer": "I'm really into brisk evening walks because they really help me clear my head. In my spare time, I also enjoy reading, and I'd love to take up photography soon."
+          "sample_answer": "I'm a big fan of fresh fruit and homemade dishes. Lately, I'm trying to cut down on fast food because healthy meals give me steady energy throughout the day."
         }
       ]
     },
     "listening": {
       "blocks": [
         {
-          "id": "m3-lis-intro-1",
+          "id": "m4-lis-intro-1",
           "type": "text",
-          "title": "Stage 3: Listening (Paired with Reading) — Leila's Weekend Hobbies",
+          "title": "Stage 3: Listening (Paired with Reading) — Navid's Everyday Meals",
           "icon": "Headphones",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m3-sb-lis-pair",
+          "sidebarBlockId": "m4-sb-lis-pair",
           "rowEmptyMode": "full",
-          "body": "**Listening and Reading form a connected pair** around **Leila**, who loves simple creative and outdoor hobbies.\n\nFirst, listen to Leila talking casually to a friend about what she does on weekends and why staying active matters to her."
+          "body": "**Listening and Reading work together as a pair** around **Navid**, who recently changed his weekday eating habits.\n\nFirst, listen to Navid talking casually about how he used to eat fast food on busy days and how he cooks simple meals at home now."
         },
         {
-          "id": "m3-lis-audio-1",
+          "id": "m4-lis-audio-1",
           "type": "audio",
-          "title": "Core Audio: Leila Talks About Her Free Time",
+          "title": "Core Audio: Navid Talks About Food & Cooking",
           "icon": "Volume2",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m3-sb-lis-notes",
+          "sidebarBlockId": "m4-sb-lis-notes",
           "rowEmptyMode": "full",
           "audioUrl": "",
           "transcriptUnlockedByDefault": true,
-          "transcript": "Honestly, on weekends I'm really into two simple things: morning cycling and sketching in my notebook. I try to make time for cycling on a regular basis because sitting at a desk all week makes me feel tired. Riding my bike in the park really helps me clear my head and stay active. Then in the afternoon, I sit at a quiet cafe and draw whatever catches my eye. Next month, I'd love to take up a beginner pottery class just to try something new with my hands."
+          "transcript": "A few months ago, whenever I had a busy workday, I used to grab a quick bite from a fast-food shop near my office. After a while, I noticed I felt sleepy every afternoon. So now, I'm trying to cut down on fried food and sugary drinks. I'm a big fan of simple home cooking, so I prepare fresh meals from scratch on Sunday and Wednesday evenings. Having a proper homemade lunch with vegetables and protein gives me steady energy throughout the day, and I still enjoy eating out with friends once on the weekend."
         },
         {
-          "id": "m3-lis-quiz-1",
+          "id": "m4-lis-quiz-1",
           "type": "quiz",
           "title": "Listening Comprehension Check",
           "icon": "CheckCircle",
@@ -214,46 +214,46 @@
           "is_active": true,
           "questions": [
             {
-              "id": "m3-lis-q1",
+              "id": "m4-lis-q1",
               "type": "multiple_choice",
-              "question": "What two weekend activities is Leila really into?",
+              "question": "What problem did Navid notice when he used to eat fast food on workdays?",
               "options": [
-                "Morning cycling and sketching",
-                "Swimming and cooking",
-                "Running marathons and painting walls"
+                "He felt sleepy every afternoon.",
+                "The shop was too far from his office.",
+                "He forgot to drink water."
               ],
-              "correct_answer": "Morning cycling and sketching",
-              "explanation": "Leila says she is really into 'morning cycling and sketching in my notebook'."
+              "correct_answer": "He felt sleepy every afternoon.",
+              "explanation": "Navid says that after eating fast food regularly, he noticed he felt sleepy every afternoon."
             },
             {
-              "id": "m3-lis-q2",
+              "id": "m4-lis-q2",
               "type": "multiple_choice",
-              "question": "Why does Leila make time for cycling regularly?",
+              "question": "Which two evenings does Navid prepare fresh meals from scratch?",
               "options": [
-                "Because she wants to win a race",
-                "Because sitting at a desk all week makes her tired, and cycling helps clear her head",
-                "Because her office is ten kilometers away"
+                "Monday and Friday evenings",
+                "Sunday and Wednesday evenings",
+                "Saturday and Tuesday mornings"
               ],
-              "correct_answer": "Because sitting at a desk all week makes her tired, and cycling helps clear her head",
-              "explanation": "She explains that desk work makes her feel tired, while cycling clears her head and keeps her active."
+              "correct_answer": "Sunday and Wednesday evenings",
+              "explanation": "He mentions: 'I prepare fresh meals from scratch on Sunday and Wednesday evenings.'"
             },
             {
-              "id": "m3-lis-q3",
+              "id": "m4-lis-q3",
               "type": "true_false_not_given",
-              "question": "Leila has already been taking pottery classes for two years.",
+              "question": "Navid never eats at restaurants with his friends anymore.",
               "options": [
                 "True",
                 "False",
                 "Not Given"
               ],
               "correct_answer": "False",
-              "explanation": "False—she says next month she would love to take up a beginner pottery class to try something new."
+              "explanation": "False—he says he still enjoys eating out with friends once on the weekend."
             },
             {
-              "id": "m3-lis-q4",
+              "id": "m4-lis-q4",
               "type": "short_answer",
-              "question": "Where does Leila usually go in the afternoon to sketch?",
-              "sample_answer": "She sits at a quiet cafe."
+              "question": "What two things is Navid trying to cut down on?",
+              "sample_answer": "He is trying to cut down on fried food and sugary drinks."
             }
           ]
         }
@@ -262,31 +262,31 @@
     "reading": {
       "blocks": [
         {
-          "id": "m3-read-intro-1",
+          "id": "m4-read-intro-1",
           "type": "text",
-          "title": "Stage 4: Reading (Paired with Listening) — Leila's Leisure Profile",
+          "title": "Stage 4: Reading (Paired with Listening) — Navid's Healthy Eating Summary",
           "icon": "FileText",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m3-sb-read-pair",
+          "sidebarBlockId": "m4-sb-read-pair",
           "rowEmptyMode": "full",
-          "body": "Now read a clean, semi-formal profile describing **Leila's exact same hobbies**. Notice how casual spoken phrases from Stage 3 become smooth written expressions here."
+          "body": "Now read a short, slightly more formal summary of **Navid's eating habits**. Notice how his casual spoken story in Stage 3 is expressed clearly in written form here."
         },
         {
-          "id": "m3-read-passage-1",
+          "id": "m4-read-passage-1",
           "type": "text",
-          "title": "Reading Passage: Balancing Desk Work with Active & Creative Hobbies",
+          "title": "Reading Passage: Building a Practical, Balanced Diet",
           "icon": "Book",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m3-sb-read-register",
+          "sidebarBlockId": "m4-sb-read-register",
           "rowEmptyMode": "full",
-          "body": "**In her spare time, Leila enjoys** two complementary activities: outdoor cycling and observational sketching. Because she spends most weekdays working at a desk, she **tries to make time for** cycling **on a regular basis**, noting that **it is a great way to stay active and relieve stress**.\n\nLater in the day, she often visits a quiet cafe to sketch scenes from everyday life, which allows her to slow down and recharge creatively. Looking ahead to next month, **she would love to take up** a beginner pottery class so she can explore a new hands-on craft."
+          "body": "In the past, Navid frequently **grabbed a quick bite** at fast-food shops during busy workdays, which left him feeling tired in the afternoons. To improve his focus, he decided to **cut down on** fried foods and sweet beverages.\n\nToday, he **maintains a balanced diet** by **preparing fresh meals from scratch** twice a week, combining vegetables with simple sources of protein. According to Navid, bringing a homemade lunch to work **gives him steady energy throughout the day**, while still leaving room to enjoy a relaxed restaurant meal with friends on weekends."
         },
         {
-          "id": "m3-read-quiz-1",
+          "id": "m4-read-quiz-1",
           "type": "quiz",
           "title": "Reading & Paired-Skill Check",
           "icon": "CheckSquare",
@@ -294,58 +294,58 @@
           "is_active": true,
           "questions": [
             {
-              "id": "m3-read-q1",
+              "id": "m4-read-q1",
               "type": "true_false_not_given",
-              "question": "Leila's two hobbies are both indoor computer activities.",
+              "question": "Navid cooks a brand-new meal every single morning before work.",
               "options": [
                 "True",
                 "False",
                 "Not Given"
               ],
               "correct_answer": "False",
-              "explanation": "False—one is outdoor cycling and the other is sketching in a notebook."
+              "explanation": "False—he prepares fresh meals from scratch twice a week (Sunday and Wednesday evenings)."
             },
             {
-              "id": "m3-read-q2",
+              "id": "m4-read-q2",
               "type": "multiple_choice",
-              "question": "Compare Listening and Reading: how is 'I'm really into' expressed in the semi-formal reading profile?",
+              "question": "Compare Listening and Reading: which phrase in the reading passage replaces 'sugary drinks' from the listening?",
               "options": [
-                "In her spare time, Leila enjoys",
-                "Looking ahead to next month",
-                "spends most weekdays"
+                "sweet beverages",
+                "sources of protein",
+                "relaxed restaurant meal"
               ],
-              "correct_answer": "In her spare time, Leila enjoys",
-              "explanation": "'In her spare time, Leila enjoys...' is the clean written equivalent of the casual spoken 'I'm really into...'."
+              "correct_answer": "sweet beverages",
+              "explanation": "'Sweet beverages' is a slightly more formal written synonym for 'sugary drinks'."
             },
             {
-              "id": "m3-read-q3",
+              "id": "m4-read-q3",
               "type": "multiple_choice",
-              "question": "Which phrase in the passage replaces 'helps me clear my head' from the listening?",
+              "question": "According to the passage, how does Navid maintain a balanced diet?",
               "options": [
-                "it is a great way to stay active and relieve stress",
-                "scenes from everyday life",
-                "a beginner pottery class"
+                "By combining vegetables with simple sources of protein in homemade meals",
+                "By skipping lunch on busy days",
+                "By eating only fruit for dinner"
               ],
-              "correct_answer": "it is a great way to stay active and relieve stress",
-              "explanation": "Both explain how cycling refreshes her body and mind."
+              "correct_answer": "By combining vegetables with simple sources of protein in homemade meals",
+              "explanation": "The passage notes he prepares fresh meals combining vegetables with simple sources of protein."
             },
             {
-              "id": "m3-read-q4",
+              "id": "m4-read-q4",
               "type": "true_false_not_given",
-              "question": "Leila plans to sell her pottery online next year.",
+              "question": "Navid learned all of his recipes from a professional chef.",
               "options": [
                 "True",
                 "False",
                 "Not Given"
               ],
               "correct_answer": "Not Given",
-              "explanation": "Not Given—the passage only mentions she wants to take a beginner class to explore a new hands-on craft."
+              "explanation": "Not Given—the passage does not mention where he learned his recipes."
             },
             {
-              "id": "m3-read-q5",
+              "id": "m4-read-q5",
               "type": "short_answer",
-              "question": "Why does Leila want to take a beginner pottery class next month?",
-              "sample_answer": "She wants to try something new and explore a hands-on craft."
+              "question": "What is the main benefit of bringing a homemade lunch to work for Navid?",
+              "sample_answer": "It gives him steady energy throughout the day."
             }
           ]
         }
@@ -354,58 +354,58 @@
     "writing": {
       "blocks": [
         {
-          "id": "m3-wrt-task-1",
+          "id": "m4-wrt-task-1",
           "type": "writing",
-          "title": "Stage 5 — Task 1 (Paired with Speaking): Your Free Time & Hobbies (90–120 Words)",
+          "title": "Stage 5 — Task 1 (Paired with Speaking): Your Meals & Healthy Eating Habits (95–125 Words)",
           "icon": "Edit",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m3-sb-wrt-register",
+          "sidebarBlockId": "m4-sb-wrt-register",
           "rowEmptyMode": "full",
-          "minWordCount": 90,
-          "maxWordCount": 135,
-          "prompt": "Writing and Speaking are paired on this same leisure topic. Write a clear, natural paragraph (90–120 words) about how you spend your free time—then you will use these exact ideas in Speaking.\n\nUse or adapt this friendly guide:\n\"In my spare time, I enjoy [Hobby 1] and [Hobby 2]. Because my weekdays can be busy, I try to make time for [one active or relaxing habit] on a regular basis. For me, [this activity] is a great way to stay active and relieve stress, and it really helps me clear my head. When I want something quieter, I usually [quiet indoor habit]. In the near future, I'd love to take up [new hobby or skill] because [simple reason].\"",
-          "guidance": "Write 90–120 clear words using at least 3 chunks from Stage 2. Keep sentences smooth and connected."
+          "minWordCount": 95,
+          "maxWordCount": 140,
+          "prompt": "Writing and Speaking are paired on this same food and nutrition topic. Write a clear, natural paragraph (95–125 words) about your food preferences and daily eating habits—then you will use these exact ideas in Speaking.\n\nUse or adapt this friendly guide:\n\"When it comes to food, I'm a big fan of [1–2 favorite dishes or types of food]. Whenever I have enough time, I prefer preparing fresh meals from scratch because [simple reason]. On very busy days, I sometimes grab a quick bite, though I try to maintain a balanced diet during the week. Lately, I'm trying to cut down on [one less healthy food or drink] so that I feel better. Eating well gives me steady energy throughout the day and helps me stay focused.\"",
+          "guidance": "Write 95–125 clear words using at least 3 chunks from Stage 2. Keep sentences natural and well-connected."
         },
         {
-          "id": "m3-wrt-task-2",
+          "id": "m4-wrt-task-2",
           "type": "quiz",
-          "title": "Stage 5 — Task 2: Hobby & Register Completion",
+          "title": "Stage 5 — Task 2: Food & Nutrition Chunk Completion",
           "icon": "Puzzle",
           "enabled": true,
           "is_active": true,
           "questions": [
             {
-              "id": "m3-wrt-q1",
+              "id": "m4-wrt-q1",
               "type": "fill_in_the_blanks",
-              "question": "Complete this short leisure paragraph using the best chunks from the word bank:",
-              "textWithBlanks": "[In my spare time, I enjoy] playing table tennis and listening to podcasts. I [try to make time for] a match with my brother [on a regular basis] because [it's a great way to stay active and relieve stress]. Next year, [I'd love to take up] acoustic guitar.",
+              "question": "Complete this short food-habits paragraph using the best chunks from the word bank:",
+              "textWithBlanks": "[I'm a big fan of] traditional home-cooked dishes, so I enjoy [preparing fresh meals from scratch] on weekends. During the week, I [try to maintain a balanced diet] and [cut down on] fast food because healthy meals [give me steady energy] throughout the day.",
               "acceptableAnswers": [
                 [
-                  "In my spare time, I enjoy"
+                  "I'm a big fan of"
                 ],
                 [
-                  "try to make time for"
+                  "preparing fresh meals from scratch"
                 ],
                 [
-                  "on a regular basis"
+                  "try to maintain a balanced diet"
                 ],
                 [
-                  "it's a great way to stay active and relieve stress"
+                  "cut down on"
                 ],
                 [
-                  "I'd love to take up"
+                  "give me steady energy"
                 ]
               ],
               "wordBank": [
-                "In my spare time, I enjoy",
-                "try to make time for",
-                "on a regular basis",
-                "it's a great way to stay active and relieve stress",
+                "I'm a big fan of",
+                "preparing fresh meals from scratch",
+                "try to maintain a balanced diet",
+                "cut down on",
+                "give me steady energy",
                 "I'd love to take up",
-                "I'm originally from",
-                "juggle work and"
+                "close-knit family"
               ],
               "caseSensitive": false
             }
@@ -416,144 +416,144 @@
     "speaking": {
       "blocks": [
         {
-          "id": "m3-spk-shadow-1",
+          "id": "m4-spk-shadow-1",
           "type": "text",
-          "title": "Stage 6 — Task 1: Shadowing Practice — Hobby Chunks & Natural Rhythm",
+          "title": "Stage 6 — Task 1: Shadowing Practice — Food Chunks & Natural Rhythm",
           "icon": "Mic",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m3-sb-spk-shadow",
+          "sidebarBlockId": "m4-sb-spk-shadow",
           "rowEmptyMode": "full",
           "hasStudentResponseInput": true,
           "studentResponseType": "voice",
           "allowStudentVoiceResponse": true,
-          "body": "**How to Shadow:** Repeat each chunk and sentence out loud right after the model rhythm, emphasizing the **BOLD** stress words naturally:\n\n1. Chunk shadow (Casual): \"I'm **REAL-LY IN-TO** weekend **CY-CLING**.\"\n2. Chunk shadow (Clear/IELTS): \"In my **SPARE TIME**, I en-**JOY** reading and **WALK-ING**.\"\n3. Sentence shadow (Benefit): \"It's a **GREAT WAY** to stay **AC-TIVE** and re-**LIEVE STRESS**.\"\n4. Sentence shadow (Future hobby): \"Next **SUM-MER**, I'd **LOVE** to **TAKE UP** swim-**MING**.\""
+          "body": "**How to Shadow:** Repeat each chunk and sentence out loud right after the model rhythm, emphasizing the **BOLD** stress words naturally:\n\n1. Chunk shadow (Casual): \"I'm a **BIG FAN** of **HOME-MADE** food.\"\n2. Chunk shadow (Clear/IELTS): \"I pre-**FER** pre-**PAR-ING** fresh meals from **SCRATCH**.\"\n3. Sentence shadow (Habit): \"I'm **TRY-ING** to **CUT DOWN** on **SUG-A-RY** drinks.\"\n4. Sentence shadow (Benefit): \"It **GIVES** me **STEAD-Y EN-ER-GY** through-**OUT** the **DAY**.\""
         },
         {
-          "id": "m3-spk-pair-1",
+          "id": "m4-spk-pair-1",
           "type": "text",
-          "title": "Stage 6 — Task 2 (Paired with Writing): IELTS Speaking Part 1 — Free Time & Hobbies",
+          "title": "Stage 6 — Task 2 (Paired with Writing): IELTS Speaking Part 1 — Food & Healthy Habits",
           "icon": "Radio",
           "enabled": true,
           "is_active": true,
           "layoutMode": "inline-row",
-          "sidebarBlockId": "m3-sb-spk-register",
+          "sidebarBlockId": "m4-sb-spk-register",
           "rowEmptyMode": "full",
           "hasStudentResponseInput": true,
           "studentResponseType": "voice",
           "allowStudentVoiceResponse": true,
-          "body": "Using the ideas you prepared in Stage 5—without reading word for word—record a calm 40–55 second answer covering these three IELTS Part 1 questions:\n\n* What do you enjoy doing in your spare time?\n* How does your favorite hobby help you feel better after a busy week?\n* Is there any new hobby or sport you would like to take up in the future?"
+          "body": "Using the ideas you prepared in Stage 5—without reading word for word—record a calm 45–60 second answer covering these three IELTS Part 1 questions:\n\n* What kinds of food do you like most, and do you prefer home-cooked meals or eating out?\n* What do you usually eat on a normal busy weekday?\n* Is there any unhealthy food or drink you are trying to cut down on right now?"
         },
         {
-          "id": "m3-spk-pair-2",
+          "id": "m4-spk-pair-2",
           "type": "text",
-          "title": "Stage 6 — Task 3: Register Switch — Chatting with a Friend vs. Interview Answer",
+          "title": "Stage 6 — Task 3: Register Switch — Lunch with a Friend vs. Interview Question",
           "icon": "Award",
           "enabled": true,
           "is_active": true,
           "hasStudentResponseInput": true,
           "studentResponseType": "voice",
           "allowStudentVoiceResponse": true,
-          "body": "Record two short replies (15–20 seconds each) about the same hobby:\n\n* **Casual reply to a friend:** \"Hey! What are you up to this weekend to relax?\"\n* **Clear IELTS-style reply:** \"Why do you think having a regular hobby is important for busy people?\""
+          "body": "Record two short replies (15–20 seconds each) on the same topic:\n\n* **Casual reply to a friend:** \"We only have 20 minutes between classes—what should we do for lunch?\"\n* **Clear IELTS-style reply:** \"Why do you think eating home-cooked meals is better for people than eating fast food every day?\""
         }
       ]
     },
     "sidebarBlocks": {
       "warm_up": [
         {
-          "id": "m3-sb-wu-framing",
-          "parentMainBlockId": "m3-wu-intro-1",
-          "title": "Module 3 Focus (Prep 1 — Step 3 of 18)",
+          "id": "m4-sb-wu-framing",
+          "parentMainBlockId": "m4-wu-intro-1",
+          "title": "Module 4 Focus (Prep 1 — Step 4 of 18)",
           "icon": "Sparkles",
-          "body": "Simple hobbies make the best answers. Focus on **what** you do, **how often** you do it, and **how it makes you feel**."
+          "body": "Everyday food words are more than enough for IELTS Band 6+. Focus on **preferences**, **home cooking vs. fast food**, and **how food affects your energy**."
         },
         {
-          "id": "m3-sb-wu-tip",
-          "parentMainBlockId": "m3-wu-q1",
-          "title": "Warm-up Tip: Add One 'Because'",
+          "id": "m4-sb-wu-tip",
+          "parentMainBlockId": "m4-wu-q1",
+          "title": "Warm-up Tip: Compare Two Choices",
           "icon": "Lightbulb",
-          "body": "Whenever you name a hobby, add **because...** right after it. That single word turns a short phrase into a complete IELTS sentence."
+          "body": "Use **prefer [A] to [B]** or **prefer [A] because...**—it immediately gives your answer a clear structure."
         }
       ],
       "lesson": [
         {
-          "id": "m3-sb-les-register",
-          "parentMainBlockId": "m3-les-core-1",
+          "id": "m4-sb-les-register",
+          "parentMainBlockId": "m4-les-core-1",
           "title": "Informal vs. Semi-Formal",
           "icon": "Sliders",
-          "body": "* **Casual / Friend:** *I'm really into...*, *It really helps me clear my head.*\n* **Clear / Semi-Formal:** *In my spare time, I enjoy...*, *It's a great way to stay active and relieve stress.*"
+          "body": "* **Casual / Friend:** *I'm a big fan of...*, *grab a quick bite*\n* **Clear / Semi-Formal:** *preparing fresh meals from scratch*, *maintain a balanced diet*"
         },
         {
-          "id": "m3-sb-les-chunks",
-          "parentMainBlockId": "m3-les-chunks-1",
-          "title": "Fresh Vocabulary (No Overlap)",
+          "id": "m4-sb-les-chunks",
+          "parentMainBlockId": "m4-les-chunks-1",
+          "title": "Fresh Vocabulary (Zero Overlap)",
           "icon": "Layers",
-          "body": "Module 1 covered **home & family**, Module 2 covered **work & schedule**, and Module 3 gives you **6 fresh chunks** for **hobbies, stress relief & trying new activities**."
+          "body": "Modules 1–3 covered **home, routine & hobbies**. Module 4 adds **6 fresh chunks** specifically for **meals, cooking & healthy eating**."
         }
       ],
       "listening": [
         {
-          "id": "m3-sb-lis-pair",
-          "parentMainBlockId": "m3-lis-intro-1",
+          "id": "m4-sb-lis-pair",
+          "parentMainBlockId": "m4-lis-intro-1",
           "title": "Paired Skills: Listening + Reading",
           "icon": "Link2",
-          "body": "Both stages tell **Leila's hobby story**. Listening gives you her natural casual voice; Reading shows the same ideas in clean written form."
+          "body": "Both stages follow **Navid's meal routine**—first in casual spoken English, then as a clean written profile."
         },
         {
-          "id": "m3-sb-lis-notes",
-          "parentMainBlockId": "m3-lis-audio-1",
+          "id": "m4-sb-lis-notes",
+          "parentMainBlockId": "m4-lis-audio-1",
           "title": "Quick Note Keywords",
           "icon": "FileEdit",
-          "body": "Catch 3 quick anchors:\n`Morning: cycling (clears head) → Afternoon: cafe sketching → Next month: pottery`"
+          "body": "Catch 3 quick anchors:\n`Before: fast food (sleepy) → Now: cook Sun & Wed → Result: steady energy`"
         }
       ],
       "reading": [
         {
-          "id": "m3-sb-read-pair",
-          "parentMainBlockId": "m3-read-intro-1",
-          "title": "Spoken vs. Written Shift",
+          "id": "m4-sb-read-pair",
+          "parentMainBlockId": "m4-read-intro-1",
+          "title": "Spoken vs. Written Paraphrase",
           "icon": "BookOpenCheck",
-          "body": "*Spoken (Stage 3):* 'I'm really into...' / 'clear my head'\n*Written (Stage 4):* 'In her spare time, Leila enjoys...' / 'stay active and relieve stress'"
+          "body": "*Spoken (Stage 3):* 'sugary drinks' / 'felt sleepy'\n*Written (Stage 4):* 'sweet beverages' / 'feeling tired'"
         },
         {
-          "id": "m3-sb-read-register",
-          "parentMainBlockId": "m3-read-passage-1",
-          "title": "Spot the Connector",
+          "id": "m4-sb-read-register",
+          "parentMainBlockId": "m4-read-passage-1",
+          "title": "Spot the Cause & Effect",
           "icon": "Search",
-          "body": "Notice **Because** and **so she can** in the passage—these simple connectors link a hobby to its purpose."
+          "body": "Notice how **which left him...** and **To improve his focus...** connect an eating habit directly to its result."
         }
       ],
       "writing": [
         {
-          "id": "m3-sb-wrt-register",
-          "parentMainBlockId": "m3-wrt-task-1",
+          "id": "m4-sb-wrt-register",
+          "parentMainBlockId": "m4-wrt-task-1",
           "title": "Paired Skills: Writing + Speaking",
           "icon": "ArrowLeftRight",
-          "body": "Draft your free-time paragraph here first, then use the same 3 points naturally when you record your voice in **Stage 6**."
+          "body": "Draft your eating habits paragraph here first, then use your 3 main points naturally in **Stage 6 Speaking**."
         },
         {
-          "id": "m3-sb-wrt-checklist",
-          "parentMainBlockId": "m3-wrt-task-2",
-          "title": "Quick Check (90–120 Words)",
+          "id": "m4-sb-wrt-checklist",
+          "parentMainBlockId": "m4-wrt-task-2",
+          "title": "Quick Check (95–125 Words)",
           "icon": "CheckCircle2",
-          "body": "* 90–120 clear words?\n* At least 3 Module 3 chunks included?\n* Did you explain *why* you enjoy the activity?"
+          "body": "* 95–125 clear words?\n* At least 3 Module 4 chunks included?\n* Did you contrast busy-day meals with healthy habits?"
         }
       ],
       "speaking": [
         {
-          "id": "m3-sb-spk-shadow",
-          "parentMainBlockId": "m3-spk-shadow-1",
-          "title": "Shadowing Tip: Stress + Pause",
+          "id": "m4-sb-spk-shadow",
+          "parentMainBlockId": "m4-spk-shadow-1",
+          "title": "Shadowing Tip: Phrasal Verb Stress",
           "icon": "Mic",
-          "body": "Give **SPARE TIME**, **REG-u-lar BA-sis**, and **TAKE UP** clear vocal stress, and pause briefly after commas."
+          "body": "In phrasal verbs like **CUT DOWN on**, stress **DOWN** clearly—that makes your English rhythm sound naturally fluent."
         },
         {
-          "id": "m3-sb-spk-register",
-          "parentMainBlockId": "m3-spk-pair-1",
-          "title": "Natural Speaking Flow",
+          "id": "m4-sb-spk-register",
+          "parentMainBlockId": "m4-spk-pair-1",
+          "title": "Speaking Strategy: Answer + Reason",
           "icon": "MessageSquare",
-          "body": "Don't memorize sentences—just glance at three keywords (e.g., *walking — relieves stress — photography*) and talk naturally."
+          "body": "Give a direct 1-sentence answer first, then add 1–2 sentences explaining *why* or giving a simple food example."
         }
       ]
     }
