@@ -3,10 +3,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { parseInteractiveTranscript } from "@/lib/transcripts";
+import { useMediaSubtitles } from "@/components/shared/use-media-subtitles";
 
 interface InteractiveVideoBlockProps {
   videoUrl: string;
   title?: string;
+  playbackRate?: number;
+  subtitlesEnabled?: boolean;
+  subtitlesVtt?: string;
   transcript?: string;
   transcriptLocked?: boolean;
   editable?: boolean;
@@ -51,6 +55,9 @@ function getVideoEmbedUrl(url: string) {
 export function InteractiveVideoBlock({
   videoUrl,
   title,
+  playbackRate: configuredPlaybackRate = 1,
+  subtitlesEnabled = false,
+  subtitlesVtt,
   transcript,
   transcriptLocked = false,
   editable = false,
@@ -58,8 +65,13 @@ export function InteractiveVideoBlock({
   transcriptOpenByDefault = false,
 }: InteractiveVideoBlockProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const loadedIframeSrcRef = useRef("");
   const [isTranscriptExpanded, setIsTranscriptExpanded] = useState(transcriptOpenByDefault);
+  const [captionsOn, setCaptionsOn] = useState(false);
+  const safeConfiguredRate = Number.isFinite(configuredPlaybackRate) && configuredPlaybackRate > 0 ? configuredPlaybackRate : 1;
+  const [playbackRate, setPlaybackRate] = useState(safeConfiguredRate);
+  const { trackRef, trackUrl, activeCaption } = useMediaSubtitles(subtitlesVtt, subtitlesEnabled);
   const transcriptId = useId();
   const transcriptLines = parseInteractiveTranscript(transcript || "");
   const embedUrl = getVideoEmbedUrl(videoUrl);
@@ -68,6 +80,20 @@ export function InteractiveVideoBlock({
   useEffect(() => {
     if (transcriptOpenByDefault) setIsTranscriptExpanded(true);
   }, [transcriptOpenByDefault]);
+
+  useEffect(() => {
+    setPlaybackRate(safeConfiguredRate);
+    setCaptionsOn(false);
+  }, [safeConfiguredRate, videoUrl, subtitlesEnabled, subtitlesVtt]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (video) video.playbackRate = playbackRate;
+  }, [directVideoUrl, playbackRate]);
+
+  const applyPlaybackRate = (video: HTMLVideoElement) => {
+    video.playbackRate = playbackRate;
+  };
 
   const seekToTimestamp = (seconds: number) => {
     const iframe = iframeRef.current;
@@ -103,7 +129,30 @@ export function InteractiveVideoBlock({
         </div>
       ) : directVideoUrl ? (
         <div className="overflow-hidden rounded border border-border bg-background">
-          <video src={directVideoUrl} controls preload="metadata" className="max-h-[480px] w-full bg-black" aria-label={title || "Lesson video"} />
+          <div className="flex items-center justify-end gap-2 border-b border-border px-2 py-1.5">
+            {trackUrl && <button type="button" onClick={() => setCaptionsOn((on) => !on)} aria-pressed={captionsOn} className={`rounded border px-2 py-1 text-[10px] ${captionsOn ? "border-amber-500/40 text-amber-400" : "border-border text-stone-400 hover:text-stone-200"}`}>CC</button>}
+            <label className="flex items-center gap-1.5 text-[10px] text-stone-500">Speed
+              <select value={playbackRate} onChange={(event) => setPlaybackRate(Number(event.target.value))} aria-label={`${title || "Lesson video"} playback speed`} className="rounded border border-border bg-background px-1.5 py-1 text-[10px] text-stone-300 [color-scheme:dark]">
+                {!([0.75, 0.85, 0.9, 1, 1.1, 1.25, 1.5, 2] as number[]).includes(playbackRate) && <option value={playbackRate}>{playbackRate}x</option>}
+                {[0.75, 0.85, 0.9, 1, 1.1, 1.25, 1.5, 2].map((rate) => <option key={rate} value={rate}>{rate === 1 ? "1x (Normal)" : `${rate}x`}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="relative">
+            <video
+              ref={videoRef}
+              src={directVideoUrl}
+              controls
+              preload="metadata"
+              onLoadedMetadata={(event) => applyPlaybackRate(event.currentTarget)}
+              onPlay={(event) => applyPlaybackRate(event.currentTarget)}
+              className="max-h-[480px] w-full bg-black"
+              aria-label={title || "Lesson video"}
+            >
+              {trackUrl && <track ref={trackRef} kind="captions" src={trackUrl} srcLang="en" label="Captions" />}
+            </video>
+            {captionsOn && activeCaption && <div className="pointer-events-none absolute bottom-12 left-1/2 w-[min(90%,48rem)] -translate-x-1/2 rounded bg-black/75 px-4 py-2 text-center text-base leading-relaxed text-white" aria-live="polite">{activeCaption}</div>}
+          </div>
         </div>
       ) : editable ? (
         <div className="rounded border border-dashed border-border p-4 text-xs text-stone-500">Add a video URL to preview this block.</div>

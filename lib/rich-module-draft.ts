@@ -1,6 +1,7 @@
 import richModuleDraftJson from "@/drafts/rich-module-draft.json";
 import type { CreateLessonInput, LessonTags } from "@/lib/lessons";
 import type { ContentBlock } from "@/types/lesson";
+import { normalizeSubtitlesToVtt } from "@/lib/subtitles";
 
 const STEP_KEYS = ["warm_up", "lesson", "listening", "reading", "writing", "speaking"] as const;
 const BLOCK_TYPES = [
@@ -60,6 +61,21 @@ function optionalNumber(record: Record<string, unknown>, field: string, context:
     throw new Error(`${context}.${field} must be a number.`);
   }
   return record[field] as number;
+}
+
+function validateMediaOptions(record: Record<string, unknown>, context: string): void {
+  for (const field of ["playbackRate", "playback_rate"]) {
+    const rate = optionalNumber(record, field, context);
+    if (rate !== undefined && rate <= 0) throw new Error(`${context}.${field} must be greater than zero.`);
+  }
+  for (const field of ["subtitlesEnabled", "subtitles_enabled"]) {
+    if (record[field] !== undefined && typeof record[field] !== "boolean") {
+      throw new Error(`${context}.${field} must be a boolean.`);
+    }
+  }
+  for (const field of ["subtitlesVtt", "subtitles_vtt", "subtitlesSrt", "subtitles_srt", "subtitles"]) {
+    optionalString(record, field, context);
+  }
 }
 
 function validateQuizQuestion(value: unknown, context: string): void {
@@ -151,9 +167,11 @@ function validateContentBlock(value: unknown, context: string): asserts value is
       break;
     case "audio":
       optionalString(value, "audioUrl", context);
+      validateMediaOptions(value, context);
       break;
     case "video":
       optionalString(value, "videoUrl", context);
+      validateMediaOptions(value, context);
       break;
     case "image":
       optionalString(value, "imageUrl", context);
@@ -316,9 +334,11 @@ function normalizeContentBlock(block: unknown, step: string, index: number): Rec
       break;
     case "audio":
       normalized.audioUrl = typeof block.audioUrl === "string" ? block.audioUrl : "";
+      normalizeMediaOptions(normalized, block);
       break;
     case "video":
       normalized.videoUrl = typeof block.videoUrl === "string" ? block.videoUrl : "";
+      normalizeMediaOptions(normalized, block);
       break;
     case "image":
       normalized.imageUrl = typeof block.imageUrl === "string" ? block.imageUrl : "";
@@ -353,6 +373,18 @@ function normalizeContentBlock(block: unknown, step: string, index: number): Rec
       break;
   }
   return normalized;
+}
+
+function normalizeMediaOptions(normalized: Record<string, unknown>, source: Record<string, unknown>): void {
+  const rate = source.playbackRate ?? source.playback_rate;
+  normalized.playbackRate = typeof rate === "number" && Number.isFinite(rate) && rate > 0 ? rate : 1;
+  const subtitles = source.subtitlesVtt
+    ?? source.subtitles_vtt
+    ?? source.subtitlesSrt
+    ?? source.subtitles_srt
+    ?? source.subtitles;
+  normalized.subtitlesVtt = typeof subtitles === "string" ? normalizeSubtitlesToVtt(subtitles) : "";
+  normalized.subtitlesEnabled = source.subtitlesEnabled === true || source.subtitles_enabled === true;
 }
 
 export interface RichModuleDraft {

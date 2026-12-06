@@ -131,6 +131,9 @@ export interface TextContentBlock extends ContentBlockBase {
 export interface AudioContentBlock extends ContentBlockBase {
   type: "audio";
   audioUrl: string;
+  playbackRate?: number;
+  subtitlesEnabled?: boolean;
+  subtitlesVtt?: string;
   transcript?: string;
   transcriptUnlockedByDefault?: boolean;
 }
@@ -138,6 +141,9 @@ export interface AudioContentBlock extends ContentBlockBase {
 export interface VideoContentBlock extends ContentBlockBase {
   type: "video";
   videoUrl: string;
+  playbackRate?: number;
+  subtitlesEnabled?: boolean;
+  subtitlesVtt?: string;
   transcript?: string;
   transcriptUnlockedByDefault?: boolean;
   show_reflection_prompt?: boolean;

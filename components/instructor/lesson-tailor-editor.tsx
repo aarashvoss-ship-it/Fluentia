@@ -14,6 +14,7 @@ import { DynamicLucideIcon, LucideIconPicker } from "@/components/shared/lucide-
 import { TiptapEditor } from "@/components/shared/tiptap-editor";
 import { WordCountedTextarea } from "@/components/shared/word-counted-textarea";
 import { parseInteractiveTranscript } from "@/lib/transcripts";
+import { normalizeSubtitlesToVtt } from "@/lib/subtitles";
 import { deleteAsset } from "@/services/asset-service";
 import { CircleHelp, ExternalLink, Eye, FileText, GripVertical, Image, Layers, LoaderCircle, Mic, MoveDown, MoveUp, PenLine, Plus, Rocket, Save, Trash2, Type, UploadCloud, Video, X, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Square } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -290,6 +291,81 @@ function QuestionSettings({ value, onChange }: { value?: OptionIndexingStyle; on
   );
 }
 
+const MEDIA_PLAYBACK_RATES = [0.75, 0.85, 0.9, 1, 1.1, 1.25];
+
+function PlaybackRateSetting({ value, onChange, label }: { value?: number; onChange: (value: number) => void; label: string }) {
+  const rate = Number.isFinite(value) && (value || 0) > 0 ? value! : 1;
+  return (
+    <label className="block text-xs text-stone-500">
+      Playback Speed
+      <select value={rate} onChange={(event) => onChange(Number(event.target.value))} aria-label={`${label} playback speed`} className="mt-1 w-full rounded border border-border bg-background p-2 text-xs text-stone-200 [color-scheme:dark]">
+        {!MEDIA_PLAYBACK_RATES.includes(rate) && <option value={rate}>{rate}x</option>}
+        {MEDIA_PLAYBACK_RATES.map((item) => <option key={item} value={item}>{item === 1 ? "1x (Normal)" : `${item}x`}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function SubtitlesSetting({
+  enabled,
+  subtitlesVtt,
+  onEnabledChange,
+  onSubtitlesChange,
+  label,
+}: {
+  enabled?: boolean;
+  subtitlesVtt?: string;
+  onEnabledChange: (enabled: boolean) => void;
+  onSubtitlesChange: (value: string) => void;
+  label: string;
+}) {
+  const inputId = useId();
+  const [error, setError] = useState("");
+
+  const loadSubtitleFile = async (file?: File) => {
+    if (!file) return;
+    if (!/\.(vtt|srt)$/i.test(file.name)) {
+      setError("Choose a WebVTT (.vtt) or SubRip (.srt) subtitle file.");
+      return;
+    }
+    try {
+      onSubtitlesChange(normalizeSubtitlesToVtt(await file.text()));
+      setError("");
+    } catch (loadError) {
+      console.error("Subtitle file could not be read:", loadError);
+      setError("The subtitle file could not be read. Try another file.");
+    }
+  };
+
+  return (
+    <div className="space-y-2 rounded border border-border bg-background/60 p-3">
+      <label className="flex cursor-pointer items-center gap-2 text-xs text-stone-300">
+        <input type="checkbox" checked={enabled === true} onChange={(event) => onEnabledChange(event.target.checked)} className="h-4 w-4 accent-amber-500" />
+        Enable Subtitles
+      </label>
+      {enabled === true && (
+        <div className="space-y-2">
+          <label htmlFor={inputId} className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-border px-2.5 py-1.5 text-[11px] text-stone-300 hover:border-amber-500/40 hover:text-amber-400">
+            <UploadCloud className="h-3.5 w-3.5" /> Upload .vtt / .srt
+          </label>
+          <input id={inputId} type="file" accept=".vtt,.srt,text/vtt,application/x-subrip" className="sr-only" onChange={(event) => void loadSubtitleFile(event.target.files?.[0])} />
+          <textarea
+            value={subtitlesVtt || ""}
+            onChange={(event) => onSubtitlesChange(event.target.value)}
+            onBlur={(event) => onSubtitlesChange(normalizeSubtitlesToVtt(event.currentTarget.value))}
+            placeholder={"WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nCaption text"}
+            rows={5}
+            className="w-full resize-y rounded border border-border bg-background p-2 text-xs leading-relaxed text-stone-200 outline-none focus:border-amber-500/40"
+            aria-label={`${label} subtitles WebVTT content`}
+          />
+          <p className="text-[10px] text-stone-500">Paste WebVTT or SRT cues, or upload a subtitle file.</p>
+          {error && <p className="text-[11px] text-red-300" role="alert">{error}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 type MediaBlockType = "image" | "audio" | "video" | "resource";
 
 const mediaRules: Record<MediaBlockType, { accept: string; label: string; description: string }> = {
@@ -306,6 +382,9 @@ function MediaAssetInput({
   disabled = false,
   label,
   urlLabel,
+  playbackRate,
+  subtitlesEnabled,
+  subtitlesVtt,
 }: {
   kind: MediaBlockType;
   value: string;
@@ -313,6 +392,9 @@ function MediaAssetInput({
   disabled?: boolean;
   label?: string;
   urlLabel?: string;
+  playbackRate?: number;
+  subtitlesEnabled?: boolean;
+  subtitlesVtt?: string;
 }) {
   const [mode, setMode] = useState<"upload" | "url">(value ? "url" : "upload");
   const [isDragging, setIsDragging] = useState(false);
@@ -380,7 +462,7 @@ function MediaAssetInput({
         </>
       )}
       {value && kind === "audio" && <div className="space-y-2 rounded border border-emerald-500/30 bg-emerald-500/5 p-2">
-        <CustomAudioPlayer src={value} label={label || "Audio preview"} />
+        <CustomAudioPlayer src={value} label={label || "Audio preview"} playbackRate={playbackRate} subtitlesEnabled={subtitlesEnabled} subtitlesVtt={subtitlesVtt} />
         <button type="button" onClick={() => setDeleteConfirmation({
           title: "Remove audio from this block?",
           description: "This removes the current media from the block. This action cannot be undone.",
@@ -528,8 +610,8 @@ export function LessonTailorEditor({
       : `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
     const base = { id, type, enabled: true, is_active: true };
     if (type === "text") return { ...base, type: "text", title: "", body: "", hasStudentResponseInput: false, studentResponseType: "text", studentResponseConfig: { enabled: false, allowedTypes: ["text"] } };
-    if (type === "audio") return { ...base, type: "audio", title: "", audioUrl: "", transcript: "", allowStudentVoiceResponse: false, transcriptUnlockedByDefault: false };
-    if (type === "video") return { ...base, type: "video", title: "", videoUrl: "", transcript: "", transcriptUnlockedByDefault: false, show_reflection_prompt: true, reflection_prompt_text: "" };
+    if (type === "audio") return { ...base, type: "audio", title: "", audioUrl: "", playbackRate: 1, subtitlesEnabled: false, subtitlesVtt: "", transcript: "", allowStudentVoiceResponse: false, transcriptUnlockedByDefault: false };
+    if (type === "video") return { ...base, type: "video", title: "", videoUrl: "", playbackRate: 1, subtitlesEnabled: false, subtitlesVtt: "", transcript: "", transcriptUnlockedByDefault: false, show_reflection_prompt: true, reflection_prompt_text: "" };
     if (type === "image") return { ...base, type: "image", title: "", imageUrl: "", caption: "" };
     if (type === "resource") return { ...base, type: "resource", title: "", resourceUrl: "", description: "" };
     if (type === "question") return { ...base, type: "question", title: "", prompt: "", options: ["", "", ""], correct_answer: "", question_type: "multiple_choice", optionIndexingStyle: "none", sample_answer: "" };
@@ -1073,8 +1155,16 @@ export function LessonTailorEditor({
               const isUploading = rec?.status === "uploading";
               return (
                 <div className="space-y-2">
-                  <MediaAssetInput kind="audio" value={block.audioUrl.startsWith("data:") ? "" : block.audioUrl} onChange={(value) => updateDynamicBlockById(step, block.id, { audioUrl: value })} disabled={isRecording || isUploading} label={block.title || "Audio lesson"} />
-                  {block.audioUrl.startsWith("data:") && <CustomAudioPlayer src={block.audioUrl} label={block.title || "Audio lesson"} />}
+                  <PlaybackRateSetting value={block.playbackRate} onChange={(playbackRate) => updateDynamicBlock(step, index, { playbackRate })} label={block.title || "Audio"} />
+                  <SubtitlesSetting
+                    enabled={block.subtitlesEnabled}
+                    subtitlesVtt={block.subtitlesVtt}
+                    onEnabledChange={(subtitlesEnabled) => updateDynamicBlock(step, index, { subtitlesEnabled })}
+                    onSubtitlesChange={(subtitlesVtt) => updateDynamicBlock(step, index, { subtitlesVtt })}
+                    label={block.title || "Audio"}
+                  />
+                  <MediaAssetInput kind="audio" value={block.audioUrl.startsWith("data:") ? "" : block.audioUrl} onChange={(value) => updateDynamicBlockById(step, block.id, { audioUrl: value })} disabled={isRecording || isUploading} label={block.title || "Audio lesson"} playbackRate={block.playbackRate} subtitlesEnabled={block.subtitlesEnabled} subtitlesVtt={block.subtitlesVtt} />
+                  {block.audioUrl.startsWith("data:") && <CustomAudioPlayer src={block.audioUrl} label={block.title || "Audio lesson"} playbackRate={block.playbackRate} subtitlesEnabled={block.subtitlesEnabled} subtitlesVtt={block.subtitlesVtt} />}
                   <label className="flex cursor-pointer items-start gap-3 rounded border border-border bg-background/60 p-3">
                     <input type="checkbox" checked={block.allowStudentVoiceResponse === true} onChange={(event) => updateDynamicBlock(step, index, { allowStudentVoiceResponse: event.target.checked })} className="mt-0.5 h-4 w-4 shrink-0 accent-amber-500" />
                     <span><span className="block text-xs font-semibold text-stone-200">Allow Student Voice Response / Shadowing Record</span><span className="mt-1 block text-[11px] leading-relaxed text-stone-500">Lets students record a response beneath this audio lesson.</span></span>
@@ -1108,8 +1198,16 @@ export function LessonTailorEditor({
               const reflectionExpanded = openReflectionSettings[block.id] ?? false;
               return (
                 <div className="space-y-3">
+                  <PlaybackRateSetting value={block.playbackRate} onChange={(playbackRate) => updateDynamicBlock(step, index, { playbackRate })} label={block.title || "Video"} />
+                  <SubtitlesSetting
+                    enabled={block.subtitlesEnabled}
+                    subtitlesVtt={block.subtitlesVtt}
+                    onEnabledChange={(subtitlesEnabled) => updateDynamicBlock(step, index, { subtitlesEnabled })}
+                    onSubtitlesChange={(subtitlesVtt) => updateDynamicBlock(step, index, { subtitlesVtt })}
+                    label={block.title || "Video"}
+                  />
                   <MediaAssetInput kind="video" value={block.videoUrl} onChange={(value) => updateDynamicBlockById(step, block.id, { videoUrl: value })} />
-                  <InteractiveVideoBlock videoUrl={block.videoUrl} title={block.title || "Lesson video"} transcript={block.transcript} editable showTranscript={false} />
+                  <InteractiveVideoBlock videoUrl={block.videoUrl} title={block.title || "Lesson video"} playbackRate={block.playbackRate} subtitlesEnabled={block.subtitlesEnabled} subtitlesVtt={block.subtitlesVtt} transcript={block.transcript} editable showTranscript={false} />
                   {renderTranscriptField(step, index, block)}
                   <label className="flex cursor-pointer items-start gap-3 rounded border border-border bg-background/60 p-3">
                     <input type="checkbox" checked={block.transcriptUnlockedByDefault === true} onChange={(event) => updateDynamicBlock(step, index, { transcriptUnlockedByDefault: event.target.checked })} className="mt-0.5 h-4 w-4 shrink-0 accent-amber-500" />

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Pause, Play, Volume2 } from "lucide-react";
 import { parseInteractiveTranscript } from "@/lib/transcripts";
 import { MarkdownContent } from "@/components/study-room/markdown-content";
+import { useMediaSubtitles } from "@/components/shared/use-media-subtitles";
 
 function formatTime(value: number) {
   if (!Number.isFinite(value) || value < 0) return "0:00";
@@ -29,20 +30,43 @@ function isAudioDataUrl(value: string) {
   return /^data:audio\/[\w.+-]+(?:;[^,]*)?,/i.test(value);
 }
 
-export function CustomAudioPlayer({ src, label = "Audio", blob, transcript }: { src: string; label?: string; blob?: Blob; transcript?: string }) {
+export function CustomAudioPlayer({
+  src,
+  label = "Audio",
+  blob,
+  transcript,
+  playbackRate: configuredPlaybackRate = 1,
+  subtitlesEnabled = false,
+  subtitlesVtt,
+}: {
+  src: string;
+  label?: string;
+  blob?: Blob;
+  transcript?: string;
+  playbackRate?: number;
+  subtitlesEnabled?: boolean;
+  subtitlesVtt?: string;
+}) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const transcriptId = useId();
+  const { trackRef, trackUrl, activeCaption } = useMediaSubtitles(subtitlesVtt, subtitlesEnabled);
   const [playbackSrc, setPlaybackSrc] = useState("");
   const [sourceStatus, setSourceStatus] = useState<"checking" | "ready" | "unavailable">("checking");
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
-  const [playbackRate, setPlaybackRate] = useState(1);
-  const playbackRateRef = useRef(playbackRate);
+  const safeConfiguredRate = Number.isFinite(configuredPlaybackRate) && configuredPlaybackRate > 0 ? configuredPlaybackRate : 1;
+  const [playbackRate, setPlaybackRate] = useState(safeConfiguredRate);
+  const playbackRateRef = useRef(safeConfiguredRate);
   const [isTranscriptExpanded, setIsTranscriptExpanded] = useState(false);
+  const [captionsOn, setCaptionsOn] = useState(false);
   const transcriptLines = parseInteractiveTranscript(transcript || "");
   const isAudioPrompt = /\baudio\s+prompt\b/i.test(label);
+
+  useEffect(() => {
+    setCaptionsOn(false);
+  }, [src, subtitlesEnabled, subtitlesVtt]);
 
   useEffect(() => {
     setPlaybackSrc("");
@@ -85,8 +109,11 @@ export function CustomAudioPlayer({ src, label = "Audio", blob, transcript }: { 
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || sourceStatus !== "ready") return;
-    const handleLoadedMetadata = () => {
+    const applyConfiguredRate = () => {
       audio.playbackRate = playbackRateRef.current;
+    };
+    const handleLoadedMetadata = () => {
+      applyConfiguredRate();
       setDuration(audio.duration);
     };
     const handleTimeUpdate = () => setCurrentTime(audio.currentTime);
@@ -98,18 +125,31 @@ export function CustomAudioPlayer({ src, label = "Audio", blob, transcript }: { 
       setIsPlaying(false);
       setCurrentTime(0);
     };
+    const handlePlay = () => applyConfiguredRate();
     audio.addEventListener("loadedmetadata", handleLoadedMetadata);
     audio.addEventListener("timeupdate", handleTimeUpdate);
     audio.addEventListener("ratechange", handleRateChange);
     audio.addEventListener("ended", handleEnded);
+    audio.addEventListener("play", handlePlay);
+    applyConfiguredRate();
     audio.load();
     return () => {
       audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
       audio.removeEventListener("timeupdate", handleTimeUpdate);
       audio.removeEventListener("ratechange", handleRateChange);
       audio.removeEventListener("ended", handleEnded);
+      audio.removeEventListener("play", handlePlay);
     };
   }, [playbackSrc]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (audio && sourceStatus === "ready") {
+      playbackRateRef.current = safeConfiguredRate;
+      setPlaybackRate(safeConfiguredRate);
+      audio.playbackRate = safeConfiguredRate;
+    }
+  }, [safeConfiguredRate, playbackSrc, sourceStatus]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -161,7 +201,9 @@ export function CustomAudioPlayer({ src, label = "Audio", blob, transcript }: { 
         <p className="rounded-lg border border-border bg-surface px-3 py-2 text-xs text-stone-400">Audio playback unavailable</p>
       ) : (
         <div className="w-full rounded-xl border border-border bg-surface p-3 text-stone-300 shadow-inner">
-          {sourceStatus === "ready" && <audio ref={audioRef} src={playbackSrc} preload="metadata" className="sr-only" aria-label={label} onError={() => setSourceStatus("unavailable")} />}
+          {sourceStatus === "ready" && <audio ref={audioRef} src={playbackSrc} preload="metadata" className="sr-only" aria-label={label} onError={() => setSourceStatus("unavailable")}>
+            {trackUrl && <track ref={trackRef} kind="captions" src={trackUrl} srcLang="en" label="Captions" />}
+          </audio>}
           <div className="flex items-center gap-3">
             <button type="button" onClick={() => void togglePlayback()} disabled={sourceStatus !== "ready"} aria-label={isPlaying ? `Pause ${label}` : `Play ${label}`} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-amber-400 transition hover:bg-amber-500/20 disabled:cursor-wait disabled:opacity-50">
               {isPlaying ? <Pause className="h-4 w-4 fill-current" /> : <Play className="ml-0.5 h-4 w-4 fill-current" />}
@@ -169,9 +211,13 @@ export function CustomAudioPlayer({ src, label = "Audio", blob, transcript }: { 
             <div className="min-w-0 flex-1">
               <div className="mb-1 flex items-center justify-between gap-2 text-[10px] text-stone-500">
                 <span className="min-w-0 truncate">{label}</span>
-                <select value={playbackRate} onChange={(event) => changePlaybackRate(Number(event.target.value))} aria-label={`${label} playback speed`} className="shrink-0 rounded border border-border bg-background px-1 py-0.5 text-[10px] text-stone-300 outline-none focus:border-amber-500/40">
-                  {[0.8, 0.85, 0.9, 0.95, 1, 1.25, 1.5, 2].map((rate) => <option key={rate} value={rate}>{rate === 1 ? "1.0x (Normal)" : `${rate}x`}</option>)}
-                </select>
+                <div className="flex shrink-0 items-center gap-2">
+                  {trackUrl && <button type="button" onClick={() => setCaptionsOn((on) => !on)} aria-pressed={captionsOn} className={`rounded border px-1.5 py-0.5 text-[10px] ${captionsOn ? "border-amber-500/40 text-amber-400" : "border-border text-stone-400 hover:text-stone-200"}`}>CC</button>}
+                  <select value={playbackRate} onChange={(event) => changePlaybackRate(Number(event.target.value))} aria-label={`${label} playback speed`} className="rounded border border-border bg-background px-1 py-0.5 text-[10px] text-stone-300 outline-none focus:border-amber-500/40">
+                    {!([0.75, 0.85, 0.9, 1, 1.1, 1.25, 1.5, 2] as number[]).includes(playbackRate) && <option value={playbackRate}>{playbackRate}x</option>}
+                    {[0.75, 0.85, 0.9, 1, 1.1, 1.25, 1.5, 2].map((rate) => <option key={rate} value={rate}>{rate === 1 ? "1x (Normal)" : `${rate}x`}</option>)}
+                  </select>
+                </div>
                 <span className="shrink-0 tabular-nums">{formatTime(currentTime)} / {formatTime(duration)}</span>
               </div>
               <input type="range" min="0" max={duration || 0} step="0.01" value={Math.min(currentTime, duration || 0)} onChange={(event) => seek(Number(event.target.value))} aria-label={`${label} progress`} className="h-1.5 w-full cursor-pointer accent-amber-500" />
@@ -179,6 +225,7 @@ export function CustomAudioPlayer({ src, label = "Audio", blob, transcript }: { 
             <Volume2 className="hidden h-4 w-4 shrink-0 text-stone-500 sm:block" />
             <input type="range" min="0" max="1" step="0.01" value={volume} onChange={(event) => changeVolume(Number(event.target.value))} aria-label={`${label} volume`} className="hidden w-20 cursor-pointer accent-amber-500 sm:block" />
           </div>
+          {captionsOn && activeCaption && <div className="mt-3 rounded bg-black/70 px-3 py-2 text-center text-sm leading-relaxed text-white" aria-live="polite">{activeCaption}</div>}
         </div>
       )}
       {transcriptLines.length > 0 && (
