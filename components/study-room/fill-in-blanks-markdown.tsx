@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useCallback, useMemo, useRef } from "react";
+import React, { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
-import { isFillInBlankAnswerCorrect } from "@/lib/fill-in-blanks";
+import { getFillBlankWidthCh, isFillInBlankAnswerCorrect } from "@/lib/fill-in-blanks";
 
 const DEFAULT_ANSWER = "";
 const BRACKET_PATTERN = /\[([^\]]+)\]/g;
@@ -23,6 +23,75 @@ type FillInBlanksMarkdownProps = {
   isEvaluationView?: boolean;
   className?: string;
 };
+
+function FillBlankInput({
+  value,
+  placeholder,
+  widthCh,
+  label,
+  readOnly,
+  acceptableAnswerCount,
+  onChange,
+  onDrop,
+}: {
+  value: string;
+  placeholder: string;
+  widthCh: number;
+  label: string;
+  readOnly: boolean;
+  acceptableAnswerCount: number;
+  onChange: (value: string) => void;
+  onDrop: (event: React.DragEvent<HTMLTextAreaElement>) => void;
+}) {
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+
+    const fitHeight = () => {
+      input.style.height = "auto";
+      const lineHeight = Number.parseFloat(window.getComputedStyle(input).lineHeight) || 24;
+      input.style.height = `${Math.max(input.scrollHeight, lineHeight)}px`;
+    };
+
+    fitHeight();
+    if (typeof ResizeObserver === "undefined" || !input.parentElement) return;
+    let previousWidth = input.parentElement.getBoundingClientRect().width;
+    const observer = new ResizeObserver((entries) => {
+      const nextWidth = entries[0]?.contentRect.width;
+      if (nextWidth === undefined || Math.abs(nextWidth - previousWidth) < 1) return;
+      previousWidth = nextWidth;
+      fitHeight();
+    });
+    observer.observe(input.parentElement);
+    return () => observer.disconnect();
+  }, [value, widthCh, placeholder]);
+
+  return (
+    <textarea
+      ref={inputRef}
+      rows={1}
+      wrap="soft"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.preventDefault();
+      }}
+      onDragOver={(event) => {
+        if (!readOnly) event.preventDefault();
+      }}
+      onDrop={onDrop}
+      readOnly={readOnly}
+      disabled={readOnly}
+      placeholder={placeholder}
+      aria-label={label}
+      data-acceptable-answer-count={acceptableAnswerCount}
+      style={{ width: `${widthCh}ch` }}
+      className="ml-1 mr-0 inline-block min-w-[7ch] max-w-full resize-none overflow-hidden whitespace-pre-wrap break-words border-b-2 bg-transparent px-2 py-0.5 text-center align-middle text-inherit text-stone-100 outline-none focus:border-amber-500/40 disabled:cursor-default"
+    />
+  );
+}
 
 export function FillInBlanksMarkdown({
   blockId,
@@ -45,6 +114,7 @@ export function FillInBlanksMarkdown({
   const inputState = useRef({
     blankAnswers,
     acceptableAnswers,
+    wordBank,
     caseSensitive,
     values,
     onChange,
@@ -56,6 +126,7 @@ export function FillInBlanksMarkdown({
   inputState.current = {
     blankAnswers,
     acceptableAnswers,
+    wordBank,
     caseSensitive,
     values,
     onChange,
@@ -74,6 +145,7 @@ export function FillInBlanksMarkdown({
     const {
       blankAnswers,
       acceptableAnswers,
+      wordBank,
       caseSensitive,
       values,
       onChange,
@@ -86,9 +158,17 @@ export function FillInBlanksMarkdown({
     const responseKey = `${blockId}-blank-${blankIndex}`;
     const acceptable = acceptableAnswers[blankIndex]?.length ? acceptableAnswers[blankIndex] : [answer || DEFAULT_ANSWER];
     const response = values[responseKey] || "";
+    const placeholder = readOnly ? answer || "answer" : "Answer";
+    const widthCh = getFillBlankWidthCh({
+      currentValue: response,
+      expectedAnswers: [answer, ...acceptable],
+      placeholder,
+      wordBank,
+      blankCount: blankAnswers.length,
+    });
     const shouldShowFeedback = isEvaluationView && showResults && showFeedback;
     const isCorrect = shouldShowFeedback && response.trim().length > 0 && isFillInBlankAnswerCorrect(response, acceptable, caseSensitive);
-    return <React.Fragment key={responseKey}><input type="text" value={response} onChange={(event) => onChange?.(blankIndex, event.target.value)} onDragOver={(event) => { if (!readOnly) event.preventDefault(); }} onDrop={(event) => { if (readOnly) return; event.preventDefault(); const droppedWord = event.dataTransfer.getData("text/plain").trim(); if (droppedWord) onChange?.(blankIndex, droppedWord); }} readOnly={readOnly} disabled={readOnly} placeholder={readOnly ? answer || "answer" : "Drop or type"} aria-label={`Blank ${blankIndex + 1}`} className={`ml-1 mr-0 inline-block min-w-24 max-w-full border-b-2 bg-transparent px-2 py-0.5 text-center align-baseline text-inherit text-stone-100 outline-none focus:border-amber-500/40 ${shouldShowFeedback ? (isCorrect ? "border-emerald-400" : "border-red-400") : "border-amber-500/40"}`} data-acceptable-answer-count={acceptable.length} />{shouldShowFeedback && <span className={`text-xs ${isCorrect ? "text-emerald-300" : "text-red-300"}`}>{isCorrect ? "Correct" : "Incorrect"}</span>}</React.Fragment>;
+    return <React.Fragment key={responseKey}><FillBlankInput value={response} placeholder={placeholder} widthCh={widthCh} label={`Blank ${blankIndex + 1}`} readOnly={readOnly} acceptableAnswerCount={acceptable.length} onChange={(value) => onChange?.(blankIndex, value)} onDrop={(event) => { if (readOnly) return; event.preventDefault(); const droppedWord = event.dataTransfer.getData("text/plain").trim(); if (droppedWord) onChange?.(blankIndex, droppedWord); }} />{shouldShowFeedback && <span className={`text-xs ${isCorrect ? "text-emerald-300" : "text-red-300"}`}>{isCorrect ? "Correct" : "Incorrect"}</span>}</React.Fragment>;
   }, [blockId]);
 
   const components = useMemo<Components>(() => ({

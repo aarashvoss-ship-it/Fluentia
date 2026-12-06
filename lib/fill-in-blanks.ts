@@ -6,6 +6,38 @@ export interface FillInBlank {
   end: number;
 }
 
+export function getFillBlankWidthCh({
+  currentValue,
+  expectedAnswers,
+  placeholder,
+  wordBank,
+  blankCount,
+}: {
+  currentValue: string;
+  expectedAnswers: string[];
+  placeholder: string;
+  wordBank: string[];
+  blankCount: number;
+}): number {
+  const normalize = (value: string) => value.trim().toLocaleLowerCase();
+  const expected = expectedAnswers.filter(Boolean);
+  const expectedSet = new Set(expected.map(normalize));
+  const matchingWordBank = wordBank.filter((word) => expectedSet.has(normalize(word)));
+  const relevantWordBank = matchingWordBank.length > 0
+    ? matchingWordBank
+    : blankCount === 1
+      ? wordBank
+      : [];
+  const candidateLengths = [
+    currentValue,
+    placeholder,
+    ...expected,
+    ...relevantWordBank,
+  ].map((value) => Array.from(value).length + 2);
+
+  return Math.max(7, ...candidateLengths);
+}
+
 export function getQuizQuestionPrompt(question: {
   prompt?: string | null;
   text?: string | null;
