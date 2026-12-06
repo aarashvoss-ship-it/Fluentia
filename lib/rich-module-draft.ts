@@ -76,6 +76,19 @@ function validateMediaOptions(record: Record<string, unknown>, context: string):
   for (const field of ["subtitlesVtt", "subtitles_vtt", "subtitlesSrt", "subtitles_srt", "subtitles"]) {
     optionalString(record, field, context);
   }
+  const enumFields = [
+    { fields: ["captionDisplayMode", "caption_display_mode"], values: ["compact", "standard"] },
+    { fields: ["captionMaxWidth", "caption_max_width"], values: ["narrow", "medium", "wide"] },
+    { fields: ["captionFontWeight", "caption_font_weight"], values: ["normal", "bold"] },
+    { fields: ["captionBackground", "caption_background"], values: ["dark-translucent", "dark-solid", "subtle-shadow"] },
+  ];
+  for (const { fields, values } of enumFields) {
+    for (const field of fields) {
+      if (record[field] !== undefined && (typeof record[field] !== "string" || !values.includes(record[field] as string))) {
+        throw new Error(`${context}.${field} must be one of ${values.join(", ")}.`);
+      }
+    }
+  }
 }
 
 function validateQuizQuestion(value: unknown, context: string): void {
@@ -385,6 +398,10 @@ function normalizeMediaOptions(normalized: Record<string, unknown>, source: Reco
     ?? source.subtitles;
   normalized.subtitlesVtt = typeof subtitles === "string" ? normalizeSubtitlesToVtt(subtitles) : "";
   normalized.subtitlesEnabled = source.subtitlesEnabled === true || source.subtitles_enabled === true;
+  normalized.captionDisplayMode = source.captionDisplayMode ?? source.caption_display_mode ?? "compact";
+  normalized.captionMaxWidth = source.captionMaxWidth ?? source.caption_max_width ?? "medium";
+  normalized.captionFontWeight = source.captionFontWeight ?? source.caption_font_weight ?? "bold";
+  normalized.captionBackground = source.captionBackground ?? source.caption_background ?? "dark-translucent";
 }
 
 export interface RichModuleDraft {

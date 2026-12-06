@@ -3,8 +3,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Pause, Play, Volume2 } from "lucide-react";
 import { parseInteractiveTranscript } from "@/lib/transcripts";
+import { CAPTION_MAX_WIDTH_PERCENT } from "@/lib/subtitles";
 import { MarkdownContent } from "@/components/study-room/markdown-content";
 import { useMediaSubtitles } from "@/components/shared/use-media-subtitles";
+import type { CaptionBackground, CaptionDisplayMode, CaptionFontWeight, CaptionMaxWidth } from "@/types/lesson";
 
 function formatTime(value: number) {
   if (!Number.isFinite(value) || value < 0) return "0:00";
@@ -38,6 +40,10 @@ export function CustomAudioPlayer({
   playbackRate: configuredPlaybackRate = 1,
   subtitlesEnabled = false,
   subtitlesVtt,
+  captionDisplayMode = "compact",
+  captionMaxWidth = "medium",
+  captionFontWeight = "bold",
+  captionBackground = "dark-translucent",
 }: {
   src: string;
   label?: string;
@@ -46,10 +52,20 @@ export function CustomAudioPlayer({
   playbackRate?: number;
   subtitlesEnabled?: boolean;
   subtitlesVtt?: string;
+  captionDisplayMode?: CaptionDisplayMode;
+  captionMaxWidth?: CaptionMaxWidth;
+  captionFontWeight?: CaptionFontWeight;
+  captionBackground?: CaptionBackground;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const transcriptId = useId();
-  const { trackRef, trackUrl, activeCaption } = useMediaSubtitles(subtitlesVtt, subtitlesEnabled);
+  const { trackRef, trackUrl, activeCaption } = useMediaSubtitles(
+    subtitlesVtt,
+    subtitlesEnabled,
+    audioRef,
+    captionDisplayMode,
+    captionMaxWidth,
+  );
   const [playbackSrc, setPlaybackSrc] = useState("");
   const [sourceStatus, setSourceStatus] = useState<"checking" | "ready" | "unavailable">("checking");
   const [isPlaying, setIsPlaying] = useState(false);
@@ -225,7 +241,13 @@ export function CustomAudioPlayer({
             <Volume2 className="hidden h-4 w-4 shrink-0 text-stone-500 sm:block" />
             <input type="range" min="0" max="1" step="0.01" value={volume} onChange={(event) => changeVolume(Number(event.target.value))} aria-label={`${label} volume`} className="hidden w-20 cursor-pointer accent-amber-500 sm:block" />
           </div>
-          {captionsOn && activeCaption && <div className="mt-3 rounded bg-black/70 px-3 py-2 text-center text-sm leading-relaxed text-white" aria-live="polite">{activeCaption}</div>}
+          {captionsOn && activeCaption && <div
+            className="fluentia-caption-text fluentia-audio-caption"
+            data-caption-background={captionBackground}
+            data-caption-font-weight={captionFontWeight}
+            style={{ width: `${CAPTION_MAX_WIDTH_PERCENT[captionMaxWidth]}%` }}
+            aria-live="polite"
+          >{activeCaption}</div>}
         </div>
       )}
       {transcriptLines.length > 0 && (

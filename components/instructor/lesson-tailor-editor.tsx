@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import { ContentBlock, ContentBlockType, ExerciseQuestionType, OptionIndexingStyle, QuizQuestion, STUDY_STEPS, StudyStepId, StrictStepContent } from "@/types/lesson";
+import { CaptionBackground, CaptionDisplayMode, CaptionFontWeight, CaptionMaxWidth, CaptionStyleOptions, ContentBlock, ContentBlockType, ExerciseQuestionType, OptionIndexingStyle, QuizQuestion, STUDY_STEPS, StudyStepId, StrictStepContent } from "@/types/lesson";
 import { useLessonEditorStore } from "@/lib/lesson-editor-store";
 import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
 import { InteractiveVideoBlock } from "@/components/shared/interactive-video-block";
@@ -309,14 +309,24 @@ function PlaybackRateSetting({ value, onChange, label }: { value?: number; onCha
 function SubtitlesSetting({
   enabled,
   subtitlesVtt,
+  captionDisplayMode,
+  captionMaxWidth,
+  captionFontWeight,
+  captionBackground,
   onEnabledChange,
   onSubtitlesChange,
+  onCaptionStyleChange,
   label,
 }: {
   enabled?: boolean;
   subtitlesVtt?: string;
+  captionDisplayMode?: CaptionDisplayMode;
+  captionMaxWidth?: CaptionMaxWidth;
+  captionFontWeight?: CaptionFontWeight;
+  captionBackground?: CaptionBackground;
   onEnabledChange: (enabled: boolean) => void;
   onSubtitlesChange: (value: string) => void;
+  onCaptionStyleChange: (patch: Partial<CaptionStyleOptions>) => void;
   label: string;
 }) {
   const inputId = useId();
@@ -345,6 +355,34 @@ function SubtitlesSetting({
       </label>
       {enabled === true && (
         <div className="space-y-2">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="text-[11px] text-stone-500">Caption Layout
+              <select value={captionDisplayMode || "compact"} onChange={(event) => onCaptionStyleChange({ captionDisplayMode: event.target.value as CaptionDisplayMode })} className="mt-1 w-full rounded border border-border bg-background p-2 text-xs text-stone-200 [color-scheme:dark]" aria-label={`${label} caption layout`}>
+                <option value="compact">Compact</option>
+                <option value="standard">Standard</option>
+              </select>
+            </label>
+            <label className="text-[11px] text-stone-500">Maximum Width
+              <select value={captionMaxWidth || "medium"} onChange={(event) => onCaptionStyleChange({ captionMaxWidth: event.target.value as CaptionMaxWidth })} className="mt-1 w-full rounded border border-border bg-background p-2 text-xs text-stone-200 [color-scheme:dark]" aria-label={`${label} caption maximum width`}>
+                <option value="narrow">Narrow (~60%)</option>
+                <option value="medium">Medium (~75%)</option>
+                <option value="wide">Wide (~88%)</option>
+              </select>
+            </label>
+            <label className="text-[11px] text-stone-500">Font Weight
+              <select value={captionFontWeight || "bold"} onChange={(event) => onCaptionStyleChange({ captionFontWeight: event.target.value as CaptionFontWeight })} className="mt-1 w-full rounded border border-border bg-background p-2 text-xs text-stone-200 [color-scheme:dark]" aria-label={`${label} caption font weight`}>
+                <option value="normal">Normal</option>
+                <option value="bold">Bold</option>
+              </select>
+            </label>
+            <label className="text-[11px] text-stone-500">Background
+              <select value={captionBackground || "dark-translucent"} onChange={(event) => onCaptionStyleChange({ captionBackground: event.target.value as CaptionBackground })} className="mt-1 w-full rounded border border-border bg-background p-2 text-xs text-stone-200 [color-scheme:dark]" aria-label={`${label} caption background`}>
+                <option value="dark-translucent">Dark translucent</option>
+                <option value="dark-solid">Dark solid</option>
+                <option value="subtle-shadow">Subtle shadow</option>
+              </select>
+            </label>
+          </div>
           <label htmlFor={inputId} className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-border px-2.5 py-1.5 text-[11px] text-stone-300 hover:border-amber-500/40 hover:text-amber-400">
             <UploadCloud className="h-3.5 w-3.5" /> Upload .vtt / .srt
           </label>
@@ -385,6 +423,10 @@ function MediaAssetInput({
   playbackRate,
   subtitlesEnabled,
   subtitlesVtt,
+  captionDisplayMode,
+  captionMaxWidth,
+  captionFontWeight,
+  captionBackground,
 }: {
   kind: MediaBlockType;
   value: string;
@@ -395,6 +437,10 @@ function MediaAssetInput({
   playbackRate?: number;
   subtitlesEnabled?: boolean;
   subtitlesVtt?: string;
+  captionDisplayMode?: CaptionDisplayMode;
+  captionMaxWidth?: CaptionMaxWidth;
+  captionFontWeight?: CaptionFontWeight;
+  captionBackground?: CaptionBackground;
 }) {
   const [mode, setMode] = useState<"upload" | "url">(value ? "url" : "upload");
   const [isDragging, setIsDragging] = useState(false);
@@ -462,7 +508,7 @@ function MediaAssetInput({
         </>
       )}
       {value && kind === "audio" && <div className="space-y-2 rounded border border-emerald-500/30 bg-emerald-500/5 p-2">
-        <CustomAudioPlayer src={value} label={label || "Audio preview"} playbackRate={playbackRate} subtitlesEnabled={subtitlesEnabled} subtitlesVtt={subtitlesVtt} />
+        <CustomAudioPlayer src={value} label={label || "Audio preview"} playbackRate={playbackRate} subtitlesEnabled={subtitlesEnabled} subtitlesVtt={subtitlesVtt} captionDisplayMode={captionDisplayMode} captionMaxWidth={captionMaxWidth} captionFontWeight={captionFontWeight} captionBackground={captionBackground} />
         <button type="button" onClick={() => setDeleteConfirmation({
           title: "Remove audio from this block?",
           description: "This removes the current media from the block. This action cannot be undone.",
@@ -610,8 +656,8 @@ export function LessonTailorEditor({
       : `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
     const base = { id, type, enabled: true, is_active: true };
     if (type === "text") return { ...base, type: "text", title: "", body: "", hasStudentResponseInput: false, studentResponseType: "text", studentResponseConfig: { enabled: false, allowedTypes: ["text"] } };
-    if (type === "audio") return { ...base, type: "audio", title: "", audioUrl: "", playbackRate: 1, subtitlesEnabled: false, subtitlesVtt: "", transcript: "", allowStudentVoiceResponse: false, transcriptUnlockedByDefault: false };
-    if (type === "video") return { ...base, type: "video", title: "", videoUrl: "", playbackRate: 1, subtitlesEnabled: false, subtitlesVtt: "", transcript: "", transcriptUnlockedByDefault: false, show_reflection_prompt: true, reflection_prompt_text: "" };
+    if (type === "audio") return { ...base, type: "audio", title: "", audioUrl: "", playbackRate: 1, subtitlesEnabled: false, subtitlesVtt: "", captionDisplayMode: "compact", captionMaxWidth: "medium", captionFontWeight: "bold", captionBackground: "dark-translucent", transcript: "", allowStudentVoiceResponse: false, transcriptUnlockedByDefault: false };
+    if (type === "video") return { ...base, type: "video", title: "", videoUrl: "", playbackRate: 1, subtitlesEnabled: false, subtitlesVtt: "", captionDisplayMode: "compact", captionMaxWidth: "medium", captionFontWeight: "bold", captionBackground: "dark-translucent", transcript: "", transcriptUnlockedByDefault: false, show_reflection_prompt: true, reflection_prompt_text: "" };
     if (type === "image") return { ...base, type: "image", title: "", imageUrl: "", caption: "" };
     if (type === "resource") return { ...base, type: "resource", title: "", resourceUrl: "", description: "" };
     if (type === "question") return { ...base, type: "question", title: "", prompt: "", options: ["", "", ""], correct_answer: "", question_type: "multiple_choice", optionIndexingStyle: "none", sample_answer: "" };
@@ -1159,12 +1205,17 @@ export function LessonTailorEditor({
                   <SubtitlesSetting
                     enabled={block.subtitlesEnabled}
                     subtitlesVtt={block.subtitlesVtt}
+                    captionDisplayMode={block.captionDisplayMode}
+                    captionMaxWidth={block.captionMaxWidth}
+                    captionFontWeight={block.captionFontWeight}
+                    captionBackground={block.captionBackground}
                     onEnabledChange={(subtitlesEnabled) => updateDynamicBlock(step, index, { subtitlesEnabled })}
                     onSubtitlesChange={(subtitlesVtt) => updateDynamicBlock(step, index, { subtitlesVtt })}
+                    onCaptionStyleChange={(patch) => updateDynamicBlock(step, index, patch)}
                     label={block.title || "Audio"}
                   />
-                  <MediaAssetInput kind="audio" value={block.audioUrl.startsWith("data:") ? "" : block.audioUrl} onChange={(value) => updateDynamicBlockById(step, block.id, { audioUrl: value })} disabled={isRecording || isUploading} label={block.title || "Audio lesson"} playbackRate={block.playbackRate} subtitlesEnabled={block.subtitlesEnabled} subtitlesVtt={block.subtitlesVtt} />
-                  {block.audioUrl.startsWith("data:") && <CustomAudioPlayer src={block.audioUrl} label={block.title || "Audio lesson"} playbackRate={block.playbackRate} subtitlesEnabled={block.subtitlesEnabled} subtitlesVtt={block.subtitlesVtt} />}
+                  <MediaAssetInput kind="audio" value={block.audioUrl.startsWith("data:") ? "" : block.audioUrl} onChange={(value) => updateDynamicBlockById(step, block.id, { audioUrl: value })} disabled={isRecording || isUploading} label={block.title || "Audio lesson"} playbackRate={block.playbackRate} subtitlesEnabled={block.subtitlesEnabled} subtitlesVtt={block.subtitlesVtt} captionDisplayMode={block.captionDisplayMode} captionMaxWidth={block.captionMaxWidth} captionFontWeight={block.captionFontWeight} captionBackground={block.captionBackground} />
+                  {block.audioUrl.startsWith("data:") && <CustomAudioPlayer src={block.audioUrl} label={block.title || "Audio lesson"} playbackRate={block.playbackRate} subtitlesEnabled={block.subtitlesEnabled} subtitlesVtt={block.subtitlesVtt} captionDisplayMode={block.captionDisplayMode} captionMaxWidth={block.captionMaxWidth} captionFontWeight={block.captionFontWeight} captionBackground={block.captionBackground} />}
                   <label className="flex cursor-pointer items-start gap-3 rounded border border-border bg-background/60 p-3">
                     <input type="checkbox" checked={block.allowStudentVoiceResponse === true} onChange={(event) => updateDynamicBlock(step, index, { allowStudentVoiceResponse: event.target.checked })} className="mt-0.5 h-4 w-4 shrink-0 accent-amber-500" />
                     <span><span className="block text-xs font-semibold text-stone-200">Allow Student Voice Response / Shadowing Record</span><span className="mt-1 block text-[11px] leading-relaxed text-stone-500">Lets students record a response beneath this audio lesson.</span></span>
@@ -1202,12 +1253,17 @@ export function LessonTailorEditor({
                   <SubtitlesSetting
                     enabled={block.subtitlesEnabled}
                     subtitlesVtt={block.subtitlesVtt}
+                    captionDisplayMode={block.captionDisplayMode}
+                    captionMaxWidth={block.captionMaxWidth}
+                    captionFontWeight={block.captionFontWeight}
+                    captionBackground={block.captionBackground}
                     onEnabledChange={(subtitlesEnabled) => updateDynamicBlock(step, index, { subtitlesEnabled })}
                     onSubtitlesChange={(subtitlesVtt) => updateDynamicBlock(step, index, { subtitlesVtt })}
+                    onCaptionStyleChange={(patch) => updateDynamicBlock(step, index, patch)}
                     label={block.title || "Video"}
                   />
                   <MediaAssetInput kind="video" value={block.videoUrl} onChange={(value) => updateDynamicBlockById(step, block.id, { videoUrl: value })} />
-                  <InteractiveVideoBlock videoUrl={block.videoUrl} title={block.title || "Lesson video"} playbackRate={block.playbackRate} subtitlesEnabled={block.subtitlesEnabled} subtitlesVtt={block.subtitlesVtt} transcript={block.transcript} editable showTranscript={false} />
+                  <InteractiveVideoBlock videoUrl={block.videoUrl} title={block.title || "Lesson video"} playbackRate={block.playbackRate} subtitlesEnabled={block.subtitlesEnabled} subtitlesVtt={block.subtitlesVtt} captionDisplayMode={block.captionDisplayMode} captionMaxWidth={block.captionMaxWidth} captionFontWeight={block.captionFontWeight} captionBackground={block.captionBackground} transcript={block.transcript} editable showTranscript={false} />
                   {renderTranscriptField(step, index, block)}
                   <label className="flex cursor-pointer items-start gap-3 rounded border border-border bg-background/60 p-3">
                     <input type="checkbox" checked={block.transcriptUnlockedByDefault === true} onChange={(event) => updateDynamicBlock(step, index, { transcriptUnlockedByDefault: event.target.checked })} className="mt-0.5 h-4 w-4 shrink-0 accent-amber-500" />

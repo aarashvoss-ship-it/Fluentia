@@ -3,8 +3,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { parseInteractiveTranscript } from "@/lib/transcripts";
+import { CAPTION_MAX_WIDTH_PERCENT } from "@/lib/subtitles";
 import { useMediaSubtitles } from "@/components/shared/use-media-subtitles";
-import { formatVideoSubtitles } from "@/lib/subtitles";
+import type { CaptionBackground, CaptionDisplayMode, CaptionFontWeight, CaptionMaxWidth } from "@/types/lesson";
 
 interface InteractiveVideoBlockProps {
   videoUrl: string;
@@ -12,6 +13,10 @@ interface InteractiveVideoBlockProps {
   playbackRate?: number;
   subtitlesEnabled?: boolean;
   subtitlesVtt?: string;
+  captionDisplayMode?: CaptionDisplayMode;
+  captionMaxWidth?: CaptionMaxWidth;
+  captionFontWeight?: CaptionFontWeight;
+  captionBackground?: CaptionBackground;
   transcript?: string;
   transcriptLocked?: boolean;
   editable?: boolean;
@@ -65,6 +70,10 @@ export function InteractiveVideoBlock({
   playbackRate: configuredPlaybackRate = 1,
   subtitlesEnabled = false,
   subtitlesVtt,
+  captionDisplayMode = "compact",
+  captionMaxWidth = "medium",
+  captionFontWeight = "bold",
+  captionBackground = "dark-translucent",
   transcript,
   transcriptLocked = false,
   editable = false,
@@ -82,8 +91,13 @@ export function InteractiveVideoBlock({
   const safeConfiguredRate = Number.isFinite(configuredPlaybackRate) && configuredPlaybackRate > 0 ? configuredPlaybackRate : 1;
   const [playbackRate, setPlaybackRate] = useState(safeConfiguredRate);
   const playbackRateRef = useRef(safeConfiguredRate);
-  const formattedSubtitles = subtitlesVtt ? formatVideoSubtitles(subtitlesVtt) : "";
-  const { trackRef, trackUrl } = useMediaSubtitles(formattedSubtitles, subtitlesEnabled, captionsOn);
+  const { trackRef, trackUrl, activeCaption } = useMediaSubtitles(
+    subtitlesVtt,
+    subtitlesEnabled,
+    videoRef,
+    captionDisplayMode,
+    captionMaxWidth,
+  );
   const transcriptId = useId();
   const transcriptLines = parseInteractiveTranscript(transcript || "");
   const embedUrl = getVideoEmbedUrl(videoUrl);
@@ -112,17 +126,6 @@ export function InteractiveVideoBlock({
     return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
   }, []);
 
-  useEffect(() => {
-    const textTracks = videoRef.current?.textTracks;
-    if (!textTracks) return;
-    const handleTrackChange = () => {
-      const track = trackRef.current?.track;
-      if (track) setCaptionsOn(track.mode === "showing");
-    };
-    textTracks.addEventListener("change", handleTrackChange);
-    return () => textTracks.removeEventListener("change", handleTrackChange);
-  }, [directVideoUrl, trackUrl, trackRef]);
-
   const changePlaybackRate = (rate: number) => {
     playbackRateRef.current = rate;
     setPlaybackRate(rate);
@@ -146,10 +149,7 @@ export function InteractiveVideoBlock({
   };
 
   const toggleCaptions = () => {
-    const nextVisible = !captionsOn;
-    setCaptionsOn(nextVisible);
-    const track = trackRef.current?.track;
-    if (track) track.mode = nextVisible ? "showing" : "hidden";
+    setCaptionsOn((visible) => !visible);
   };
 
   const seekToTimestamp = (seconds: number) => {
@@ -214,6 +214,13 @@ export function InteractiveVideoBlock({
             >
               {trackUrl && <track ref={trackRef} kind="captions" src={trackUrl} srcLang="en" label="Captions" />}
             </video>
+            {captionsOn && activeCaption && <div
+              className="fluentia-caption-text fluentia-video-caption"
+              data-caption-background={captionBackground}
+              data-caption-font-weight={captionFontWeight}
+              style={{ width: `${CAPTION_MAX_WIDTH_PERCENT[captionMaxWidth]}%` }}
+              aria-live="polite"
+            >{activeCaption}</div>}
           </div>
           {fullscreenError && <p className="px-3 py-1 text-center text-[11px] text-red-300" role="status">{fullscreenError}</p>}
         </div>

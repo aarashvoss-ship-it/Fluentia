@@ -128,12 +128,28 @@ export interface TextContentBlock extends ContentBlockBase {
   wordCountConfig?: WordCountConfig;
 }
 
+export type CaptionDisplayMode = "compact" | "standard";
+export type CaptionMaxWidth = "narrow" | "medium" | "wide";
+export type CaptionFontWeight = "normal" | "bold";
+export type CaptionBackground = "dark-translucent" | "dark-solid" | "subtle-shadow";
+
+export interface CaptionStyleOptions {
+  captionDisplayMode?: CaptionDisplayMode;
+  captionMaxWidth?: CaptionMaxWidth;
+  captionFontWeight?: CaptionFontWeight;
+  captionBackground?: CaptionBackground;
+}
+
 export interface AudioContentBlock extends ContentBlockBase {
   type: "audio";
   audioUrl: string;
   playbackRate?: number;
   subtitlesEnabled?: boolean;
   subtitlesVtt?: string;
+  captionDisplayMode?: CaptionDisplayMode;
+  captionMaxWidth?: CaptionMaxWidth;
+  captionFontWeight?: CaptionFontWeight;
+  captionBackground?: CaptionBackground;
   transcript?: string;
   transcriptUnlockedByDefault?: boolean;
 }
@@ -144,6 +160,10 @@ export interface VideoContentBlock extends ContentBlockBase {
   playbackRate?: number;
   subtitlesEnabled?: boolean;
   subtitlesVtt?: string;
+  captionDisplayMode?: CaptionDisplayMode;
+  captionMaxWidth?: CaptionMaxWidth;
+  captionFontWeight?: CaptionFontWeight;
+  captionBackground?: CaptionBackground;
   transcript?: string;
   transcriptUnlockedByDefault?: boolean;
   show_reflection_prompt?: boolean;

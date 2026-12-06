@@ -1,3 +1,16 @@
+import type { CaptionDisplayMode, CaptionMaxWidth } from "@/types/lesson";
+
+export const CAPTION_MAX_WIDTH_PERCENT: Record<CaptionMaxWidth, number> = {
+  narrow: 60,
+  medium: 75,
+  wide: 88,
+};
+
+const CAPTION_LINE_LENGTHS: Record<CaptionDisplayMode, Record<CaptionMaxWidth, number>> = {
+  compact: { narrow: 28, medium: 34, wide: 38 },
+  standard: { narrow: 34, medium: 42, wide: 48 },
+};
+
 export function normalizeSubtitlesToVtt(value: string): string {
   const content = value.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
   if (!content) return "";
@@ -60,7 +73,7 @@ function addReadableCueSettings(line: string): string {
     : line;
 }
 
-function formatVideoCue(block: string): string[] {
+function formatVideoCue(block: string, maxLineLength: number): string[] {
   const lines = block.split("\n");
   const timingIndex = lines.findIndex((line) => line.includes("-->"));
   if (timingIndex < 0 || timingIndex === lines.length - 1) return [block];
@@ -83,7 +96,7 @@ function formatVideoCue(block: string): string[] {
     return [lines.join("\n")];
   }
 
-  const wrappedLines = wrapCaptionText(captionText, 38);
+  const wrappedLines = wrapCaptionText(captionText, maxLineLength);
   const segments: string[] = [];
   for (let index = 0; index < wrappedLines.length; index += 2) {
     segments.push(wrappedLines.slice(index, index + 2).join("\n"));
@@ -120,9 +133,14 @@ function formatVideoCue(block: string): string[] {
   });
 }
 
-export function formatVideoSubtitles(value: string): string {
+export function formatSubtitlesForDisplay(
+  value: string,
+  displayMode: CaptionDisplayMode = "compact",
+  maxWidth: CaptionMaxWidth = "medium",
+): string {
   const vtt = normalizeSubtitlesToVtt(value);
   if (!vtt) return "";
+  const maxLineLength = CAPTION_LINE_LENGTHS[displayMode][maxWidth];
   const blocks = vtt.split(/\n{2,}/);
-  return blocks.flatMap((block, index) => index === 0 ? [block] : formatVideoCue(block)).join("\n\n");
+  return blocks.flatMap((block, index) => index === 0 ? [block] : formatVideoCue(block, maxLineLength)).join("\n\n");
 }

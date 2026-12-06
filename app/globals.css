@@ -726,22 +726,59 @@ body {
   font-weight: 600;
 }
 
-.fluentia-video::cue {
-  background-color: rgb(0 0 0 / 82%);
+.fluentia-caption-text {
+  box-sizing: border-box;
+  border-radius: 0.25rem;
+  padding: 0.25rem 0.6rem;
   color: #fff;
   font-family: var(--font-vazirmatn), var(--font-inter), system-ui, sans-serif;
-  font-size: clamp(16px, 2vw, 28px);
-  font-weight: 600;
-  line-height: 1.35;
-  text-shadow: 0 1px 2px #000;
+  font-size: clamp(0.75rem, 1.5vw, 1.25rem);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  text-align: center;
+  white-space: pre-line;
+}
+
+.fluentia-caption-text[data-caption-font-weight="normal"] {
+  font-weight: 400;
+}
+
+.fluentia-caption-text[data-caption-font-weight="bold"] {
+  font-weight: 700;
+}
+
+.fluentia-caption-text[data-caption-background="dark-translucent"] {
+  background-color: rgb(0 0 0 / 82%);
+}
+
+.fluentia-caption-text[data-caption-background="dark-solid"] {
+  background-color: #000;
+}
+
+.fluentia-caption-text[data-caption-background="subtle-shadow"] {
+  background-color: transparent;
+  text-shadow: 0 1px 2px #000, 0 2px 8px #000;
+}
+
+.fluentia-video-caption {
+  position: absolute;
+  z-index: 1;
+  bottom: 3.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.fluentia-audio-caption {
+  margin: 0.75rem auto 0;
 }
 
 .fluentia-video-player:fullscreen {
   background: #000;
 }
 
-.fluentia-video-player:fullscreen .fluentia-video::cue {
-  font-size: clamp(18px, 2.1vw, 30px);
+.fluentia-video-player:fullscreen .fluentia-video-caption {
+  bottom: max(4.5rem, 8vh);
 }
 
 .prose h1,
