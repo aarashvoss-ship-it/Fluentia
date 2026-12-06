@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { parseInteractiveTranscript } from "@/lib/transcripts";
 import { useMediaSubtitles } from "@/components/shared/use-media-subtitles";
+import { formatVideoSubtitles } from "@/lib/subtitles";
 
 interface InteractiveVideoBlockProps {
   videoUrl: string;
@@ -81,7 +82,8 @@ export function InteractiveVideoBlock({
   const safeConfiguredRate = Number.isFinite(configuredPlaybackRate) && configuredPlaybackRate > 0 ? configuredPlaybackRate : 1;
   const [playbackRate, setPlaybackRate] = useState(safeConfiguredRate);
   const playbackRateRef = useRef(safeConfiguredRate);
-  const { trackRef, trackUrl, activeCaption } = useMediaSubtitles(subtitlesVtt, subtitlesEnabled);
+  const formattedSubtitles = subtitlesVtt ? formatVideoSubtitles(subtitlesVtt) : "";
+  const { trackRef, trackUrl } = useMediaSubtitles(formattedSubtitles, subtitlesEnabled, captionsOn);
   const transcriptId = useId();
   const transcriptLines = parseInteractiveTranscript(transcript || "");
   const embedUrl = getVideoEmbedUrl(videoUrl);
@@ -94,10 +96,13 @@ export function InteractiveVideoBlock({
   useEffect(() => {
     playbackRateRef.current = safeConfiguredRate;
     setPlaybackRate(safeConfiguredRate);
-    setCaptionsOn(false);
     const video = videoRef.current;
     if (video) applyPlaybackRate(video, safeConfiguredRate);
-  }, [safeConfiguredRate, directVideoUrl, videoUrl, subtitlesEnabled, subtitlesVtt]);
+  }, [safeConfiguredRate, directVideoUrl, videoUrl]);
+
+  useEffect(() => {
+    setCaptionsOn(false);
+  }, [videoUrl, subtitlesEnabled, subtitlesVtt]);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -106,6 +111,17 @@ export function InteractiveVideoBlock({
     document.addEventListener("fullscreenchange", handleFullscreenChange);
     return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
   }, []);
+
+  useEffect(() => {
+    const textTracks = videoRef.current?.textTracks;
+    if (!textTracks) return;
+    const handleTrackChange = () => {
+      const track = trackRef.current?.track;
+      if (track) setCaptionsOn(track.mode === "showing");
+    };
+    textTracks.addEventListener("change", handleTrackChange);
+    return () => textTracks.removeEventListener("change", handleTrackChange);
+  }, [directVideoUrl, trackUrl, trackRef]);
 
   const changePlaybackRate = (rate: number) => {
     playbackRateRef.current = rate;
@@ -127,6 +143,13 @@ export function InteractiveVideoBlock({
       console.error("Could not toggle lesson video fullscreen:", error);
       setFullscreenError("Fullscreen mode is unavailable in this browser.");
     }
+  };
+
+  const toggleCaptions = () => {
+    const nextVisible = !captionsOn;
+    setCaptionsOn(nextVisible);
+    const track = trackRef.current?.track;
+    if (track) track.mode = nextVisible ? "showing" : "hidden";
   };
 
   const seekToTimestamp = (seconds: number) => {
@@ -162,9 +185,9 @@ export function InteractiveVideoBlock({
           />
         </div>
       ) : directVideoUrl ? (
-        <div ref={playerContainerRef} className="overflow-hidden rounded border border-border bg-background fullscreen:fixed fullscreen:inset-0 fullscreen:z-[100] fullscreen:flex fullscreen:h-screen fullscreen:w-screen fullscreen:flex-col fullscreen:justify-center fullscreen:rounded-none fullscreen:border-0 fullscreen:bg-black">
+        <div ref={playerContainerRef} className="fluentia-video-player overflow-hidden rounded border border-border bg-background fullscreen:fixed fullscreen:inset-0 fullscreen:z-[100] fullscreen:flex fullscreen:h-screen fullscreen:w-screen fullscreen:flex-col fullscreen:justify-center fullscreen:rounded-none fullscreen:border-0 fullscreen:bg-black">
           <div className="flex items-center justify-end gap-2 border-b border-border px-2 py-1.5">
-            {trackUrl && <button type="button" onClick={() => setCaptionsOn((on) => !on)} aria-pressed={captionsOn} className={`rounded border px-2 py-1 text-[10px] ${captionsOn ? "border-amber-500/40 text-amber-400" : "border-border text-stone-400 hover:text-stone-200"}`}>CC</button>}
+            {trackUrl && <button type="button" onClick={toggleCaptions} aria-label={captionsOn ? "Turn captions off" : "Turn captions on"} aria-pressed={captionsOn} className={`rounded border px-2 py-1 text-[10px] ${captionsOn ? "border-amber-500/40 text-amber-400" : "border-border text-stone-400 hover:text-stone-200"}`}>CC</button>}
             <label className="flex items-center gap-1.5 text-[10px] text-stone-500">Speed
               <select value={playbackRate} onChange={(event) => changePlaybackRate(Number(event.target.value))} aria-label={`${title || "Lesson video"} playback speed`} className="rounded border border-border bg-background px-1.5 py-1 text-[10px] text-stone-300 [color-scheme:dark]">
                 {!([0.75, 0.85, 0.9, 1, 1.1, 1.25, 1.5, 2] as number[]).includes(playbackRate) && <option value={playbackRate}>{playbackRate}x</option>}
@@ -186,12 +209,11 @@ export function InteractiveVideoBlock({
                   applyPlaybackRate(event.currentTarget, playbackRateRef.current);
                 }
               }}
-              className={`${isFullscreen ? "max-h-[calc(100vh-3rem)]" : "max-h-[480px]"} w-full bg-black`}
+              className={`fluentia-video ${isFullscreen ? "max-h-[calc(100vh-3rem)]" : "max-h-[480px]"} w-full bg-black`}
               aria-label={title || "Lesson video"}
             >
               {trackUrl && <track ref={trackRef} kind="captions" src={trackUrl} srcLang="en" label="Captions" />}
             </video>
-            {captionsOn && activeCaption && <div className="pointer-events-none absolute bottom-12 left-1/2 w-[min(90%,48rem)] -translate-x-1/2 rounded bg-black/75 px-4 py-2 text-center text-base leading-relaxed text-white" aria-live="polite">{activeCaption}</div>}
           </div>
           {fullscreenError && <p className="px-3 py-1 text-center text-[11px] text-red-300" role="status">{fullscreenError}</p>}
         </div>

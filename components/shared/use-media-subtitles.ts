@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { normalizeSubtitlesToVtt } from "@/lib/subtitles";
 
-export function useMediaSubtitles(subtitlesVtt?: string, enabled = false) {
+export function useMediaSubtitles(subtitlesVtt?: string, enabled = false, captionsVisible = false) {
   const trackRef = useRef<HTMLTrackElement | null>(null);
   const [trackUrl, setTrackUrl] = useState("");
   const [activeCaption, setActiveCaption] = useState("");
@@ -26,7 +26,10 @@ export function useMediaSubtitles(subtitlesVtt?: string, enabled = false) {
     if (!element || !trackUrl) return;
 
     const track = element.track;
-    track.mode = "hidden";
+    const syncTrackMode = () => {
+      track.mode = captionsVisible ? "showing" : "hidden";
+    };
+    syncTrackMode();
     const updateCaption = () => {
       const cues = Array.from(track.activeCues || []);
       setActiveCaption(cues
@@ -35,12 +38,14 @@ export function useMediaSubtitles(subtitlesVtt?: string, enabled = false) {
         .join("\n"));
     };
     track.addEventListener("cuechange", updateCaption);
+    element.addEventListener("load", syncTrackMode);
     element.addEventListener("load", updateCaption);
     return () => {
       track.removeEventListener("cuechange", updateCaption);
+      element.removeEventListener("load", syncTrackMode);
       element.removeEventListener("load", updateCaption);
     };
-  }, [trackUrl]);
+  }, [captionsVisible, trackUrl]);
 
   return { trackRef, trackUrl, activeCaption };
 }

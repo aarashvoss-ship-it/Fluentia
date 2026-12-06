@@ -726,6 +726,24 @@ body {
   font-weight: 600;
 }
 
+.fluentia-video::cue {
+  background-color: rgb(0 0 0 / 82%);
+  color: #fff;
+  font-family: var(--font-vazirmatn), var(--font-inter), system-ui, sans-serif;
+  font-size: clamp(16px, 2vw, 28px);
+  font-weight: 600;
+  line-height: 1.35;
+  text-shadow: 0 1px 2px #000;
+}
+
+.fluentia-video-player:fullscreen {
+  background: #000;
+}
+
+.fluentia-video-player:fullscreen .fluentia-video::cue {
+  font-size: clamp(18px, 2.1vw, 30px);
+}
+
 .prose h1,
 .ProseMirror h1,
 .resource-rich-text h1 {
