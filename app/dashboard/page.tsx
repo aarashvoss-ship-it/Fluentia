@@ -1497,7 +1497,7 @@ function DashboardContent() {
                 {NEGATIVE_CREDIT_BALANCE_NOTICE}
               </div>
             )}
-            {walletReminderTier && (
+            {walletReminderTier && !walletIsOverdrawn && (
               <div role="status" className={`mt-3 rounded-lg border p-3 text-[11px] leading-relaxed ${walletReminderTier === "critical" ? "border-rose-500/20 bg-rose-500/5 text-rose-200" : "border-amber-500/20 bg-amber-500/5 text-amber-100"}`}>
                 {walletReminderTier === "heads-up" ? (
                   <p>More than half of your evaluation credits have been used. Topping up soon can help your study momentum stay smooth. Access to your existing lessons is never restricted.</p>
