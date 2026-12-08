@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import type { Pool, PoolClient } from "pg";
 import { getPostgresPool, initializeDatabase, logDatabaseError } from "@/lib/db";
 import { getServerSessionUser } from "@/lib/server/session";
+import { NEGATIVE_CREDIT_BALANCE_NOTICE } from "@/lib/credit-reminders";
+import { reconcileDailyCreditRule } from "@/lib/student-credit-ledger";
 
 export const runtime = "nodejs";
 
@@ -269,11 +271,8 @@ export async function POST(request: Request) {
     }
 
     if (published) {
-      const wallet = await client.query<{ credit_balance: number }>(
-        "SELECT credit_balance FROM public.profiles WHERE id = $1::uuid FOR UPDATE",
-        [submission.student_id],
-      );
-      if (!wallet.rows[0]) {
+      const wallet = await reconcileDailyCreditRule(client, submission.student_id);
+      if (!wallet) {
         await client.query("ROLLBACK");
         return NextResponse.json({ error: "Student wallet not found." }, { status: 404 });
       }
@@ -282,14 +281,14 @@ export async function POST(request: Request) {
          WHERE lesson_id = $1::uuid AND student_id = $2::uuid FOR UPDATE`,
         [submission.lesson_id, submission.student_id],
       );
-      if (!existingFeedback.rows[0]?.is_published) {
-        if (wallet.rows[0].credit_balance <= 0) {
-          await client.query("ROLLBACK");
-          return NextResponse.json({
-            code: "CREDITS_DEPLETED",
-            error: "This student has no evaluation credits remaining. Top up credits to resume instructor feedback. Their lessons and completed modules remain available.",
-          }, { status: 402 });
-        }
+      if (wallet.balance < 0 || (!existingFeedback.rows[0]?.is_published && wallet.balance <= 0)) {
+        await client.query("COMMIT");
+        return NextResponse.json({
+          code: wallet.balance < 0 ? "CREDITS_NEGATIVE" : "CREDITS_DEPLETED",
+          error: wallet.balance < 0
+            ? NEGATIVE_CREDIT_BALANCE_NOTICE
+            : "This student has no evaluation credits remaining. Top up credits to resume instructor feedback. Their lessons and completed modules remain available.",
+        }, { status: 402 });
       }
     }
 

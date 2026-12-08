@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import type { PoolClient } from "pg";
 import { getPostgresPool, initializeDatabase, logDatabaseError } from "@/lib/db";
 import { getServerSessionUser } from "@/lib/server/session";
+import { NEGATIVE_CREDIT_BALANCE_NOTICE } from "@/lib/credit-reminders";
+import { reconcileDailyCreditRule } from "@/lib/student-credit-ledger";
 
 export const runtime = "nodejs";
 
@@ -9,6 +12,7 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}
 const validSubmissionStatuses = new Set([
   "draft", "not_started", "in_progress", "submitted", "pending_evaluation", "completed", "reviewed", "evaluated",
 ]);
+const finalSubmissionStatuses = new Set(["submitted", "pending_evaluation", "completed", "reviewed", "evaluated"]);
 
 type JsonRecord = Record<string, unknown>;
 
@@ -154,6 +158,7 @@ async function lessonStateWrite(request: Request, studentId: string) {
   if (body instanceof NextResponse) return body;
   const slug = typeof body.slug === "string" ? body.slug.trim() : "";
   if (!slug) return NextResponse.json({ error: "Provide a lesson slug." }, { status: 400 });
+  let client: PoolClient | undefined;
   try {
     await initializeDatabase();
     const lesson = await getLessonForStudent(slug, studentId);
@@ -174,6 +179,22 @@ async function lessonStateWrite(request: Request, studentId: string) {
     if (requestedSubmissionId && !uuidPattern.test(requestedSubmissionId)) {
       return NextResponse.json({ error: "Provide a valid submission identifier." }, { status: 400 });
     }
+    client = await getPostgresPool().connect();
+    await client.query("BEGIN");
+    if (finalSubmissionStatuses.has(status)) {
+      const wallet = await reconcileDailyCreditRule(client, studentId);
+      if (!wallet) {
+        await client.query("ROLLBACK");
+        return NextResponse.json({ error: "Student wallet not found." }, { status: 404 });
+      }
+      if (wallet.balance < 0) {
+        await client.query("COMMIT");
+        return NextResponse.json({
+          code: "CREDITS_NEGATIVE",
+          error: NEGATIVE_CREDIT_BALANCE_NOTICE,
+        }, { status: 402 });
+      }
+    }
     const fallbacks: Record<string, string[]> = {
       not_started: ["draft", "not_started", "in_progress", "submitted", "pending_evaluation", "completed"],
       in_progress: ["draft", "in_progress", "not_started", "submitted", "pending_evaluation", "completed"],
@@ -187,8 +208,9 @@ async function lessonStateWrite(request: Request, studentId: string) {
     let saved: JsonRecord | undefined;
     let lastConstraintError: unknown;
     for (const databaseStatus of [...new Set(fallbacks[status] || [status])]) {
+      await client.query("SAVEPOINT submission_status_attempt");
       try {
-        const result = await getPostgresPool().query<JsonRecord>(
+        const result = await client.query<JsonRecord>(
           `INSERT INTO public.submissions (lesson_id, student_id, answers, status, submitted_at)
            VALUES ($1::uuid, $2::uuid, $3::jsonb, $4, now())
            ON CONFLICT (lesson_id, student_id) DO UPDATE
@@ -213,20 +235,36 @@ async function lessonStateWrite(request: Request, studentId: string) {
           [lesson.id, studentId, JSON.stringify(answers), databaseStatus],
         );
         saved = result.rows[0];
-        if (saved) break;
+        if (saved) {
+          await client.query("RELEASE SAVEPOINT submission_status_attempt");
+          break;
+        }
+        await client.query("ROLLBACK");
         return NextResponse.json({ error: "This submission is locked. Ask your instructor to allow resubmission before editing." }, { status: 403 });
       } catch (error) {
         const code = error !== null && typeof error === "object" && "code" in error
           ? (error as { code?: string }).code
           : undefined;
+        await client.query("ROLLBACK TO SAVEPOINT submission_status_attempt");
+        await client.query("RELEASE SAVEPOINT submission_status_attempt");
         if (code !== "23514") throw error;
         lastConstraintError = error;
       }
     }
     if (!saved) throw lastConstraintError || new Error("Unable to save student submission.");
+    await client.query("COMMIT");
     return NextResponse.json({ saved: true, submission: saved });
   } catch (error) {
+    if (client) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        logDatabaseError("Student submission rollback failed:", rollbackError);
+      }
+    }
     return databaseFailure(error);
+  } finally {
+    client?.release();
   }
 }
 

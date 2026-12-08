@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
+import type { PoolClient } from "pg";
 import { getPostgresPool, initializeDatabase, logDatabaseError } from "@/lib/db";
 import { getServerSessionUser } from "@/lib/server/session";
 import { normalizeSubmissionAnswers } from "@/lib/submission-answers";
+import { NEGATIVE_CREDIT_BALANCE_NOTICE } from "@/lib/credit-reminders";
+import { reconcileDailyCreditRule } from "@/lib/student-credit-ledger";
 
 export const runtime = "nodejs";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const submissionStatuses = new Set(["draft", "not_started", "in_progress", "submitted", "pending_evaluation", "completed", "reviewed", "evaluated"]);
+const finalSubmissionStatuses = new Set(["submitted", "pending_evaluation", "completed", "reviewed", "evaluated"]);
 
 function normalizeSubmissionRow<T extends { id?: unknown; answers?: unknown }>(submission: T) {
   return {
@@ -151,12 +155,26 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Provide a valid lesson, status, and answers object." }, { status: 400 });
   }
 
+  let client: PoolClient | undefined;
   try {
     await initializeDatabase();
     if (!(await canAccessLesson(user, lessonId, user.id))) {
       return NextResponse.json({ error: "You are not assigned to this lesson." }, { status: 403 });
     }
-    const result = await getPostgresPool().query(
+    client = await getPostgresPool().connect();
+    await client.query("BEGIN");
+    if (finalSubmissionStatuses.has(status)) {
+      const wallet = await reconcileDailyCreditRule(client, user.id);
+      if (!wallet) {
+        await client.query("ROLLBACK");
+        return NextResponse.json({ error: "Student wallet not found." }, { status: 404 });
+      }
+      if (wallet.balance < 0) {
+        await client.query("COMMIT");
+        return NextResponse.json({ code: "CREDITS_NEGATIVE", error: NEGATIVE_CREDIT_BALANCE_NOTICE }, { status: 402 });
+      }
+    }
+    const result = await client.query(
       `INSERT INTO public.submissions (lesson_id, student_id, answers, status, submitted_at)
        VALUES ($1::uuid, $2::uuid, $3::jsonb, $4, now())
        ON CONFLICT (lesson_id, student_id) DO UPDATE
@@ -181,11 +199,22 @@ export async function POST(request: Request) {
       [lessonId, user.id, JSON.stringify(body.answers), status],
     );
     if (!result.rows[0]) {
+      await client.query("ROLLBACK");
       return NextResponse.json({ error: "This submission is locked. Ask your instructor to allow resubmission before editing." }, { status: 403 });
     }
+    await client.query("COMMIT");
     return NextResponse.json({ submission: result.rows[0] });
   } catch (error) {
+    if (client) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        logDatabaseError("Submission save rollback failed:", rollbackError);
+      }
+    }
     return databaseError(error);
+  } finally {
+    client?.release();
   }
 }
 
@@ -194,6 +223,7 @@ export async function PATCH(request: Request) {
   if ("response" in access) return access.response;
   const { user } = access;
   let body: Record<string, unknown>;
+  let client: PoolClient | undefined;
   try {
     const parsed = await request.json();
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
@@ -259,7 +289,20 @@ export async function PATCH(request: Request) {
       updates.push(`allow_resubmission = $${values.length}`);
     }
     if (!updates.length) return NextResponse.json({ error: "Provide at least one submission field to update." }, { status: 400 });
-    const result = await getPostgresPool().query(
+    if (user.role === "student" && typeof body.status === "string" && finalSubmissionStatuses.has(body.status)) {
+      client = await getPostgresPool().connect();
+      await client.query("BEGIN");
+      const wallet = await reconcileDailyCreditRule(client, user.id);
+      if (!wallet) {
+        await client.query("ROLLBACK");
+        return NextResponse.json({ error: "Student wallet not found." }, { status: 404 });
+      }
+      if (wallet.balance < 0) {
+        await client.query("COMMIT");
+        return NextResponse.json({ code: "CREDITS_NEGATIVE", error: NEGATIVE_CREDIT_BALANCE_NOTICE }, { status: 402 });
+      }
+    }
+    const result = await (client || getPostgresPool()).query(
       `UPDATE public.submissions SET ${updates.join(", ")} WHERE id = $1::uuid
          AND ($2::text <> 'student' OR status NOT IN ('submitted', 'pending_evaluation', 'completed', 'reviewed', 'evaluated')
               OR allow_resubmission = true)
@@ -267,11 +310,22 @@ export async function PATCH(request: Request) {
       values,
     );
     if (!result.rows[0]) {
+      if (client) await client.query("ROLLBACK");
       return NextResponse.json({ error: "This submission is locked. Ask your instructor to allow resubmission before editing." }, { status: 403 });
     }
+    if (client) await client.query("COMMIT");
     return NextResponse.json({ submission: result.rows[0] });
   } catch (error) {
+    if (client) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        logDatabaseError("Submission update rollback failed:", rollbackError);
+      }
+    }
     return databaseError(error);
+  } finally {
+    client?.release();
   }
 }
 

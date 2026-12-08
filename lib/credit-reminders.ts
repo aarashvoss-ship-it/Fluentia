@@ -1,5 +1,7 @@
 export type CreditReminderTier = "heads-up" | "low" | "critical";
 
+export const NEGATIVE_CREDIT_BALANCE_NOTICE = "Your credit balance is currently negative. You still have full access to all your lessons, modules, and learning content, but assignment submissions, performance evaluations, and instructor feedback are temporarily paused. Please reach out to your instructor to top up your credits.";
+
 export function getCreditReminderTier(
   creditBalance: number | null | undefined,
   creditLimit: number | null | undefined,

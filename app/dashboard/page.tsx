@@ -65,7 +65,7 @@ import { DEFAULT_BANNER_IMAGE_URL, getBannerOverlayStyles, getBannerPositionStyl
 import { HeroBanner, HeroBannerContent, HeroBannerLogo } from "@/components/shared/hero-banner";
 import { BannerPositionControls } from "@/components/shared/banner-position-controls";
 import { DEFAULT_MEMBERSHIP_TIER, MEMBERSHIP_BADGE_LABELS, MEMBERSHIP_TIERS, isMembershipTier, type MembershipTier } from "@/types/membership";
-import { getCreditReminderTier } from "@/lib/credit-reminders";
+import { getCreditReminderTier, NEGATIVE_CREDIT_BALANCE_NOTICE } from "@/lib/credit-reminders";
 
 const MEMBERSHIP_TIER_DETAILS: Record<MembershipTier, { description: string; Icon: LucideIcon }> = {
   Associate: {
@@ -267,6 +267,7 @@ function DashboardContent() {
   const [dictionaryOpen, setDictionaryOpen] = useState(false);
   const [membershipModalOpen, setMembershipModalOpen] = useState(false);
   const [walletModalOpen, setWalletModalOpen] = useState(false);
+  const [walletLoadError, setWalletLoadError] = useState<string | null>(null);
   const [notes, setNotes] = useState<StudentNote[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -589,6 +590,38 @@ function DashboardContent() {
         // The dashboard's existing local profile state remains visible.
       });
   }, [profileOpen, activeStudent?.token]);
+
+  useEffect(() => {
+    if (!walletModalOpen || !activeStudent?.id) {
+      setWalletLoadError(null);
+      return;
+    }
+    let cancelled = false;
+    setWalletLoadError(null);
+    void getStudentProfile(activeStudent.id)
+      .then((profile) => {
+        if (cancelled) return;
+        if (!profile || typeof profile.creditBalance !== "number" || !Number.isFinite(profile.creditBalance)) {
+          throw new Error("Unable to verify your current credit balance.");
+        }
+        setActiveStudent((current) => current ? {
+          ...current,
+          profile: {
+            ...current.profile,
+            creditBalance: profile.creditBalance,
+            creditLimit: profile.creditLimit ?? current.profile.creditLimit,
+          },
+        } : current);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        logDashboardError("Credit wallet refresh failed:", error);
+        setWalletLoadError("Unable to refresh your credit balance. Please try again.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [walletModalOpen, activeStudent?.id]);
 
   useEffect(() => {
     const loadDashboard = async (userId: string) => {
@@ -931,8 +964,9 @@ function DashboardContent() {
     : 100;
   const profileCreditBalance = activeStudent.profile.creditBalance;
   const walletCreditBalance = typeof profileCreditBalance === "number" && Number.isFinite(profileCreditBalance)
-    ? Math.max(0, Math.min(walletCreditLimit, profileCreditBalance))
+    ? profileCreditBalance
     : walletCreditLimit;
+  const walletIsOverdrawn = walletCreditBalance < 0;
   const walletReminderTier = getCreditReminderTier(walletCreditBalance, walletCreditLimit);
   const walletNeedsAttention = walletReminderTier === "low" || walletReminderTier === "critical";
   const hasUnstartedLessons = displayLessons.some((lesson) => getLessonStatus(lessonStates[lesson.id]) === "not-started");
@@ -1427,8 +1461,8 @@ function DashboardContent() {
                     <span className="ml-1.5 text-xs font-medium text-stone-400">credits</span>
                   </p>
                 </div>
-                <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${walletCreditBalance === 0 ? "border-rose-500/20 bg-rose-500/10 text-rose-300" : walletNeedsAttention ? "border-amber-500/20 bg-amber-500/10 text-amber-300" : walletReminderTier ? "border-amber-500/20 bg-amber-500/10 text-amber-300" : "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"}`}>
-                  {walletCreditBalance === 0 ? "Depleted" : walletNeedsAttention ? "Needs attention" : walletReminderTier ? "Low balance" : "Available"}
+                <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${walletIsOverdrawn || walletCreditBalance === 0 ? "border-rose-500/20 bg-rose-500/10 text-rose-300" : walletNeedsAttention ? "border-amber-500/20 bg-amber-500/10 text-amber-300" : walletReminderTier ? "border-amber-500/20 bg-amber-500/10 text-amber-300" : "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"}`}>
+                  {walletIsOverdrawn ? "Overdrawn" : walletCreditBalance === 0 ? "Depleted" : walletNeedsAttention ? "Needs attention" : walletReminderTier ? "Low balance" : "Available"}
                 </span>
               </div>
               <div
@@ -1457,14 +1491,20 @@ function DashboardContent() {
                 </div>
               </dl>
             </div>
+            {walletLoadError && <p role="alert" className="mt-3 rounded-lg border border-rose-500/20 bg-rose-500/5 p-3 text-[11px] leading-relaxed text-rose-200">{walletLoadError}</p>}
+            {walletIsOverdrawn && (
+              <div role="status" className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-[11px] leading-relaxed text-amber-100">
+                {NEGATIVE_CREDIT_BALANCE_NOTICE}
+              </div>
+            )}
             {walletReminderTier && (
               <div role="status" className={`mt-3 rounded-lg border p-3 text-[11px] leading-relaxed ${walletReminderTier === "critical" ? "border-rose-500/20 bg-rose-500/5 text-rose-200" : "border-amber-500/20 bg-amber-500/5 text-amber-100"}`}>
                 {walletReminderTier === "heads-up" ? (
                   <p>More than half of your evaluation credits have been used. Topping up soon can help your study momentum stay smooth. Access to your existing lessons is never restricted.</p>
                 ) : walletReminderTier === "low" ? (
-                  <p>Your balance is low. Below 25% of your credit limit, top up before loading a new lesson or starting a credit-based evaluation. Lessons already assigned or purchased remain accessible.</p>
+                  <p>Your balance is low. Consider topping up before starting a credit-based evaluation. All assigned lessons and learning content remain accessible.</p>
                 ) : (
-                  <p>Very few credits remain. Top up before loading new lessons or starting credit-based evaluations; all lessons already assigned or purchased remain open.</p>
+                  <p>Very few credits remain. Consider topping up soon to keep credit-based evaluations available. All assigned lessons and learning content remain open.</p>
                 )}
               </div>
             )}

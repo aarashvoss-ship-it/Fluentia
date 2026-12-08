@@ -66,10 +66,10 @@ export async function reconcileDailyCreditRule(client: PoolClient, studentId: st
     nextDate.setUTCDate(nextDate.getUTCDate() + 1);
     const lastDate = new Date(`${today}T00:00:00.000Z`);
 
-    while (nextDate <= lastDate && balance > 0) {
+    while (nextDate <= lastDate) {
       const update = await client.query<{ credit_balance: string }>(
         `UPDATE public.profiles
-         SET credit_balance = GREATEST(0, credit_balance - $2::numeric),
+         SET credit_balance = credit_balance - $2::numeric,
              updated_at = now()
          WHERE id = $1::uuid
          RETURNING credit_balance::text AS credit_balance`,

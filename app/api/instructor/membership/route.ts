@@ -26,9 +26,20 @@ export async function GET() {
   const access = await requireInstructor();
   if ("response" in access) return access.response;
 
+  let client: PoolClient | undefined;
   try {
     await initializeDatabase();
-    const result = await getPostgresPool().query<{
+    client = await getPostgresPool().connect();
+    await client.query("BEGIN");
+    const studentIds = await client.query<{ id: string }>(
+      `SELECT id::text FROM public.profiles
+       WHERE COALESCE(role, 'student') = 'student'
+       ORDER BY id`,
+    );
+    for (const student of studentIds.rows) {
+      await reconcileDailyCreditRule(client, student.id);
+    }
+    const result = await client.query<{
       id: string;
       full_name: string;
       email: string;
@@ -49,6 +60,7 @@ export async function GET() {
        WHERE COALESCE(profiles.role, 'student') = 'student'
        ORDER BY COALESCE(NULLIF(profiles.full_name, ''), users.email)`,
     );
+    await client.query("COMMIT");
     return NextResponse.json({
       students: result.rows.map((student) => ({
         id: student.id,
@@ -62,8 +74,17 @@ export async function GET() {
       })),
     });
   } catch (error) {
+    if (client) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        logDatabaseError("Student membership directory rollback failed:", rollbackError);
+      }
+    }
     logDatabaseError("Student membership directory load failed:", error);
     return NextResponse.json({ error: "Unable to load student memberships." }, { status: 500 });
+  } finally {
+    client?.release();
   }
 }
 

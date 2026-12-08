@@ -141,10 +141,10 @@ export async function POST(request: Request) {
     const currentBalance = Number(profile.rows[0].credit_balance);
     const creditLimit = Number(profile.rows[0].credit_limit);
     const nextBalance = Number((type === "credit" ? currentBalance + amount : currentBalance - amount).toFixed(2));
-    if (nextBalance < 0 || nextBalance > creditLimit) {
+    if (nextBalance > creditLimit) {
       await rollback(client);
       return NextResponse.json({
-        error: type === "credit" ? "This transaction exceeds the student's credit limit." : "This transaction exceeds the student's available balance.",
+        error: "This transaction exceeds the student's credit limit.",
       }, { status: 400 });
     }
 

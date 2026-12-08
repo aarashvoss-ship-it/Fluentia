@@ -3,6 +3,7 @@
 import React from "react";
 import { CheckCircle2, ArrowRight, ArrowLeft, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { NEGATIVE_CREDIT_BALANCE_NOTICE } from "@/lib/credit-reminders";
 import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
 
 export interface StepResult {
@@ -30,6 +31,7 @@ interface CelebrationModalProps {
   dashboardHref?: string;
   stepResults?: StepResult[];
   isSubmitting?: boolean;
+  submissionPaused?: boolean;
   submitError?: string | null;
 }
 
@@ -42,6 +44,7 @@ export function CelebrationModal({
   dashboardHref = "/dashboard",
   stepResults = [],
   isSubmitting = false,
+  submissionPaused = false,
   submitError,
 }: CelebrationModalProps) {
   const router = useRouter();
@@ -110,14 +113,15 @@ export function CelebrationModal({
         {/* Action Buttons */}
         <div className="shrink-0 border-t border-stone-800 bg-[#141413] px-6 pb-4 pt-3 sm:px-10">
           {/* Primary CTA */}
-          {submitError && <p role="alert" className="mb-3 text-xs text-red-300">Submission could not be saved: {submitError}</p>}
+          {(submissionPaused || submitError === NEGATIVE_CREDIT_BALANCE_NOTICE) && <p role="status" className="mb-3 rounded-md border border-amber-500/20 bg-amber-500/5 p-3 text-xs leading-relaxed text-amber-100">{NEGATIVE_CREDIT_BALANCE_NOTICE}</p>}
+          {submitError && submitError !== NEGATIVE_CREDIT_BALANCE_NOTICE && <p role="alert" className="mb-3 text-xs text-red-300">Submission could not be saved: {submitError}</p>}
           <div className="flex flex-col gap-2 sm:flex-row">
             <button
               onClick={onSubmit}
-              disabled={isSubmitting}
+              disabled={isSubmitting || submissionPaused}
               className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-lg border border-amber-400/50 bg-amber-500 px-6 py-3 text-sm font-bold text-zinc-950 shadow-md shadow-amber-500/25 transition-colors duration-200 hover:bg-amber-400 active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
             >
-              <span>{isSubmitting ? "Saving Submission..." : "Submit & View Results"}</span>
+              <span>{isSubmitting ? "Saving Submission..." : submissionPaused ? "Submission Paused" : "Submit & View Results"}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
             <button

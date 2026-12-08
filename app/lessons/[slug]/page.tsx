@@ -8,6 +8,7 @@ import { getLessonById, type LessonWithVersion } from "@/lib/lessons";
 import { getLessonStateKey, PublishedLessonState, writeLastAccessedLesson } from "@/lib/lesson-store";
 import { getAuthenticatedUser } from "@/lib/identity";
 import { getStudentProfile } from "@/lib/student-profiles";
+import { NEGATIVE_CREDIT_BALANCE_NOTICE } from "@/lib/credit-reminders";
 import { fetchLesson, fetchLessonState, fetchSavedVocabulary, fetchStudentNotes, fetchStudentProgress, markStudentEvaluationAsViewed, saveChatMessage, saveStudentNote, saveStudentSubmissionDraft, submitStudentLesson, removeVocabularyWord, saveVocabularyWord } from "@/services/storage-service";
 import { FLUENTIA_USERS, INSTRUCTOR_USER, type StudentUser } from "@/lib/users";
 import { Stepper } from "@/components/study-room/stepper";
@@ -422,6 +423,8 @@ export default function LessonPage() {
             fullName: name,
             level: profile?.level || "",
             targetGoal: profile?.targetGoal || "",
+            creditBalance: profile?.creditBalance,
+            creditLimit: profile?.creditLimit,
             bannerUrl: getFirstNonEmptyBannerUrl(
               profile?.bannerUrl,
             ),
@@ -1274,6 +1277,8 @@ export default function LessonPage() {
     || submission.status === "pending_evaluation"
     || submission.status === "reviewed"
     || submission.status === "evaluated");
+  const isCreditBalanceNegative = typeof activeStudent?.profile.creditBalance === "number"
+    && activeStudent.profile.creditBalance < 0;
   const stepperLockedSteps = isSubmittedReview || submission.allowResubmission === true
     ? []
     : completedSteps.includes("results")
@@ -1350,6 +1355,23 @@ export default function LessonPage() {
     }
     setIsSubmitting(true);
     try {
+      if (!activeStudent?.id) throw new Error("Unable to verify your credit balance. Please try again.");
+      const currentProfile = await getStudentProfile(activeStudent.id);
+      if (!currentProfile || typeof currentProfile.creditBalance !== "number") {
+        throw new Error("Unable to verify your credit balance. Please try again.");
+      }
+      setActiveStudent((current) => current ? {
+        ...current,
+        profile: {
+          ...current.profile,
+          creditBalance: currentProfile.creditBalance,
+          creditLimit: currentProfile.creditLimit ?? current.profile.creditLimit,
+        },
+      } : current);
+      if (currentProfile.creditBalance < 0) {
+        setSubmissionSaveError(NEGATIVE_CREDIT_BALANCE_NOTICE);
+        return;
+      }
       const submittedAt = new Date().toISOString();
       const finalSubmission = { ...submission, status: "pending_evaluation" as const, submittedAt };
       const completed = STUDY_STEPS.map((step) => step.id);
@@ -1975,6 +1997,7 @@ export default function LessonPage() {
         dashboardHref="/dashboard"
         stepResults={stepResults}
         isSubmitting={isSubmitting}
+        submissionPaused={isCreditBalanceNegative}
         submitError={submissionSaveError}
       />
       <LearningSidebar
