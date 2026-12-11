@@ -251,6 +251,7 @@ function DashboardContent() {
   const router = useRouter();
   const [isMounted, setIsMounted] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
+  const [isTestStudent, setIsTestStudent] = useState(false);
   const [activeStudent, setActiveStudent] = useState<StudentUser | null>(null);
   const [lessons, setLessons] = useState<LessonWithVersion[]>([]);
   const lessonsRef = useRef<LessonWithVersion[]>([]);
@@ -727,6 +728,7 @@ function DashboardContent() {
         }
 
         const userEmail = user.email.trim().toLowerCase();
+        setIsTestStudent(isTestStudentEmail(user.email));
         let studentProfile: Partial<StudentUser["profile"]> | null = null;
         try {
           studentProfile = await getStudentProfile(user.id);
@@ -1577,7 +1579,7 @@ function DashboardContent() {
         </div>
 
         <div className="py-8">
-          {isTestStudentEmail(activeStudent.email) && (
+          {isTestStudent && (
             <Link
               href="/dashboard/tests"
               className="mb-5 flex items-center justify-between gap-4 rounded-xl border border-amber-500/20 bg-amber-500/[0.04] px-5 py-4 transition hover:border-amber-500/40 hover:bg-amber-500/[0.07]"
