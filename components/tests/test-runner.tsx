@@ -1,0 +1,381 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, Clock3, Flag } from "lucide-react";
+import type {
+  StudentTestAttempt,
+  TestDefinition,
+  TestQuestion,
+  TestQuestionGroup,
+  TestSection,
+} from "@/types/tests";
+
+interface RunnerItem {
+  section: TestSection;
+  group: TestQuestionGroup;
+  question: TestQuestion;
+  number: number;
+}
+
+function formatTime(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
+}
+
+export function TestRunner({ test }: { test: TestDefinition }) {
+  const items = useMemo(
+    () =>
+      test.sections.flatMap((section) =>
+        section.groups.flatMap((group) =>
+          group.questions.map((question) => ({ section, group, question })),
+        ),
+      ).map((item, index) => ({ ...item, number: index + 1 })),
+    [test],
+  );
+  const [attempt, setAttempt] = useState<StudentTestAttempt>(() => ({
+    id: `${test.id}-${Date.now()}`,
+    testId: test.id,
+    answers: {},
+    currentSectionIndex: 0,
+    currentQuestionIndex: 0,
+    remainingSeconds: test.timeLimits.totalMinutes * 60,
+    submissionState: "in_progress",
+    startedAt: new Date().toISOString(),
+  }));
+  const [isReviewing, setIsReviewing] = useState(false);
+
+  useEffect(() => {
+    if (attempt.submissionState !== "in_progress") return;
+    const timerId = window.setInterval(() => {
+      setAttempt((current) => {
+        if (current.submissionState !== "in_progress" || current.remainingSeconds <= 0) {
+          return current;
+        }
+        if (current.remainingSeconds === 1) {
+          return {
+            ...current,
+            remainingSeconds: 0,
+            submissionState: "submitted",
+            submittedAt: new Date().toISOString(),
+          };
+        }
+        return { ...current, remainingSeconds: current.remainingSeconds - 1 };
+      });
+    }, 1000);
+    return () => window.clearInterval(timerId);
+  }, [attempt.submissionState]);
+
+  const currentItem = items[attempt.currentQuestionIndex];
+  const answeredCount = items.filter(({ question }) =>
+    Boolean(attempt.answers[question.id]?.trim()),
+  ).length;
+  const sectionNumber = currentItem
+    ? test.sections.findIndex((section) => section.id === currentItem.section.id) + 1
+    : 1;
+
+  function updateAnswer(questionId: string, value: string) {
+    setAttempt((current) => ({
+      ...current,
+      answers: { ...current.answers, [questionId]: value },
+    }));
+  }
+
+  function goToQuestion(index: number) {
+    const boundedIndex = Math.max(0, Math.min(index, items.length - 1));
+    const nextItem = items[boundedIndex];
+    if (!nextItem) return;
+    setAttempt((current) => ({
+      ...current,
+      currentQuestionIndex: boundedIndex,
+      currentSectionIndex: test.sections.findIndex(
+        (section) => section.id === nextItem.section.id,
+      ),
+    }));
+    setIsReviewing(false);
+  }
+
+  function submitAttempt() {
+    setAttempt((current) => ({
+      ...current,
+      submissionState: "submitted",
+      submittedAt: new Date().toISOString(),
+    }));
+    setIsReviewing(false);
+  }
+
+  if (attempt.submissionState === "submitted") {
+    return (
+      <main className="min-h-screen bg-background px-5 py-10 text-stone-100 sm:px-8">
+        <div className="mx-auto max-w-3xl">
+          <section className="rounded-2xl border border-emerald-500/20 bg-surface p-7 text-center sm:p-10">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-emerald-500/25 bg-emerald-500/10 text-emerald-300">
+              <Check className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <p className="mt-5 text-xs font-semibold uppercase tracking-[0.16em] text-emerald-300">
+              Practice complete
+            </p>
+            <h1 className="mt-2 text-2xl font-semibold">{test.title}</h1>
+            <p className="mt-3 text-sm text-stone-400">
+              Your sample attempt has been submitted. {answeredCount} of {items.length} questions answered.
+            </p>
+            <div className="mt-7 flex flex-wrap justify-center gap-3">
+              <Link
+                href="/dashboard/tests/ielts"
+                className="rounded-lg border border-border px-4 py-2.5 text-sm text-stone-300 transition hover:border-amber-500/40 hover:text-amber-200"
+              >
+                IELTS practice
+              </Link>
+              <Link
+                href="/dashboard"
+                className="rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-medium text-stone-950 transition hover:bg-amber-400"
+              >
+                Student Dashboard
+              </Link>
+            </div>
+          </section>
+        </div>
+      </main>
+    );
+  }
+
+  if (isReviewing) {
+    return (
+      <main className="min-h-screen bg-background px-5 py-8 text-stone-100 sm:px-8">
+        <div className="mx-auto max-w-4xl">
+          <button
+            type="button"
+            onClick={() => setIsReviewing(false)}
+            className="inline-flex items-center gap-2 text-sm text-stone-400 transition hover:text-amber-300"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Return to test
+          </button>
+          <header className="mt-7">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-400">
+              Submission summary
+            </p>
+            <h1 className="mt-2 text-2xl font-semibold">Review your answers</h1>
+            <p className="mt-2 text-sm text-stone-400">
+              {answeredCount} of {items.length} questions answered. You can return to any question before submitting.
+            </p>
+          </header>
+          <ol className="mt-6 space-y-2">
+            {items.map(({ section, question, number }) => (
+              <li key={question.id}>
+                <button
+                  type="button"
+                  onClick={() => goToQuestion(number - 1)}
+                  className="flex w-full items-center justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3 text-left transition hover:border-amber-500/30"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-xs text-stone-500">
+                      Question {number} · {section.title}
+                    </span>
+                    <span className="mt-1 block truncate text-sm text-stone-200">
+                      {attempt.answers[question.id]?.trim() || "Not answered"}
+                    </span>
+                  </span>
+                  <span className={`shrink-0 text-xs ${attempt.answers[question.id]?.trim() ? "text-emerald-300" : "text-stone-500"}`}>
+                    {attempt.answers[question.id]?.trim() ? "Answered" : "Review"}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+          <button
+            type="button"
+            onClick={submitAttempt}
+            className="mt-6 rounded-lg bg-amber-500 px-5 py-3 text-sm font-semibold text-stone-950 transition hover:bg-amber-400"
+          >
+            Submit test
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  if (!currentItem) return null;
+
+  return (
+    <main className="min-h-screen bg-background px-4 py-5 text-stone-100 sm:px-8 sm:py-8">
+      <div className="mx-auto max-w-6xl">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
+          <div>
+            <Link
+              href="/dashboard/tests/ielts"
+              className="inline-flex items-center gap-2 text-xs text-stone-500 transition hover:text-amber-300"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              IELTS practice
+            </Link>
+            <h1 className="mt-2 text-xl font-semibold">{test.title}</h1>
+          </div>
+          <div
+            className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-2 text-xs tabular-nums text-stone-300"
+            role="timer"
+            aria-label={`Time remaining ${formatTime(attempt.remainingSeconds)}`}
+          >
+            <Clock3 className="h-3.5 w-3.5 text-stone-500" aria-hidden="true" />
+            {formatTime(attempt.remainingSeconds)}
+          </div>
+        </header>
+
+        <div className="mt-6 grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
+          <aside className="rounded-xl border border-border bg-surface p-4">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-500">
+              Sections
+            </p>
+            <ol className="mt-3 space-y-1">
+              {test.sections.map((section, index) => {
+                const isCurrent = section.id === currentItem.section.id;
+                const sectionItems = items.filter((item) => item.section.id === section.id);
+                const firstQuestion = items.findIndex((item) => item.section.id === section.id);
+                return (
+                  <li key={section.id}>
+                    <button
+                      type="button"
+                      onClick={() => goToQuestion(firstQuestion)}
+                      aria-current={isCurrent ? "step" : undefined}
+                      className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-xs transition ${isCurrent ? "bg-amber-500/10 text-amber-200" : "text-stone-400 hover:bg-background hover:text-stone-200"}`}
+                    >
+                      <span>{String(index + 1).padStart(2, "0")} · {section.title}</span>
+                      <span className="text-[10px] text-stone-500">{sectionItems.length}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+            <div className="mt-5 border-t border-border pt-4">
+              <p className="text-xs text-stone-400">Question {attempt.currentQuestionIndex + 1} of {items.length}</p>
+              <div className="mt-3 grid grid-cols-5 gap-1.5">
+                {items.map((item, index) => (
+                  <button
+                    key={item.question.id}
+                    type="button"
+                    onClick={() => goToQuestion(index)}
+                    aria-label={`Go to question ${index + 1}${attempt.answers[item.question.id]?.trim() ? ", answered" : ", unanswered"}`}
+                    aria-current={index === attempt.currentQuestionIndex ? "step" : undefined}
+                    className={`h-8 rounded-md border text-[11px] transition ${index === attempt.currentQuestionIndex ? "border-amber-400/50 bg-amber-500/10 text-amber-200" : attempt.answers[item.question.id]?.trim() ? "border-emerald-500/25 text-emerald-300" : "border-border text-stone-500 hover:text-stone-200"}`}
+                  >
+                    {index + 1}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-4 text-[11px] text-stone-500">{answeredCount} answered</p>
+            </div>
+          </aside>
+
+          <section className="min-w-0 rounded-xl border border-border bg-surface p-5 sm:p-7">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium text-amber-300">
+                  Section {sectionNumber}: {currentItem.section.title}
+                </p>
+                <h2 className="mt-1 text-lg font-semibold">{currentItem.group.title}</h2>
+              </div>
+              {currentItem.section.timeLimitMinutes && (
+                <span className="text-xs text-stone-500">
+                  Section guide: {currentItem.section.timeLimitMinutes} min
+                </span>
+              )}
+            </div>
+            <p className="mt-3 text-sm leading-6 text-stone-400">{currentItem.group.instructions}</p>
+
+            {currentItem.group.audioPrompt && (
+              <div className="mt-5 rounded-lg border border-border bg-background/70 p-4">
+                <p className="text-xs font-medium text-stone-200">{currentItem.group.audioPrompt.title}</p>
+                <p className="mt-1 text-xs leading-5 text-stone-500">
+                  {currentItem.group.audioPrompt.sampleDescription || currentItem.group.audioPrompt.instructions}
+                </p>
+                {!currentItem.group.audioPrompt.audioUrl && (
+                  <p className="mt-2 text-[11px] text-amber-300/80">
+                    Sample prompt only — an audio recording can be added to this test data.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {currentItem.group.passage && (
+              <article className="mt-5 rounded-lg border border-border bg-background/70 p-4 sm:p-5">
+                <h3 className="text-sm font-semibold text-stone-200">{currentItem.group.passage.title}</h3>
+                <p className="mt-3 whitespace-pre-line text-sm leading-7 text-stone-300">
+                  {currentItem.group.passage.body}
+                </p>
+              </article>
+            )}
+
+            <div className="mt-6 border-t border-border pt-5">
+              <p className="text-xs font-medium text-stone-500">
+                Question {attempt.currentQuestionIndex + 1}
+              </p>
+              <h3 className="mt-2 text-base font-medium leading-7 text-stone-100">
+                {currentItem.question.prompt}
+              </h3>
+              {currentItem.question.type === "multiple_choice" ? (
+                <fieldset className="mt-4 space-y-2">
+                  <legend className="sr-only">{currentItem.question.prompt}</legend>
+                  {currentItem.question.options?.map((option) => (
+                    <label
+                      key={option}
+                      className={`flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-sm transition ${attempt.answers[currentItem.question.id] === option ? "border-amber-500/40 bg-amber-500/[0.06] text-stone-100" : "border-border text-stone-300 hover:border-stone-600"}`}
+                    >
+                      <input
+                        type="radio"
+                        name={currentItem.question.id}
+                        value={option}
+                        checked={attempt.answers[currentItem.question.id] === option}
+                        onChange={(event) => updateAnswer(currentItem.question.id, event.target.value)}
+                        className="accent-amber-400"
+                      />
+                      {option}
+                    </label>
+                  ))}
+                </fieldset>
+              ) : (
+                <textarea
+                  value={attempt.answers[currentItem.question.id] || ""}
+                  onChange={(event) => updateAnswer(currentItem.question.id, event.target.value)}
+                  placeholder={currentItem.question.placeholder || "Enter your answer..."}
+                  rows={currentItem.question.type === "long_answer" ? 8 : 3}
+                  className="mt-4 w-full resize-y rounded-lg border border-border bg-background px-4 py-3 text-sm leading-6 text-stone-100 outline-none transition placeholder:text-stone-600 focus:border-amber-500/40"
+                />
+              )}
+            </div>
+
+            <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+              <button
+                type="button"
+                onClick={() => goToQuestion(attempt.currentQuestionIndex - 1)}
+                disabled={attempt.currentQuestionIndex === 0}
+                className="rounded-lg border border-border px-4 py-2.5 text-sm text-stone-300 transition hover:border-stone-600 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsReviewing(true)}
+                  className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm text-stone-300 transition hover:border-amber-500/30 hover:text-amber-200"
+                >
+                  <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                  Review & submit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => goToQuestion(attempt.currentQuestionIndex + 1)}
+                  disabled={attempt.currentQuestionIndex === items.length - 1}
+                  className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-stone-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  );
+}

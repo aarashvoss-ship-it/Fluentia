@@ -1,0 +1,275 @@
+export type ExamFamily = "ielts" | (string & {});
+
+export type TestTrack =
+  | "full"
+  | "lite"
+  | "listening"
+  | "reading"
+  | "writing"
+  | "speaking";
+
+export type TestSkill = "listening" | "reading" | "writing" | "speaking";
+export type TestQuestionType = "multiple_choice" | "short_answer" | "long_answer";
+export type TestSubmissionState = "not_started" | "in_progress" | "submitted";
+
+export interface TestTimeLimits {
+  totalMinutes: number;
+  sectionMinutes?: number;
+}
+
+export interface TestAudioPrompt {
+  title: string;
+  instructions: string;
+  audioUrl?: string;
+  sampleDescription?: string;
+}
+
+export interface TestQuestion {
+  id: string;
+  type: TestQuestionType;
+  prompt: string;
+  options?: string[];
+  placeholder?: string;
+}
+
+export interface TestQuestionGroup {
+  id: string;
+  title: string;
+  instructions: string;
+  passage?: {
+    title: string;
+    body: string;
+  };
+  audioPrompt?: TestAudioPrompt;
+  questions: TestQuestion[];
+}
+
+export interface TestSection {
+  id: string;
+  skill: TestSkill;
+  title: string;
+  timeLimitMinutes?: number;
+  groups: TestQuestionGroup[];
+}
+
+export interface TestDefinition {
+  id: string;
+  examFamily: ExamFamily;
+  track: TestTrack;
+  title: string;
+  description: string;
+  timeLimits: TestTimeLimits;
+  sections: TestSection[];
+}
+
+export interface StudentTestAttempt {
+  id: string;
+  testId: string;
+  answers: Record<string, string>;
+  currentSectionIndex: number;
+  currentQuestionIndex: number;
+  remainingSeconds: number;
+  submissionState: TestSubmissionState;
+  startedAt?: string;
+  submittedAt?: string;
+}
+
+const listeningSection: TestSection = {
+  id: "listening",
+  skill: "listening",
+  title: "Listening",
+  timeLimitMinutes: 10,
+  groups: [
+    {
+      id: "listening-booking",
+      title: "A Weekend Booking",
+      instructions: "Listen to the sample prompt and choose the best answer.",
+      audioPrompt: {
+        title: "Travel desk conversation",
+        instructions: "In a complete test, listen to the recording before answering.",
+        sampleDescription: "A caller asks about booking a guided weekend trip.",
+      },
+      questions: [
+        {
+          id: "listening-q1",
+          type: "multiple_choice",
+          prompt: "What does the caller want to book?",
+          options: ["A guided day trip", "A hotel room", "A train ticket"],
+        },
+        {
+          id: "listening-q2",
+          type: "short_answer",
+          prompt: "What time does the tour leave?",
+          placeholder: "Enter a time",
+        },
+      ],
+    },
+  ],
+};
+
+const readingSection: TestSection = {
+  id: "reading",
+  skill: "reading",
+  title: "Reading",
+  timeLimitMinutes: 12,
+  groups: [
+    {
+      id: "reading-gardens",
+      title: "Community Gardens",
+      instructions: "Read the passage, then answer the questions.",
+      passage: {
+        title: "A shared place to grow",
+        body:
+          "Community gardens are shared spaces where local residents grow flowers, fruit, and vegetables. In many cities, these gardens have turned unused land into welcoming places to meet. Gardeners often share tools and knowledge, while schools use the plots to help students understand where food comes from. Although a garden needs regular care, even a small plot can bring neighbours together.",
+      },
+      questions: [
+        {
+          id: "reading-q1",
+          type: "multiple_choice",
+          prompt: "What is one way schools use community gardens?",
+          options: [
+            "To teach students about food",
+            "To sell gardening tools",
+            "To replace city parks",
+          ],
+        },
+        {
+          id: "reading-q2",
+          type: "short_answer",
+          prompt: "What do gardeners often share?",
+          placeholder: "Write a short answer",
+        },
+      ],
+    },
+  ],
+};
+
+const writingSection: TestSection = {
+  id: "writing",
+  skill: "writing",
+  title: "Writing",
+  timeLimitMinutes: 12,
+  groups: [
+    {
+      id: "writing-community",
+      title: "A Community Space",
+      instructions: "Write a clear response and support your ideas with reasons.",
+      questions: [
+        {
+          id: "writing-q1",
+          type: "long_answer",
+          prompt:
+            "Some people think every neighbourhood should have a shared community space. Do you agree or disagree?",
+          placeholder: "Write your response here...",
+        },
+      ],
+    },
+  ],
+};
+
+const speakingSection: TestSection = {
+  id: "speaking",
+  skill: "speaking",
+  title: "Speaking",
+  timeLimitMinutes: 5,
+  groups: [
+    {
+      id: "speaking-memory",
+      title: "A Memorable Day",
+      instructions: "Plan a spoken response. For this sample runner, enter notes or a transcript.",
+      questions: [
+        {
+          id: "speaking-q1",
+          type: "long_answer",
+          prompt:
+            "Describe a day you remember well. Say where you were, what happened, and why it was memorable.",
+          placeholder: "Enter speaking notes or a transcript...",
+        },
+      ],
+    },
+  ],
+};
+
+const liteSections: TestSection[] = [
+  {
+    ...listeningSection,
+    id: "lite-listening",
+    title: "Listening",
+    timeLimitMinutes: 4,
+  },
+  {
+    ...readingSection,
+    id: "lite-reading",
+    title: "Reading",
+    timeLimitMinutes: 5,
+  },
+  {
+    ...writingSection,
+    id: "lite-writing",
+    title: "Writing",
+    timeLimitMinutes: 5,
+  },
+  {
+    ...speakingSection,
+    id: "lite-speaking",
+    title: "Speaking",
+    timeLimitMinutes: 3,
+  },
+];
+
+export const IELTS_TESTS: TestDefinition[] = [
+  {
+    id: "ielts-full-sample",
+    examFamily: "ielts",
+    track: "full",
+    title: "IELTS Full Test",
+    description: "A complete sample covering all four IELTS skills.",
+    timeLimits: { totalMinutes: 39 },
+    sections: [listeningSection, readingSection, writingSection, speakingSection],
+  },
+  {
+    id: "ielts-lite-sample",
+    examFamily: "ielts",
+    track: "lite",
+    title: "IELTS Lite / Mini Test",
+    description: "A shorter sample across listening, reading, writing, and speaking.",
+    timeLimits: { totalMinutes: 17 },
+    sections: liteSections,
+  },
+  {
+    id: "ielts-listening-sample",
+    examFamily: "ielts",
+    track: "listening",
+    title: "IELTS Listening Practice",
+    description: "Focus on understanding a short everyday conversation.",
+    timeLimits: { totalMinutes: 10 },
+    sections: [listeningSection],
+  },
+  {
+    id: "ielts-reading-sample",
+    examFamily: "ielts",
+    track: "reading",
+    title: "IELTS Reading Practice",
+    description: "Read a short passage and identify key details.",
+    timeLimits: { totalMinutes: 12 },
+    sections: [readingSection],
+  },
+  {
+    id: "ielts-writing-sample",
+    examFamily: "ielts",
+    track: "writing",
+    title: "IELTS Writing Practice",
+    description: "Develop a clear position and support it with reasons.",
+    timeLimits: { totalMinutes: 12 },
+    sections: [writingSection],
+  },
+  {
+    id: "ielts-speaking-sample",
+    examFamily: "ielts",
+    track: "speaking",
+    title: "IELTS Speaking Practice",
+    description: "Plan a structured response to a speaking cue card.",
+    timeLimits: { totalMinutes: 5 },
+    sections: [speakingSection],
+  },
+];

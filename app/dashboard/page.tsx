@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   BookOpen,
+  ClipboardList,
   ChevronDown,
   ChevronRight,
   ChevronUp,
@@ -1575,6 +1576,23 @@ function DashboardContent() {
         </div>
 
         <div className="py-8">
+          <Link
+            href="/dashboard/tests"
+            className="mb-5 flex items-center justify-between gap-4 rounded-xl border border-amber-500/20 bg-amber-500/[0.04] px-5 py-4 transition hover:border-amber-500/40 hover:bg-amber-500/[0.07]"
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-amber-500/20 bg-amber-500/[0.08] text-amber-300">
+                <ClipboardList className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-stone-100">Tests</span>
+                <span className="mt-1 block text-xs text-stone-400">
+                  Start independent IELTS practice across all four skills
+                </span>
+              </span>
+            </span>
+            <span className="shrink-0 text-xs font-medium text-amber-300">Explore tests &rarr;</span>
+          </Link>
           <section
             className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch border-b border-border py-6"
             aria-label="Student progress overview"
