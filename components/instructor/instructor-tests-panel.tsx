@@ -742,9 +742,9 @@ export function InstructorTestsPanel({
           </div>
           <div className="flex gap-2">
             <button type="button" onClick={closeEditor} disabled={saving} className="rounded-md border border-border px-3 py-2 text-xs text-stone-300 hover:border-stone-600">Cancel</button>
-            <button type="button" onClick={() => void saveTest()} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-amber-500 px-3 py-2 text-xs font-semibold text-amber-950 transition hover:bg-amber-400 disabled:opacity-60">
+            <button type="button" onClick={() => void saveTest()} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-amber-500 px-3 py-2 text-xs font-semibold text-stone-950 transition hover:bg-amber-400 disabled:opacity-60">
               <Save className="h-3.5 w-3.5" aria-hidden="true" />
-              {saving ? "Saving..." : "Save test"}
+              {saving ? "Saving..." : editingId ? "Save test" : "Create test"}
             </button>
           </div>
         </div>
@@ -801,7 +801,7 @@ export function InstructorTestsPanel({
           <h2 id="instructor-tests-title" className="mt-1 text-2xl font-semibold text-stone-100">Tests</h2>
           <p className="mt-1 text-sm text-stone-500">Build, review, and assign standalone exam practice.</p>
         </div>
-        <button type="button" onClick={beginNewTest} className="inline-flex items-center gap-2 rounded-md bg-amber-500 px-3.5 py-2.5 text-xs font-semibold text-amber-950 transition hover:bg-amber-400">
+        <button type="button" onClick={beginNewTest} className="inline-flex items-center gap-2 rounded-md bg-amber-500 px-3.5 py-2.5 text-xs font-semibold text-stone-950 transition hover:bg-amber-400">
           <Plus className="h-4 w-4" aria-hidden="true" />
           Create test
         </button>
