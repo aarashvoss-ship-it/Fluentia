@@ -1,0 +1,871 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  ArrowLeft,
+  Eye,
+  FileJson2,
+  Plus,
+  Save,
+  UsersRound,
+} from "lucide-react";
+import { validateTestDefinition } from "@/lib/tests/validation";
+import type {
+  InstructorTestRecord,
+  TestDefinition,
+  TestQuestion,
+  TestQuestionGroup,
+  TestSection,
+  TestTrack,
+} from "@/types/tests";
+import type { StudentUser } from "@/lib/users";
+
+interface InstructorTestsPanelProps {
+  students: StudentUser[];
+  studentsLoading: boolean;
+  studentsError: string | null;
+}
+
+type PanelView = "list" | "edit" | "preview";
+
+const TRACKS: TestTrack[] = [
+  "full",
+  "lite",
+  "listening",
+  "reading",
+  "writing",
+  "speaking",
+];
+const SKILLS = ["listening", "reading", "writing", "speaking"] as const;
+const QUESTION_TYPES: TestQuestion["type"][] = [
+  "multiple_choice",
+  "short_answer",
+  "long_answer",
+];
+const FIELD_CLASS =
+  "mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-stone-100 outline-none transition placeholder:text-stone-600 focus:border-amber-500/40";
+
+function createBlankTest(): TestDefinition {
+  const sectionId = crypto.randomUUID();
+  const groupId = crypto.randomUUID();
+  return {
+    id: "draft-test",
+    examFamily: "ielts",
+    track: "full",
+    title: "New IELTS Test",
+    description: "",
+    timeLimits: { totalMinutes: 30 },
+    sections: [
+      {
+        id: sectionId,
+        skill: "reading",
+        title: "Reading",
+        groups: [
+          {
+            id: groupId,
+            title: "Question group",
+            instructions: "Read the prompt and answer the questions.",
+            questions: [
+              {
+                id: crypto.randomUUID(),
+                type: "short_answer",
+                prompt: "Enter the question prompt.",
+                placeholder: "Enter your answer...",
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function questionCount(test: TestDefinition) {
+  return test.sections.reduce(
+    (total, section) =>
+      total + section.groups.reduce((groupTotal, group) => groupTotal + group.questions.length, 0),
+    0,
+  );
+}
+
+function getErrorMessage(value: unknown, fallback: string) {
+  return value instanceof Error ? value.message : fallback;
+}
+
+export function InstructorTestsPanel({
+  students,
+  studentsLoading,
+  studentsError,
+}: InstructorTestsPanelProps) {
+  const [tests, setTests] = useState<InstructorTestRecord[]>([]);
+  const [view, setView] = useState<PanelView>("list");
+  const [draft, setDraft] = useState<TestDefinition | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [assignedStudentIds, setAssignedStudentIds] = useState<string[]>([]);
+  const [assignmentOnly, setAssignmentOnly] = useState(false);
+  const [previewTest, setPreviewTest] = useState<InstructorTestRecord | null>(null);
+  const [jsonInput, setJsonInput] = useState("");
+  const [jsonErrors, setJsonErrors] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const loadTests = useCallback(async (signal?: AbortSignal): Promise<boolean> => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/instructor/tests", {
+        cache: "no-store",
+        signal,
+      });
+      const result = await response.json() as {
+        error?: string;
+        tests?: InstructorTestRecord[];
+      };
+      if (!response.ok) throw new Error(result.error || "Unable to load instructor tests.");
+      setTests(result.tests || []);
+      return true;
+    } catch (loadError) {
+      if (loadError instanceof Error && loadError.name === "AbortError") return false;
+      setError(getErrorMessage(loadError, "Unable to load instructor tests."));
+      return false;
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadTests(controller.signal);
+    return () => controller.abort();
+  }, [loadTests]);
+
+  function closeEditor() {
+    setView("list");
+    setDraft(null);
+    setEditingId(null);
+    setAssignmentOnly(false);
+    setAssignedStudentIds([]);
+    setJsonInput("");
+    setJsonErrors([]);
+    setError(null);
+    setNotice(null);
+  }
+
+  function beginNewTest() {
+    setDraft(createBlankTest());
+    setEditingId(null);
+    setAssignedStudentIds([]);
+    setAssignmentOnly(false);
+    setJsonInput("");
+    setJsonErrors([]);
+    setError(null);
+    setNotice(null);
+    setView("edit");
+  }
+
+  function beginEdit(test: InstructorTestRecord, assignmentsOnly = false) {
+    const { assignedStudentIds: assigned, createdAt: _createdAt, updatedAt: _updatedAt, ...definition } = test;
+    setDraft(definition);
+    setEditingId(test.id);
+    setAssignedStudentIds([...assigned]);
+    setAssignmentOnly(assignmentsOnly);
+    setJsonInput("");
+    setJsonErrors([]);
+    setError(null);
+    setNotice(null);
+    setView("edit");
+  }
+
+  function updateSection(sectionId: string, update: Partial<TestSection>) {
+    setDraft((current) =>
+      current
+        ? {
+            ...current,
+            sections: current.sections.map((section) =>
+              section.id === sectionId ? { ...section, ...update } : section,
+            ),
+          }
+        : current,
+    );
+  }
+
+  function updateGroup(sectionId: string, groupId: string, update: Partial<TestQuestionGroup>) {
+    setDraft((current) =>
+      current
+        ? {
+            ...current,
+            sections: current.sections.map((section) =>
+              section.id === sectionId
+                ? {
+                    ...section,
+                    groups: section.groups.map((group) =>
+                      group.id === groupId ? { ...group, ...update } : group,
+                    ),
+                  }
+                : section,
+            ),
+          }
+        : current,
+    );
+  }
+
+  function updateQuestion(
+    sectionId: string,
+    groupId: string,
+    questionId: string,
+    update: Partial<TestQuestion>,
+  ) {
+    setDraft((current) =>
+      current
+        ? {
+            ...current,
+            sections: current.sections.map((section) =>
+              section.id === sectionId
+                ? {
+                    ...section,
+                    groups: section.groups.map((group) =>
+                      group.id === groupId
+                        ? {
+                            ...group,
+                            questions: group.questions.map((question) =>
+                              question.id === questionId
+                                ? { ...question, ...update }
+                                : question,
+                            ),
+                          }
+                        : group,
+                    ),
+                  }
+                : section,
+            ),
+          }
+        : current,
+    );
+  }
+
+  function loadJsonDefinition() {
+    setJsonErrors([]);
+    let value: unknown;
+    try {
+      value = JSON.parse(jsonInput);
+    } catch (parseError) {
+      setJsonErrors([
+        `JSON syntax error: ${getErrorMessage(parseError, "Check commas, quotes, and brackets.")}`,
+      ]);
+      return;
+    }
+    const validation = validateTestDefinition(value);
+    if (!validation.valid) {
+      setJsonErrors(validation.errors);
+      return;
+    }
+    setDraft((current) => ({
+      ...validation.definition,
+      id: current?.id || validation.definition.id,
+    }));
+    setJsonInput("");
+    setNotice("JSON definition validated and loaded. Review it in the editor before saving.");
+  }
+
+  async function saveTest() {
+    if (!draft) return;
+    const validation = validateTestDefinition(draft);
+    if (!validation.valid) {
+      setJsonErrors(validation.errors);
+      setError("Review the test details and fix the highlighted validation issues.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/instructor/tests", {
+        method: editingId ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          definition: { ...validation.definition, ...(editingId ? { id: editingId } : {}) },
+          assignedStudentIds,
+        }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || "Unable to save the test.");
+      const refreshed = await loadTests();
+      closeEditor();
+      if (refreshed) {
+        setNotice(editingId ? "Test changes saved." : "Test created.");
+      } else {
+        setNotice("The test was saved, but the list could not be refreshed. Reload the Tests tab to see it.");
+      }
+    } catch (saveError) {
+      setError(getErrorMessage(saveError, "Unable to save the test."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function toggleAssignedStudent(studentId: string) {
+    setAssignedStudentIds((current) =>
+      current.includes(studentId)
+        ? current.filter((id) => id !== studentId)
+        : [...current, studentId],
+    );
+  }
+
+  function renderAssignmentEditor() {
+    return (
+      <section className="rounded-lg border border-border bg-background/60 p-4" aria-labelledby="test-assignment-title">
+        <div className="flex items-start gap-3">
+          <UsersRound className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+          <div>
+            <h3 id="test-assignment-title" className="text-sm font-semibold text-stone-100">
+              Assign students
+            </h3>
+            <p className="mt-1 text-xs leading-5 text-stone-500">
+              Assignments are saved for instructor tracking. Student Tests access remains limited to the designated test account during this phase.
+            </p>
+          </div>
+        </div>
+        {studentsError && <p role="alert" className="mt-3 text-xs text-rose-300">{studentsError}</p>}
+        {studentsLoading ? (
+          <p className="mt-4 text-xs text-stone-500">Loading student directory...</p>
+        ) : students.length === 0 ? (
+          <p className="mt-4 text-xs text-stone-500">No student accounts are available to assign.</p>
+        ) : (
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+            {students.map((student) => (
+              <li key={student.id}>
+                <label className="flex cursor-pointer items-center gap-3 rounded-md border border-border px-3 py-2.5 transition hover:border-amber-500/30">
+                  <input
+                    type="checkbox"
+                    checked={assignedStudentIds.includes(student.id)}
+                    onChange={() => toggleAssignedStudent(student.id)}
+                    className="accent-amber-400"
+                  />
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-medium text-stone-200">{student.name}</span>
+                    <span className="block truncate text-[11px] text-stone-500">{student.email}</span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    );
+  }
+
+  function renderDefinitionEditor() {
+    if (!draft) return null;
+    return (
+      <>
+        <section className="rounded-lg border border-border bg-surface p-4 sm:p-5" aria-labelledby="test-details-title">
+          <h3 id="test-details-title" className="text-sm font-semibold text-stone-100">Test details</h3>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <label className="text-xs text-stone-400">
+              Test title
+              <input
+                value={draft.title}
+                onChange={(event) => setDraft((current) => current ? { ...current, title: event.target.value } : current)}
+                className={FIELD_CLASS}
+              />
+            </label>
+            <label className="text-xs text-stone-400">
+              Exam family
+              <input
+                value={draft.examFamily}
+                onChange={(event) => setDraft((current) => current ? { ...current, examFamily: event.target.value } : current)}
+                placeholder="IELTS"
+                className={FIELD_CLASS}
+              />
+            </label>
+            <label className="text-xs text-stone-400">
+              Test track
+              <select
+                value={draft.track}
+                onChange={(event) => setDraft((current) => current ? { ...current, track: event.target.value as TestTrack } : current)}
+                className={FIELD_CLASS}
+              >
+                {TRACKS.map((track) => <option key={track} value={track}>{track}</option>)}
+              </select>
+            </label>
+            <label className="text-xs text-stone-400">
+              Total time limit (minutes)
+              <input
+                type="number"
+                min={1}
+                max={1440}
+                value={draft.timeLimits.totalMinutes}
+                onChange={(event) => setDraft((current) => current ? { ...current, timeLimits: { ...current.timeLimits, totalMinutes: Number(event.target.value) } } : current)}
+                className={FIELD_CLASS}
+              />
+            </label>
+            <label className="text-xs text-stone-400">
+              Section time guide (optional)
+              <input
+                type="number"
+                min={1}
+                max={1440}
+                value={draft.timeLimits.sectionMinutes ?? ""}
+                onChange={(event) => setDraft((current) => current ? {
+                  ...current,
+                  timeLimits: {
+                    ...current.timeLimits,
+                    sectionMinutes: event.target.value ? Number(event.target.value) : undefined,
+                  },
+                } : current)}
+                className={FIELD_CLASS}
+              />
+            </label>
+            <label className="text-xs text-stone-400 sm:col-span-2">
+              Description
+              <textarea
+                rows={2}
+                value={draft.description}
+                onChange={(event) => setDraft((current) => current ? { ...current, description: event.target.value } : current)}
+                className={FIELD_CLASS}
+              />
+            </label>
+          </div>
+        </section>
+
+        <section className="space-y-4" aria-labelledby="test-sections-title">
+          <div className="flex items-center justify-between gap-3">
+            <h3 id="test-sections-title" className="text-sm font-semibold text-stone-100">Sections and questions</h3>
+            <button
+              type="button"
+              onClick={() => setDraft((current) => current ? {
+                ...current,
+                sections: [...current.sections, {
+                  id: crypto.randomUUID(),
+                  skill: "reading",
+                  title: "New section",
+                  groups: [{
+                    id: crypto.randomUUID(),
+                    title: "Question group",
+                    instructions: "Enter instructions.",
+                    questions: [{
+                      id: crypto.randomUUID(),
+                      type: "short_answer",
+                      prompt: "Enter the question prompt.",
+                    }],
+                  }],
+                }],
+              } : current)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs text-stone-300 transition hover:border-amber-500/40 hover:text-amber-200"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Add section
+            </button>
+          </div>
+
+          {draft.sections.map((section, sectionIndex) => (
+            <article key={section.id} className="rounded-lg border border-border bg-surface p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-3">
+                <h4 className="text-xs font-semibold uppercase tracking-[0.12em] text-amber-300">
+                  Section {sectionIndex + 1}
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => setDraft((current) => current ? { ...current, sections: current.sections.filter((item) => item.id !== section.id) } : current)}
+                  className="text-[11px] text-stone-500 transition hover:text-rose-300"
+                >
+                  Remove section
+                </button>
+              </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                <label className="text-xs text-stone-400">
+                  Skill
+                  <select
+                    value={section.skill}
+                    onChange={(event) => updateSection(section.id, { skill: event.target.value as TestSection["skill"] })}
+                    className={FIELD_CLASS}
+                  >
+                    {SKILLS.map((skill) => <option key={skill} value={skill}>{skill}</option>)}
+                  </select>
+                </label>
+                <label className="text-xs text-stone-400">
+                  Section title
+                  <input value={section.title} onChange={(event) => updateSection(section.id, { title: event.target.value })} className={FIELD_CLASS} />
+                </label>
+                <label className="text-xs text-stone-400">
+                  Time limit (optional)
+                  <input
+                    type="number"
+                    min={1}
+                    max={1440}
+                    value={section.timeLimitMinutes ?? ""}
+                    onChange={(event) => updateSection(section.id, { timeLimitMinutes: event.target.value ? Number(event.target.value) : undefined })}
+                    className={FIELD_CLASS}
+                  />
+                </label>
+              </div>
+
+              <div className="mt-5 space-y-4">
+                {section.groups.map((group, groupIndex) => (
+                  <div key={group.id} className="rounded-md border border-border/80 bg-background/50 p-3 sm:p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <h5 className="text-xs font-semibold text-stone-200">Question group {groupIndex + 1}</h5>
+                      <button
+                        type="button"
+                        onClick={() => updateSection(section.id, { groups: section.groups.filter((item) => item.id !== group.id) })}
+                        className="text-[11px] text-stone-500 transition hover:text-rose-300"
+                      >
+                        Remove group
+                      </button>
+                    </div>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <label className="text-xs text-stone-400">
+                        Group title
+                        <input value={group.title} onChange={(event) => updateGroup(section.id, group.id, { title: event.target.value })} className={FIELD_CLASS} />
+                      </label>
+                      <label className="text-xs text-stone-400">
+                        Instructions
+                        <input value={group.instructions} onChange={(event) => updateGroup(section.id, group.id, { instructions: event.target.value })} className={FIELD_CLASS} />
+                      </label>
+                    </div>
+
+                    <div className="mt-4 grid gap-3 md:grid-cols-2">
+                      <div className="rounded-md border border-border p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-medium text-stone-300">Passage</p>
+                          {group.passage ? (
+                            <button type="button" onClick={() => {
+                              const { passage: _passage, ...rest } = group;
+                              updateGroup(section.id, group.id, rest);
+                            }} className="text-[11px] text-stone-500 hover:text-rose-300">Remove</button>
+                          ) : (
+                            <button type="button" onClick={() => updateGroup(section.id, group.id, { passage: { title: "", body: "" } })} className="text-[11px] text-amber-300 hover:text-amber-200">Add passage</button>
+                          )}
+                        </div>
+                        {group.passage && (
+                          <div className="mt-3 space-y-2">
+                            <input aria-label="Passage title" value={group.passage.title} onChange={(event) => updateGroup(section.id, group.id, { passage: { ...group.passage!, title: event.target.value } })} placeholder="Passage title" className={FIELD_CLASS} />
+                            <textarea aria-label="Passage text" rows={4} value={group.passage.body} onChange={(event) => updateGroup(section.id, group.id, { passage: { ...group.passage!, body: event.target.value } })} placeholder="Passage text" className={FIELD_CLASS} />
+                          </div>
+                        )}
+                      </div>
+                      <div className="rounded-md border border-border p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-medium text-stone-300">Audio prompt</p>
+                          {group.audioPrompt ? (
+                            <button type="button" onClick={() => {
+                              const { audioPrompt: _audioPrompt, ...rest } = group;
+                              updateGroup(section.id, group.id, rest);
+                            }} className="text-[11px] text-stone-500 hover:text-rose-300">Remove</button>
+                          ) : (
+                            <button type="button" onClick={() => updateGroup(section.id, group.id, { audioPrompt: { title: "", instructions: "" } })} className="text-[11px] text-amber-300 hover:text-amber-200">Add audio prompt</button>
+                          )}
+                        </div>
+                        {group.audioPrompt && (
+                          <div className="mt-3 space-y-2">
+                            <input aria-label="Audio prompt title" value={group.audioPrompt.title} onChange={(event) => updateGroup(section.id, group.id, { audioPrompt: { ...group.audioPrompt!, title: event.target.value } })} placeholder="Prompt title" className={FIELD_CLASS} />
+                            <input aria-label="Audio instructions" value={group.audioPrompt.instructions} onChange={(event) => updateGroup(section.id, group.id, { audioPrompt: { ...group.audioPrompt!, instructions: event.target.value } })} placeholder="Instructions" className={FIELD_CLASS} />
+                            <input aria-label="Audio URL" value={group.audioPrompt.audioUrl || ""} onChange={(event) => updateGroup(section.id, group.id, { audioPrompt: { ...group.audioPrompt!, audioUrl: event.target.value } })} placeholder="Audio URL (optional)" className={FIELD_CLASS} />
+                            <input aria-label="Audio description" value={group.audioPrompt.sampleDescription || ""} onChange={(event) => updateGroup(section.id, group.id, { audioPrompt: { ...group.audioPrompt!, sampleDescription: event.target.value } })} placeholder="Prompt description (optional)" className={FIELD_CLASS} />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-4 space-y-3">
+                      {group.questions.map((question, questionIndex) => (
+                        <div key={question.id} className="rounded-md border border-border p-3">
+                          <div className="flex items-center justify-between gap-3">
+                            <p className="text-xs font-medium text-stone-300">Question {questionIndex + 1}</p>
+                            <button
+                              type="button"
+                              onClick={() => updateGroup(section.id, group.id, { questions: group.questions.filter((item) => item.id !== question.id) })}
+                              className="text-[11px] text-stone-500 transition hover:text-rose-300"
+                            >
+                              Remove question
+                            </button>
+                          </div>
+                          <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px]">
+                            <label className="text-xs text-stone-400">
+                              Prompt
+                              <textarea rows={2} value={question.prompt} onChange={(event) => updateQuestion(section.id, group.id, question.id, { prompt: event.target.value })} className={FIELD_CLASS} />
+                            </label>
+                            <label className="text-xs text-stone-400">
+                              Response type
+                              <select
+                                value={question.type}
+                                onChange={(event) => updateQuestion(section.id, group.id, question.id, { type: event.target.value as TestQuestion["type"] })}
+                                className={FIELD_CLASS}
+                              >
+                                {QUESTION_TYPES.map((type) => <option key={type} value={type}>{type.replace("_", " ")}</option>)}
+                              </select>
+                            </label>
+                          </div>
+                          {question.type === "multiple_choice" ? (
+                            <label className="mt-3 block text-xs text-stone-400">
+                              Choices (one per line)
+                              <textarea
+                                rows={3}
+                                value={(question.options || []).join("\n")}
+                                onChange={(event) => updateQuestion(section.id, group.id, question.id, { options: event.target.value.split("\n") })}
+                                className={FIELD_CLASS}
+                              />
+                            </label>
+                          ) : (
+                            <label className="mt-3 block text-xs text-stone-400">
+                              Answer placeholder (optional)
+                              <input value={question.placeholder || ""} onChange={(event) => updateQuestion(section.id, group.id, question.id, { placeholder: event.target.value })} className={FIELD_CLASS} />
+                            </label>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => updateGroup(section.id, group.id, {
+                        questions: [...group.questions, {
+                          id: crypto.randomUUID(),
+                          type: "short_answer",
+                          prompt: "Enter the question prompt.",
+                        }],
+                      })}
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs text-stone-300 transition hover:border-amber-500/40 hover:text-amber-200"
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      Add question
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => updateSection(section.id, {
+                  groups: [...section.groups, {
+                    id: crypto.randomUUID(),
+                    title: "Question group",
+                    instructions: "Enter instructions.",
+                    questions: [{
+                      id: crypto.randomUUID(),
+                      type: "short_answer",
+                      prompt: "Enter the question prompt.",
+                    }],
+                  }],
+                })}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs text-stone-300 transition hover:border-amber-500/40 hover:text-amber-200"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Add question group
+              </button>
+            </article>
+          ))}
+        </section>
+      </>
+    );
+  }
+
+  if (view === "preview" && previewTest) {
+    return (
+      <section className="space-y-5" aria-labelledby="test-preview-title">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button type="button" onClick={() => setView("list")} className="inline-flex items-center gap-2 text-sm text-stone-400 hover:text-amber-300">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Tests
+          </button>
+          <button type="button" onClick={() => beginEdit(previewTest)} className="rounded-md border border-border px-3 py-2 text-xs text-stone-300 hover:border-amber-500/40 hover:text-amber-200">Edit test</button>
+        </div>
+        <div className="rounded-xl border border-border bg-surface p-5 sm:p-7">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-400">
+            {previewTest.examFamily} · {previewTest.track} · {previewTest.timeLimits.totalMinutes} min
+          </p>
+          <h2 id="test-preview-title" className="mt-2 text-2xl font-semibold text-stone-100">{previewTest.title}</h2>
+          <p className="mt-2 text-sm text-stone-400">{previewTest.description}</p>
+          <div className="mt-5 space-y-4">
+            {previewTest.sections.map((section, sectionIndex) => (
+              <article key={section.id} className="rounded-lg border border-border bg-background/60 p-4">
+                <h3 className="font-semibold text-stone-100">Section {sectionIndex + 1}: {section.title}</h3>
+                <div className="mt-3 space-y-3">
+                  {section.groups.map((group) => (
+                    <div key={group.id} className="rounded-md border border-border/70 p-3">
+                      <h4 className="text-sm font-medium text-stone-200">{group.title}</h4>
+                      <p className="mt-1 text-xs text-stone-500">{group.instructions}</p>
+                      {group.audioPrompt && (
+                        <div className="mt-2">
+                          <p className="text-xs text-stone-400">
+                            Audio: {group.audioPrompt.title}
+                            {group.audioPrompt.audioUrl ? ` · ${group.audioPrompt.audioUrl}` : ""}
+                          </p>
+                          {group.audioPrompt.audioUrl && (
+                            <audio controls preload="metadata" src={group.audioPrompt.audioUrl} className="mt-2 w-full">
+                              Your browser does not support audio playback.
+                            </audio>
+                          )}
+                        </div>
+                      )}
+                      {group.passage && (
+                        <div className="mt-3 rounded bg-background p-3">
+                          <p className="text-xs font-medium text-stone-300">{group.passage.title}</p>
+                          <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-stone-400">{group.passage.body}</p>
+                        </div>
+                      )}
+                      <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-stone-300">
+                        {group.questions.map((question) => (
+                          <li key={question.id}>
+                            {question.prompt}
+                            {question.options && (
+                              <ul className="mt-1 list-disc pl-5 text-xs text-stone-500">
+                                {question.options.map((option) => <li key={option}>{option}</li>)}
+                              </ul>
+                            )}
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (view === "edit" && draft) {
+    return (
+      <section className="space-y-5" aria-labelledby="test-editor-title">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <button type="button" onClick={closeEditor} className="inline-flex items-center gap-2 text-xs text-stone-500 transition hover:text-amber-300">
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Tests list
+            </button>
+            <h2 id="test-editor-title" className="mt-2 text-xl font-semibold text-stone-100">
+              {assignmentOnly ? "Assign students" : editingId ? "Edit test" : "Create test"}
+            </h2>
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={closeEditor} disabled={saving} className="rounded-md border border-border px-3 py-2 text-xs text-stone-300 hover:border-stone-600">Cancel</button>
+            <button type="button" onClick={() => void saveTest()} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-amber-500 px-3 py-2 text-xs font-semibold text-amber-950 transition hover:bg-amber-400 disabled:opacity-60">
+              <Save className="h-3.5 w-3.5" aria-hidden="true" />
+              {saving ? "Saving..." : "Save test"}
+            </button>
+          </div>
+        </div>
+
+        {notice && <p role="status" className="rounded-md border border-emerald-500/20 bg-emerald-500/[0.05] px-3 py-2 text-xs text-emerald-300">{notice}</p>}
+        {error && <p role="alert" className="rounded-md border border-rose-500/20 bg-rose-500/[0.05] px-3 py-2 text-xs text-rose-200">{error}</p>}
+
+        {!assignmentOnly && (
+          <>
+            <section className="rounded-lg border border-border bg-surface p-4 sm:p-5" aria-labelledby="json-import-title">
+              <div className="flex items-center gap-2">
+                <FileJson2 className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                <h3 id="json-import-title" className="text-sm font-semibold text-stone-100">Load from JSON</h3>
+              </div>
+              <p className="mt-1 text-xs leading-5 text-stone-500">
+                Paste a test definition to validate and load it into the editable fields below.
+              </p>
+              <textarea
+                rows={7}
+                value={jsonInput}
+                onChange={(event) => {
+                  setJsonInput(event.target.value);
+                  setJsonErrors([]);
+                }}
+                placeholder={'{\n  "examFamily": "ielts",\n  "track": "full",\n  "title": "Sample test",\n  "description": "A complete practice test",\n  "timeLimits": { "totalMinutes": 60 },\n  "sections": [{\n    "id": "reading",\n    "skill": "reading",\n    "title": "Reading",\n    "groups": [{\n      "id": "reading-group-1",\n      "title": "Short passage",\n      "instructions": "Read the passage and answer the question.",\n      "passage": { "title": "A short text", "body": "Passage text goes here." },\n      "questions": [{ "id": "reading-q1", "type": "short_answer", "prompt": "What is the main idea?" }]\n    }]\n  }]\n}'}
+                className={`${FIELD_CLASS} mt-3 font-mono text-xs`}
+              />
+              {jsonErrors.length > 0 && (
+                <div role="alert" className="mt-3 text-xs text-rose-300">
+                  <p className="font-medium">{jsonInput.trim() ? "JSON validation feedback" : "Test definition issues"}</p>
+                  <ul className="mt-1 space-y-1">
+                    {jsonErrors.map((message, index) => <li key={`${message}-${index}`}>{message}</li>)}
+                  </ul>
+                </div>
+              )}
+              <button type="button" onClick={loadJsonDefinition} disabled={!jsonInput.trim()} className="mt-3 rounded-md border border-amber-500/30 px-3 py-2 text-xs font-medium text-amber-200 transition hover:bg-amber-500/10 disabled:opacity-50">
+                Validate and load JSON
+              </button>
+            </section>
+            {renderDefinitionEditor()}
+          </>
+        )}
+
+        {renderAssignmentEditor()}
+      </section>
+    );
+  }
+
+  return (
+    <section className="space-y-5" aria-labelledby="instructor-tests-title">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-400">Independent assessment</p>
+          <h2 id="instructor-tests-title" className="mt-1 text-2xl font-semibold text-stone-100">Tests</h2>
+          <p className="mt-1 text-sm text-stone-500">Build, review, and assign standalone exam practice.</p>
+        </div>
+        <button type="button" onClick={beginNewTest} className="inline-flex items-center gap-2 rounded-md bg-amber-500 px-3.5 py-2.5 text-xs font-semibold text-amber-950 transition hover:bg-amber-400">
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Create test
+        </button>
+      </div>
+
+      {notice && <p role="status" className="rounded-md border border-emerald-500/20 bg-emerald-500/[0.05] px-3 py-2 text-xs text-emerald-300">{notice}</p>}
+      {error && <p role="alert" className="rounded-md border border-rose-500/20 bg-rose-500/[0.05] px-3 py-2 text-xs text-rose-200">{error}</p>}
+      {studentsError && <p className="text-xs text-stone-500">Student assignment directory: {studentsError}</p>}
+
+      {loading ? (
+        <div className="rounded-xl border border-border bg-surface p-8 text-center text-sm text-stone-500">Loading tests...</div>
+      ) : tests.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-border bg-surface/40 px-5 py-12 text-center">
+          <p className="text-sm font-medium text-stone-200">No tests created yet</p>
+          <p className="mt-1 text-xs text-stone-500">Create a test or load a JSON definition to get started.</p>
+        </div>
+      ) : (
+        <ul className="space-y-3">
+          {tests.map((test) => {
+            const assignedNames = test.assignedStudentIds.map((id) =>
+              students.find((student) => student.id === id)?.name || "Student account",
+            );
+            return (
+              <li key={test.id} className="rounded-xl border border-border bg-surface p-4 sm:p-5">
+                <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-semibold text-stone-100">{test.title}</h3>
+                      <span className="rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-2 py-0.5 text-[10px] font-medium uppercase text-amber-300">{test.examFamily}</span>
+                      <span className="rounded-full border border-border px-2 py-0.5 text-[10px] text-stone-400">{test.track}</span>
+                    </div>
+                    <p className="mt-1 text-xs text-stone-500">{test.description}</p>
+                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-stone-400">
+                      <span>{test.timeLimits.totalMinutes} min</span>
+                      <span>{test.sections.length} sections</span>
+                      <span>{questionCount(test)} questions</span>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                      <UsersRound className="mr-1 h-3.5 w-3.5 text-stone-500" aria-hidden="true" />
+                      {assignedNames.length === 0 ? (
+                        <span className="text-[11px] text-stone-500">No students assigned</span>
+                      ) : assignedNames.map((name, index) => (
+                        <span key={`${test.assignedStudentIds[index]}-${index}`} className="rounded-full border border-border px-2 py-1 text-[10px] text-stone-400">{name}</span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <button type="button" onClick={() => { setPreviewTest(test); setView("preview"); }} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs text-stone-300 transition hover:border-amber-500/30 hover:text-amber-200">
+                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      Preview
+                    </button>
+                    <button type="button" onClick={() => beginEdit(test)} className="rounded-md border border-border px-3 py-2 text-xs text-stone-300 transition hover:border-amber-500/30 hover:text-amber-200">Edit</button>
+                    <button type="button" onClick={() => beginEdit(test, true)} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs text-stone-300 transition hover:border-amber-500/30 hover:text-amber-200">
+                      <UsersRound className="h-3.5 w-3.5" aria-hidden="true" />
+                      Assign
+                    </button>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+    </section>
+  );
+}

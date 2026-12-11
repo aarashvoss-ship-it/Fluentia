@@ -62,6 +62,12 @@ export interface TestDefinition {
   sections: TestSection[];
 }
 
+export interface InstructorTestRecord extends TestDefinition {
+  assignedStudentIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface StudentTestAttempt {
   id: string;
   testId: string;

@@ -289,7 +289,16 @@ export function TestRunner({ test }: { test: TestDefinition }) {
                 <p className="mt-1 text-xs leading-5 text-stone-500">
                   {currentItem.group.audioPrompt.sampleDescription || currentItem.group.audioPrompt.instructions}
                 </p>
-                {!currentItem.group.audioPrompt.audioUrl && (
+                {currentItem.group.audioPrompt.audioUrl ? (
+                  <audio
+                    controls
+                    preload="metadata"
+                    src={currentItem.group.audioPrompt.audioUrl}
+                    className="mt-3 w-full"
+                  >
+                    Your browser does not support audio playback.
+                  </audio>
+                ) : (
                   <p className="mt-2 text-[11px] text-amber-300/80">
                     Sample prompt only — an audio recording can be added to this test data.
                   </p>
