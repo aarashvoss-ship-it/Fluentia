@@ -2,8 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  Archive,
   ArrowLeft,
+  BookOpen,
   ChevronDown,
+  Copy,
+  Download,
   Eye,
   FileJson2,
   Plus,
@@ -36,7 +40,15 @@ interface InstructorTestsPanelProps {
   }>;
 }
 
-type PanelView = "list" | "edit" | "preview";
+type PanelView = "list" | "edit" | "preview" | "archive";
+type ArchiveTab = "lessons" | "tests";
+type ArchiveAction = "view" | "copy" | "download";
+type ArchiveJson = {
+  kind: ArchiveTab;
+  id: string;
+  title: string;
+  json: string;
+};
 interface UploadedLessonSource {
   name: string;
   json: string;
@@ -114,6 +126,21 @@ function questionCount(test: TestDefinition) {
   );
 }
 
+function getTestDefinition(test: InstructorTestRecord): TestDefinition {
+  const { assignedStudentIds: _assigned, createdAt: _createdAt, updatedAt: _updatedAt, ...definition } = test;
+  return definition;
+}
+
+function downloadJsonFile(title: string, json: string) {
+  const filename = title.trim().replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "") || "archive";
+  const url = URL.createObjectURL(new Blob([json], { type: "application/json;charset=utf-8" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `${filename}.json`;
+  anchor.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 function getErrorMessage(value: unknown, fallback: string) {
   return value instanceof Error ? value.message : fallback;
 }
@@ -131,9 +158,15 @@ export function InstructorTestsPanel({
   const [assignedStudentIds, setAssignedStudentIds] = useState<string[]>([]);
   const [assignmentOnly, setAssignmentOnly] = useState(false);
   const [previewTest, setPreviewTest] = useState<InstructorTestRecord | null>(null);
+  const [archiveTab, setArchiveTab] = useState<ArchiveTab>("lessons");
+  const [archiveJson, setArchiveJson] = useState<ArchiveJson | null>(null);
+  const [archiveLoadingId, setArchiveLoadingId] = useState<string | null>(null);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
+  const [archiveNotice, setArchiveNotice] = useState<string | null>(null);
   const [jsonInput, setJsonInput] = useState("");
   const [jsonErrors, setJsonErrors] = useState<string[]>([]);
   const [generationTrack, setGenerationTrack] = useState<TestTrack>("full");
+  const [generationPanelOpen, setGenerationPanelOpen] = useState(false);
   const [generationFocusNotes, setGenerationFocusNotes] = useState("");
   const [selectedLessonIds, setSelectedLessonIds] = useState<string[]>([]);
   const [uploadedLessonSources, setUploadedLessonSources] = useState<UploadedLessonSource[]>([]);
@@ -183,6 +216,7 @@ export function InstructorTestsPanel({
     setAssignedStudentIds([]);
     setJsonInput("");
     setJsonErrors([]);
+    setGenerationPanelOpen(false);
     setSelectedLessonIds([]);
     setUploadedLessonSources([]);
     setPastedLessonJson("");
@@ -192,7 +226,7 @@ export function InstructorTestsPanel({
     setNotice(null);
   }
 
-  function beginNewTest() {
+  function beginNewTest(lessonIds: string[] = []) {
     setDraft(createBlankTest());
     setEditingId(null);
     setAssignedStudentIds([]);
@@ -200,8 +234,9 @@ export function InstructorTestsPanel({
     setJsonInput("");
     setJsonErrors([]);
     setGenerationTrack("full");
+    setGenerationPanelOpen(lessonIds.length > 0);
     setGenerationFocusNotes("");
-    setSelectedLessonIds([]);
+    setSelectedLessonIds(lessonIds);
     setUploadedLessonSources([]);
     setPastedLessonJson("");
     setGenerationError(null);
@@ -218,8 +253,39 @@ export function InstructorTestsPanel({
     setAssignmentOnly(assignmentsOnly);
     setJsonInput("");
     setJsonErrors([]);
+    setGenerationPanelOpen(false);
     setError(null);
     setNotice(null);
+    setView("edit");
+  }
+
+  function beginTestClone(test: InstructorTestRecord) {
+    const { assignedStudentIds: _assigned, createdAt: _createdAt, updatedAt: _updatedAt, ...definition } = test;
+    setDraft({
+      ...definition,
+      id: "draft-test",
+      title: `${definition.title} (Copy)`,
+      sections: definition.sections.map((section) => ({
+        ...section,
+        id: crypto.randomUUID(),
+        groups: section.groups.map((group) => ({
+          ...group,
+          id: crypto.randomUUID(),
+          questions: group.questions.map((question) => ({
+            ...question,
+            id: crypto.randomUUID(),
+          })),
+        })),
+      })),
+    });
+    setEditingId(null);
+    setAssignedStudentIds([]);
+    setAssignmentOnly(false);
+    setJsonInput("");
+    setJsonErrors([]);
+    setGenerationPanelOpen(false);
+    setError(null);
+    setNotice("Test copied into the builder as an unsaved draft.");
     setView("edit");
   }
 
@@ -374,6 +440,64 @@ export function InstructorTestsPanel({
         : [...current, lessonId],
     );
     setGenerationError(null);
+  }
+
+  async function performArchiveAction(entry: ArchiveJson, action: ArchiveAction) {
+    setArchiveJson(entry);
+    if (action === "copy") {
+      await navigator.clipboard.writeText(entry.json);
+      setArchiveNotice(`${entry.title} JSON copied to the clipboard.`);
+    } else if (action === "download") {
+      downloadJsonFile(entry.title, entry.json);
+      setArchiveNotice(`${entry.title} JSON downloaded.`);
+    } else {
+      setArchiveNotice(null);
+    }
+  }
+
+  async function handleLessonArchiveAction(
+    lesson: InstructorTestsPanelProps["lessons"][number],
+    action: ArchiveAction,
+  ) {
+    setArchiveError(null);
+    setArchiveNotice(null);
+    setArchiveLoadingId(lesson.id);
+    try {
+      let json = archiveJson?.kind === "lessons" && archiveJson.id === lesson.id
+        ? archiveJson.json
+        : "";
+      if (!json) {
+        const response = await fetch(
+          `/api/instructor/tests/archive/lessons/${encodeURIComponent(lesson.id)}`,
+          { cache: "no-store" },
+        );
+        const result = await response.json() as { error?: string; lesson?: unknown };
+        if (!response.ok) throw new Error(result.error || "Unable to load lesson JSON.");
+        if (!result.lesson) throw new Error("The lesson JSON response was empty.");
+        json = JSON.stringify(result.lesson, null, 2);
+      }
+      await performArchiveAction({ kind: "lessons", id: lesson.id, title: lesson.title, json }, action);
+    } catch (actionError) {
+      setArchiveError(getErrorMessage(actionError, "Unable to process lesson JSON."));
+    } finally {
+      setArchiveLoadingId(null);
+    }
+  }
+
+  async function handleTestArchiveAction(test: InstructorTestRecord, action: ArchiveAction) {
+    setArchiveError(null);
+    setArchiveNotice(null);
+    try {
+      const entry = {
+        kind: "tests" as const,
+        id: test.id,
+        title: test.title,
+        json: JSON.stringify(getTestDefinition(test), null, 2),
+      };
+      await performArchiveAction(entry, action);
+    } catch (actionError) {
+      setArchiveError(getErrorMessage(actionError, "Unable to process test JSON."));
+    }
   }
 
   async function addLessonJsonFiles(files: FileList | null) {
@@ -856,6 +980,169 @@ export function InstructorTestsPanel({
     );
   }
 
+  if (view === "archive") {
+    const activeJson = archiveJson?.kind === archiveTab ? archiveJson : null;
+    return (
+      <section className="space-y-5" aria-labelledby="test-json-archive-title">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <button type="button" onClick={() => setView("list")} className="inline-flex items-center gap-2 text-xs text-stone-500 transition hover:text-amber-300">
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Tests
+            </button>
+            <h2 id="test-json-archive-title" className="mt-2 text-xl font-semibold text-stone-100">JSON Archive</h2>
+            <p className="mt-1 text-xs text-stone-500">Inspect, copy, or download lesson and test JSON.</p>
+          </div>
+        </div>
+
+        <div className="flex gap-1 rounded-lg border border-border bg-background/60 p-1" role="tablist" aria-label="JSON archive sections">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={archiveTab === "lessons"}
+            onClick={() => {
+              setArchiveTab("lessons");
+              setArchiveError(null);
+              setArchiveNotice(null);
+            }}
+            className={`rounded-md px-3 py-2 text-xs transition ${archiveTab === "lessons" ? "bg-amber-500/15 text-amber-200" : "text-stone-400 hover:text-stone-200"}`}
+          >
+            Lesson JSONs
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={archiveTab === "tests"}
+            onClick={() => {
+              setArchiveTab("tests");
+              setArchiveError(null);
+              setArchiveNotice(null);
+            }}
+            className={`rounded-md px-3 py-2 text-xs transition ${archiveTab === "tests" ? "bg-amber-500/15 text-amber-200" : "text-stone-400 hover:text-stone-200"}`}
+          >
+            Test JSONs
+          </button>
+        </div>
+
+        {archiveNotice && <p role="status" className="rounded-md border border-emerald-500/20 bg-emerald-500/[0.05] px-3 py-2 text-xs text-emerald-300">{archiveNotice}</p>}
+        {archiveError && <p role="alert" className="rounded-md border border-rose-500/20 bg-rose-500/[0.05] px-3 py-2 text-xs text-rose-200">{archiveError}</p>}
+        {archiveTab === "tests" && error && <p role="alert" className="rounded-md border border-rose-500/20 bg-rose-500/[0.05] px-3 py-2 text-xs text-rose-200">{error}</p>}
+
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+          <div className="space-y-3" role="tabpanel">
+            {archiveTab === "lessons" ? (
+              lessons.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-border bg-surface/40 px-5 py-10 text-center">
+                  <p className="text-sm font-medium text-stone-200">No instructor lessons available</p>
+                  <p className="mt-1 text-xs text-stone-500">Lessons you own will appear here.</p>
+                </div>
+              ) : lessons.map((lesson) => (
+                <article key={lesson.id} className="rounded-lg border border-border bg-surface p-4">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate text-sm font-medium text-stone-100">{lesson.title}</h3>
+                      <p className="mt-1 text-[11px] capitalize text-stone-500">{lesson.status} lesson</p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {(["view", "copy", "download"] as const).map((action) => (
+                          <button
+                            key={action}
+                            type="button"
+                            onClick={() => void handleLessonArchiveAction(lesson, action)}
+                            disabled={archiveLoadingId !== null}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[11px] text-stone-300 transition hover:border-amber-500/30 hover:text-amber-200 disabled:cursor-wait disabled:opacity-50"
+                          >
+                            {action === "view" ? <Eye className="h-3 w-3" aria-hidden="true" />
+                              : action === "copy" ? <Copy className="h-3 w-3" aria-hidden="true" />
+                                : <Download className="h-3 w-3" aria-hidden="true" />}
+                            {archiveLoadingId === lesson.id ? "Loading..." : action === "view" ? "View JSON" : action === "copy" ? "Copy JSON" : "Download"}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => beginNewTest([lesson.id])}
+                          className="rounded-md border border-amber-500/20 bg-amber-500/[0.05] px-2.5 py-1.5 text-[11px] text-amber-200 transition hover:bg-amber-500/10"
+                        >
+                          Generate from this lesson
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              ))
+            ) : loading ? (
+              <div className="rounded-xl border border-border bg-surface p-8 text-center text-sm text-stone-500">Loading saved tests...</div>
+            ) : error ? null : tests.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border bg-surface/40 px-5 py-10 text-center">
+                <p className="text-sm font-medium text-stone-200">No saved test JSONs</p>
+                <p className="mt-1 text-xs text-stone-500">Tests you save will appear here.</p>
+              </div>
+            ) : tests.map((test) => (
+              <article key={test.id} className="rounded-lg border border-border bg-surface p-4">
+                <div className="flex min-w-0 items-start gap-3">
+                  <FileJson2 className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate text-sm font-medium text-stone-100">{test.title}</h3>
+                    <p className="mt-1 text-[11px] text-stone-500">{test.track} · {getTestTotalMinutes(test.sections)} min · {test.sections.length} sections</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {(["view", "copy", "download"] as const).map((action) => (
+                        <button
+                          key={action}
+                          type="button"
+                          onClick={() => void handleTestArchiveAction(test, action)}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[11px] text-stone-300 transition hover:border-amber-500/30 hover:text-amber-200"
+                        >
+                          {action === "view" ? <Eye className="h-3 w-3" aria-hidden="true" />
+                            : action === "copy" ? <Copy className="h-3 w-3" aria-hidden="true" />
+                              : <Download className="h-3 w-3" aria-hidden="true" />}
+                          {action === "view" ? "View JSON" : action === "copy" ? "Copy JSON" : "Download"}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => beginTestClone(test)}
+                        className="rounded-md border border-amber-500/20 bg-amber-500/[0.05] px-2.5 py-1.5 text-[11px] text-amber-200 transition hover:bg-amber-500/10"
+                      >
+                        Load as copy
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          <aside className="min-h-64 rounded-xl border border-border bg-surface p-4" aria-label="Formatted JSON preview">
+            {activeJson ? (
+              <>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="truncate text-sm font-semibold text-stone-100">{activeJson.title}</h3>
+                    <p className="text-[10px] uppercase tracking-wide text-stone-500">{archiveTab === "lessons" ? "Lesson JSON" : "Test definition JSON"}</p>
+                  </div>
+                  <span className="text-[10px] text-emerald-300">Formatted</span>
+                </div>
+                <pre className="max-h-[70vh] overflow-auto rounded-md border border-border/70 bg-background p-3 text-[11px] leading-5 text-stone-300">
+                  <code>{activeJson.json}</code>
+                </pre>
+              </>
+            ) : (
+              <div className="flex min-h-56 flex-col items-center justify-center text-center">
+                <FileJson2 className="h-6 w-6 text-stone-600" aria-hidden="true" />
+                <p className="mt-3 text-sm font-medium text-stone-300">Select an item to inspect its JSON</p>
+                <p className="mt-1 max-w-xs text-xs leading-5 text-stone-500">
+                  {archiveTab === "lessons"
+                    ? "Lesson content is fetched only when you view, copy, or download it."
+                    : "Saved test definitions are ready to inspect, export, or load as a copy."}
+                </p>
+              </div>
+            )}
+          </aside>
+        </div>
+      </section>
+    );
+  }
+
   if (view === "preview" && previewTest) {
     return (
       <section className="space-y-5" aria-labelledby="test-preview-title">
@@ -958,7 +1245,7 @@ export function InstructorTestsPanel({
         {!assignmentOnly && (
           <>
             {!editingId && (
-              <details className="rounded-lg border border-border bg-surface p-4 sm:p-5">
+              <details open={generationPanelOpen} onToggle={(event) => setGenerationPanelOpen(event.currentTarget.open)} className="rounded-lg border border-border bg-surface p-4 sm:p-5">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-stone-100 [&::-webkit-details-marker]:hidden">
                   <span className="flex items-center gap-2">
                     <Sparkles className="h-4 w-4 text-amber-300" aria-hidden="true" />
@@ -1143,10 +1430,26 @@ export function InstructorTestsPanel({
           <h2 id="instructor-tests-title" className="mt-1 text-2xl font-semibold text-stone-100">Tests</h2>
           <p className="mt-1 text-sm text-stone-500">Build, review, and assign standalone exam practice.</p>
         </div>
-        <button type="button" onClick={beginNewTest} className="inline-flex items-center gap-2 rounded-md bg-amber-500 px-3.5 py-2.5 text-xs font-semibold text-stone-950 transition hover:bg-amber-400">
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Create test
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setArchiveTab("lessons");
+              setArchiveJson(null);
+              setArchiveError(null);
+              setArchiveNotice(null);
+              setView("archive");
+            }}
+            className="inline-flex items-center gap-2 rounded-md border border-border px-3.5 py-2.5 text-xs font-medium text-stone-300 transition hover:border-amber-500/30 hover:text-amber-200"
+          >
+            <Archive className="h-4 w-4" aria-hidden="true" />
+            JSON Archive
+          </button>
+          <button type="button" onClick={() => beginNewTest()} className="inline-flex items-center gap-2 rounded-md bg-amber-500 px-3.5 py-2.5 text-xs font-semibold text-stone-950 transition hover:bg-amber-400">
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Create test
+          </button>
+        </div>
       </div>
 
       {notice && <p role="status" className="rounded-md border border-emerald-500/20 bg-emerald-500/[0.05] px-3 py-2 text-xs text-emerald-300">{notice}</p>}
