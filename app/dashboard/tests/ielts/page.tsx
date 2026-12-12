@@ -1,7 +1,6 @@
 import Link from "next/link";
 import {
   ArrowLeft,
-  ArrowRight,
   BookOpen,
   Clock3,
   FileText,
@@ -68,9 +67,6 @@ export default function IeltsTestsPage() {
           <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
             IELTS
           </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-stone-400">
-            Choose a complete test or focus on one skill. Each practice opens in its own test runner.
-          </p>
         </header>
 
         <section
@@ -82,10 +78,12 @@ export default function IeltsTestsPage() {
             if (!test) return null;
 
             return (
-              <Link
+              <button
                 key={track}
-                href={`/dashboard/tests/ielts/${track}`}
-                className="group flex min-h-44 flex-col rounded-xl border border-border bg-surface p-5 transition hover:border-amber-500/40 hover:bg-amber-500/[0.03]"
+                type="button"
+                disabled
+                aria-disabled="true"
+                className="group flex min-h-44 w-full cursor-not-allowed pointer-events-none flex-col rounded-xl border border-border bg-surface p-5 text-left opacity-50"
               >
                 <div className="flex items-start justify-between">
                   <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-background text-amber-300">
@@ -97,11 +95,7 @@ export default function IeltsTestsPage() {
                 </div>
                 <h2 className="mt-4 font-semibold text-stone-100">{title}</h2>
                 <p className="mt-1 text-sm leading-5 text-stone-400">{subtitle}</p>
-                <span className="mt-auto inline-flex items-center gap-2 pt-4 text-xs font-medium text-amber-300">
-                  Start practice
-                  <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" aria-hidden="true" />
-                </span>
-              </Link>
+              </button>
             );
           })}
         </section>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, Clock3 } from "lucide-react";
+import { ArrowRight, BookOpenCheck, Clock3 } from "lucide-react";
 import { getServerSessionUser } from "@/lib/server/session";
 import { logDatabaseError } from "@/lib/db";
 import { isTestStudentEmail } from "@/lib/tests/access";
@@ -89,6 +89,41 @@ export default async function TestsPage() {
               <p className="mt-1 text-xs text-stone-500">Tests assigned by your instructor will appear here.</p>
             </div>
           )}
+        </section>
+
+        <section className="mt-10 grid gap-4 sm:grid-cols-2" aria-label="Available exams">
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            className="group w-full cursor-not-allowed pointer-events-none rounded-xl border border-border bg-surface p-6 text-left opacity-50"
+          >
+            <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-amber-500/20 bg-amber-500/[0.08] text-amber-300">
+              <BookOpenCheck className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="mt-5 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold">IELTS</h2>
+                <p className="mt-1 text-sm text-stone-400">
+                  Full, mini, and individual skill practice
+                </p>
+              </div>
+              <ArrowRight className="h-4 w-4 text-stone-500" aria-hidden="true" />
+            </div>
+          </button>
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            className="w-full cursor-not-allowed pointer-events-none rounded-xl border border-border/70 bg-surface/40 p-6 text-left opacity-50"
+          >
+            <p className="text-xs font-medium uppercase tracking-[0.14em] text-stone-500">
+              More exams
+            </p>
+            <p className="mt-3 text-sm leading-6 text-stone-400">
+              This space is ready to grow with additional exam families.
+            </p>
+          </button>
         </section>
       </div>
     </main>
