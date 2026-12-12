@@ -118,10 +118,10 @@ export default async function TestsPage() {
             className="w-full cursor-not-allowed pointer-events-none rounded-xl border border-border/70 bg-surface/40 p-6 text-left opacity-50"
           >
             <p className="text-xs font-medium uppercase tracking-[0.14em] text-stone-500">
-              More exams
+              TOEFL &amp; International Exams
             </p>
             <p className="mt-3 text-sm leading-6 text-stone-400">
-              This space is ready to grow with additional exam families.
+              Structured exam practice across TOEFL and other international English proficiency tests.
             </p>
           </button>
         </section>
