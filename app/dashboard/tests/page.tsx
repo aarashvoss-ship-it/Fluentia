@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, BookOpenCheck, Clock3 } from "lucide-react";
+import { ArrowRight, Clock3 } from "lucide-react";
 import { getServerSessionUser } from "@/lib/server/session";
 import { logDatabaseError } from "@/lib/db";
 import { isTestStudentEmail } from "@/lib/tests/access";
@@ -38,26 +38,24 @@ export default async function TestsPage() {
             Tests
           </h1>
           <p className="mt-3 text-sm leading-6 text-stone-400">
-            Choose an exam to practise in a focused test space, separate from your lessons.
+            Complete independent practice tests assigned by your instructor.
           </p>
         </header>
 
-        {assignedTestsError && (
-          <p role="alert" className="mt-8 rounded-lg border border-rose-500/20 bg-rose-500/[0.05] px-4 py-3 text-sm text-rose-200">
-            Assigned tests are temporarily unavailable. You can still open the IELTS sample practices below.
-          </p>
-        )}
-
-        {assignedTests.length > 0 && (
-          <section className="mt-9" aria-labelledby="assigned-tests-title">
-            <div className="mb-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-400">
-                Instructor assignments
-              </p>
-              <h2 id="assigned-tests-title" className="mt-1 text-lg font-semibold">
-                Tests assigned to you
-              </h2>
-            </div>
+        <section className="mt-9" aria-labelledby="assigned-tests-title">
+          <div className="mb-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-400">
+              Instructor assignments
+            </p>
+            <h2 id="assigned-tests-title" className="mt-1 text-lg font-semibold">
+              Tests assigned to you
+            </h2>
+          </div>
+          {assignedTestsError ? (
+            <p role="alert" className="rounded-lg border border-rose-500/20 bg-rose-500/[0.05] px-4 py-3 text-sm text-rose-200">
+              Your assigned tests are temporarily unavailable. Please try again later.
+            </p>
+          ) : assignedTests.length > 0 ? (
             <div className="grid gap-3 sm:grid-cols-2">
               {assignedTests.map((test) => (
                 <Link
@@ -85,35 +83,12 @@ export default async function TestsPage() {
                 </Link>
               ))}
             </div>
-          </section>
-        )}
-
-        <section className="mt-10 grid gap-4 sm:grid-cols-2" aria-label="Available exams">
-          <Link
-            href="/dashboard/tests/ielts"
-            className="group rounded-xl border border-border bg-surface p-6 transition hover:border-amber-500/40 hover:bg-amber-500/[0.03]"
-          >
-            <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-amber-500/20 bg-amber-500/[0.08] text-amber-300">
-              <BookOpenCheck className="h-5 w-5" aria-hidden="true" />
+          ) : (
+            <div className="rounded-xl border border-dashed border-border bg-surface/40 px-5 py-10 text-center">
+              <p className="text-sm font-medium text-stone-200">No tests assigned yet</p>
+              <p className="mt-1 text-xs text-stone-500">Tests assigned by your instructor will appear here.</p>
             </div>
-            <div className="mt-5 flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold">IELTS</h2>
-                <p className="mt-1 text-sm text-stone-400">
-                  Full, mini, and individual skill practice
-                </p>
-              </div>
-              <ArrowRight className="h-4 w-4 text-stone-500 transition group-hover:translate-x-1 group-hover:text-amber-300" aria-hidden="true" />
-            </div>
-          </Link>
-          <div className="rounded-xl border border-border/70 bg-surface/40 p-6">
-            <p className="text-xs font-medium uppercase tracking-[0.14em] text-stone-500">
-              More exams
-            </p>
-            <p className="mt-3 text-sm leading-6 text-stone-400">
-              This space is ready to grow with additional exam families.
-            </p>
-          </div>
+          )}
         </section>
       </div>
     </main>

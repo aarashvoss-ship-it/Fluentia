@@ -101,6 +101,11 @@ export function TestRunner({ test }: { test: TestDefinition }) {
   const answeredCount = items.filter(({ question }) =>
     Boolean(attempt.answers[question.id]?.trim()),
   ).length;
+  const currentSectionItems = currentItem
+    ? items.filter((item) => item.section.id === currentItem.section.id)
+    : [];
+  const currentSectionFirstQuestion = currentSectionItems[0]?.number;
+  const currentSectionLastQuestion = currentSectionItems[currentSectionItems.length - 1]?.number;
   const sectionNumber = currentItem
     ? test.sections.findIndex((section) => section.id === currentItem.section.id) + 1
     : 1;
@@ -267,6 +272,7 @@ export function TestRunner({ test }: { test: TestDefinition }) {
               {test.sections.map((section, index) => {
                 const isCurrent = section.id === currentItem.section.id;
                 const firstQuestion = items.findIndex((item) => item.section.id === section.id);
+                const questionCount = items.filter((item) => item.section.id === section.id).length;
                 return (
                   <li key={section.id}>
                     <button
@@ -276,8 +282,9 @@ export function TestRunner({ test }: { test: TestDefinition }) {
                       className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-xs transition ${isCurrent ? "bg-amber-500/10 text-amber-200" : "text-stone-400 hover:bg-background hover:text-stone-200"}`}
                     >
                       <span>{String(index + 1).padStart(2, "0")} · {section.title}</span>
-                      <span className="text-[10px] text-stone-500">
-                        {formatTime(attempt.sectionRemainingSeconds[section.id] ?? section.timeLimitMinutes * 60)}
+                      <span className="flex shrink-0 flex-col items-end gap-0.5 text-[10px] text-stone-500">
+                        <span>{questionCount} {questionCount === 1 ? "question" : "questions"}</span>
+                        <span>{formatTime(attempt.sectionRemainingSeconds[section.id] ?? section.timeLimitMinutes * 60)}</span>
                       </span>
                     </button>
                   </li>
@@ -309,6 +316,12 @@ export function TestRunner({ test }: { test: TestDefinition }) {
               <div>
                 <p className="text-xs font-medium text-amber-300">
                   Section {sectionNumber}: {currentItem.section.title}
+                </p>
+                <p className="mt-1 text-[11px] text-stone-500">
+                  {currentSectionItems.length} {currentSectionItems.length === 1 ? "question" : "questions"} in this section
+                  {currentSectionFirstQuestion !== undefined && currentSectionLastQuestion !== undefined
+                    ? ` · Q${currentSectionFirstQuestion}${currentSectionFirstQuestion === currentSectionLastQuestion ? "" : `–Q${currentSectionLastQuestion}`}`
+                    : ""}
                 </p>
                 <h2 className="mt-1 text-lg font-semibold">{currentItem.group.title}</h2>
               </div>

@@ -252,6 +252,7 @@ function DashboardContent() {
   const [isMounted, setIsMounted] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
   const [isTestStudent, setIsTestStudent] = useState(false);
+  const [hasAssignedTests, setHasAssignedTests] = useState(false);
   const [activeStudent, setActiveStudent] = useState<StudentUser | null>(null);
   const [lessons, setLessons] = useState<LessonWithVersion[]>([]);
   const lessonsRef = useRef<LessonWithVersion[]>([]);
@@ -279,6 +280,28 @@ function DashboardContent() {
   const [profileTab, setProfileTab] = useState<"profile" | "customization" | "display">(
     "profile",
   );
+  useEffect(() => {
+    setHasAssignedTests(false);
+    if (!isTestStudent || !activeStudent?.id) return;
+
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch("/api/student/tests/assigned-status", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const result = await response.json() as { error?: string; hasAssignedTests?: boolean };
+        if (!response.ok) throw new Error(result.error || "Unable to check assigned tests.");
+        setHasAssignedTests(result.hasAssignedTests === true);
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") return;
+        logDashboardError("Dashboard assigned test status could not be loaded:", error);
+      }
+    })();
+
+    return () => controller.abort();
+  }, [activeStudent?.id, isTestStudent]);
   useEffect(() => {
     if (!membershipModalOpen && !walletModalOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -1589,13 +1612,20 @@ function DashboardContent() {
                   <ClipboardList className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-stone-100">Tests</span>
+                  <span className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-stone-100">Tests</span>
+                    {hasAssignedTests && (
+                      <span role="status" aria-label="You have assigned tests" className="rounded-full border border-emerald-500/20 bg-emerald-500/[0.07] px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                        Assigned
+                      </span>
+                    )}
+                  </span>
                   <span className="mt-1 block text-xs text-stone-400">
-                    Start independent IELTS practice across all four skills
+                    Review and start tests assigned by your instructor
                   </span>
                 </span>
               </span>
-              <span className="shrink-0 text-xs font-medium text-amber-300">Explore tests &rarr;</span>
+              <span className="shrink-0 text-xs font-medium text-amber-300">View tests &rarr;</span>
             </Link>
           )}
           <section
