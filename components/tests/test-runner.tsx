@@ -10,6 +10,7 @@ import type {
   TestQuestionGroup,
   TestSection,
 } from "@/types/tests";
+import { getTestTotalMinutes } from "@/types/tests";
 
 interface RunnerItem {
   section: TestSection;
@@ -40,7 +41,10 @@ export function TestRunner({ test }: { test: TestDefinition }) {
     answers: {},
     currentSectionIndex: 0,
     currentQuestionIndex: 0,
-    remainingSeconds: test.timeLimits.totalMinutes * 60,
+    remainingSeconds: test.sections[0].timeLimitMinutes * 60,
+    sectionRemainingSeconds: Object.fromEntries(
+      test.sections.map((section) => [section.id, section.timeLimitMinutes * 60]),
+    ),
     submissionState: "in_progress",
     startedAt: new Date().toISOString(),
   }));
@@ -50,22 +54,48 @@ export function TestRunner({ test }: { test: TestDefinition }) {
     if (attempt.submissionState !== "in_progress") return;
     const timerId = window.setInterval(() => {
       setAttempt((current) => {
-        if (current.submissionState !== "in_progress" || current.remainingSeconds <= 0) {
+        if (current.submissionState !== "in_progress") {
           return current;
         }
-        if (current.remainingSeconds === 1) {
+        const activeSection = test.sections[current.currentSectionIndex];
+        if (!activeSection) return current;
+        const remaining = current.sectionRemainingSeconds[activeSection.id] ?? activeSection.timeLimitMinutes * 60;
+        if (remaining <= 1) {
+          const sectionRemainingSeconds = {
+            ...current.sectionRemainingSeconds,
+            [activeSection.id]: 0,
+          };
+          const nextSection = test.sections[current.currentSectionIndex + 1];
+          const nextQuestionIndex = nextSection
+            ? items.findIndex((item) => item.section.id === nextSection.id)
+            : -1;
+          if (nextSection && nextQuestionIndex >= 0) {
+            const nextRemaining = sectionRemainingSeconds[nextSection.id] ?? nextSection.timeLimitMinutes * 60;
+            return {
+              ...current,
+              currentSectionIndex: current.currentSectionIndex + 1,
+              currentQuestionIndex: nextQuestionIndex,
+              sectionRemainingSeconds,
+              remainingSeconds: nextRemaining,
+            };
+          }
           return {
             ...current,
             remainingSeconds: 0,
+            sectionRemainingSeconds,
             submissionState: "submitted",
             submittedAt: new Date().toISOString(),
           };
         }
-        return { ...current, remainingSeconds: current.remainingSeconds - 1 };
+        const sectionRemainingSeconds = {
+          ...current.sectionRemainingSeconds,
+          [activeSection.id]: remaining - 1,
+        };
+        return { ...current, sectionRemainingSeconds, remainingSeconds: remaining - 1 };
       });
     }, 1000);
     return () => window.clearInterval(timerId);
-  }, [attempt.submissionState]);
+  }, [attempt.submissionState, items, test.sections]);
 
   const currentItem = items[attempt.currentQuestionIndex];
   const answeredCount = items.filter(({ question }) =>
@@ -92,6 +122,9 @@ export function TestRunner({ test }: { test: TestDefinition }) {
       currentSectionIndex: test.sections.findIndex(
         (section) => section.id === nextItem.section.id,
       ),
+      remainingSeconds:
+        current.sectionRemainingSeconds[nextItem.section.id]
+        ?? nextItem.section.timeLimitMinutes * 60,
     }));
     setIsReviewing(false);
   }
@@ -211,11 +244,14 @@ export function TestRunner({ test }: { test: TestDefinition }) {
               IELTS practice
             </Link>
             <h1 className="mt-2 text-xl font-semibold">{test.title}</h1>
+            <p className="mt-1 text-xs text-stone-500">
+              Total test time: {getTestTotalMinutes(test.sections)} minutes
+            </p>
           </div>
           <div
             className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-2 text-xs tabular-nums text-stone-300"
             role="timer"
-            aria-label={`Time remaining ${formatTime(attempt.remainingSeconds)}`}
+            aria-label={`Section time remaining ${formatTime(attempt.remainingSeconds)}`}
           >
             <Clock3 className="h-3.5 w-3.5 text-stone-500" aria-hidden="true" />
             {formatTime(attempt.remainingSeconds)}
@@ -230,7 +266,6 @@ export function TestRunner({ test }: { test: TestDefinition }) {
             <ol className="mt-3 space-y-1">
               {test.sections.map((section, index) => {
                 const isCurrent = section.id === currentItem.section.id;
-                const sectionItems = items.filter((item) => item.section.id === section.id);
                 const firstQuestion = items.findIndex((item) => item.section.id === section.id);
                 return (
                   <li key={section.id}>
@@ -241,7 +276,9 @@ export function TestRunner({ test }: { test: TestDefinition }) {
                       className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-xs transition ${isCurrent ? "bg-amber-500/10 text-amber-200" : "text-stone-400 hover:bg-background hover:text-stone-200"}`}
                     >
                       <span>{String(index + 1).padStart(2, "0")} · {section.title}</span>
-                      <span className="text-[10px] text-stone-500">{sectionItems.length}</span>
+                      <span className="text-[10px] text-stone-500">
+                        {formatTime(attempt.sectionRemainingSeconds[section.id] ?? section.timeLimitMinutes * 60)}
+                      </span>
                     </button>
                   </li>
                 );
@@ -277,7 +314,7 @@ export function TestRunner({ test }: { test: TestDefinition }) {
               </div>
               {currentItem.section.timeLimitMinutes && (
                 <span className="text-xs text-stone-500">
-                  Section guide: {currentItem.section.timeLimitMinutes} min
+                  Section limit: {currentItem.section.timeLimitMinutes} min
                 </span>
               )}
             </div>
@@ -342,6 +379,54 @@ export function TestRunner({ test }: { test: TestDefinition }) {
                     </label>
                   ))}
                 </fieldset>
+              ) : currentItem.question.type === "matching" ? (
+                <label className="mt-4 block max-w-xl text-xs text-stone-400">
+                  Choose a match
+                  <select
+                    value={attempt.answers[currentItem.question.id] || ""}
+                    onChange={(event) => updateAnswer(currentItem.question.id, event.target.value)}
+                    className="mt-2 w-full rounded-lg border border-border bg-background px-4 py-3 text-sm text-stone-100 outline-none focus:border-amber-500/40"
+                  >
+                    <option value="">Select an option</option>
+                    {currentItem.group.matchingOptions?.map((option) => (
+                      <option key={option} value={option}>{option}</option>
+                    ))}
+                  </select>
+                </label>
+              ) : currentItem.question.type === "true_false_not_given" || currentItem.question.type === "yes_no_not_given" ? (
+                <fieldset className="mt-4 space-y-2">
+                  <legend className="sr-only">{currentItem.question.prompt}</legend>
+                  {(currentItem.question.type === "true_false_not_given"
+                    ? ["True", "False", "Not Given"]
+                    : ["Yes", "No", "Not Given"]
+                  ).map((option) => (
+                    <label
+                      key={option}
+                      className={`flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-sm transition ${attempt.answers[currentItem.question.id] === option ? "border-amber-500/40 bg-amber-500/[0.06] text-stone-100" : "border-border text-stone-300 hover:border-stone-600"}`}
+                    >
+                      <input
+                        type="radio"
+                        name={currentItem.question.id}
+                        value={option}
+                        checked={attempt.answers[currentItem.question.id] === option}
+                        onChange={(event) => updateAnswer(currentItem.question.id, event.target.value)}
+                        className="accent-amber-400"
+                      />
+                      {option}
+                    </label>
+                  ))}
+                </fieldset>
+              ) : currentItem.question.type === "fill_in_the_blank" ? (
+                <label className="mt-4 block text-xs text-stone-400">
+                  Your answer
+                  <input
+                    type="text"
+                    value={attempt.answers[currentItem.question.id] || ""}
+                    onChange={(event) => updateAnswer(currentItem.question.id, event.target.value)}
+                    placeholder={currentItem.question.placeholder || "Enter your answer"}
+                    className="mt-2 w-full rounded-lg border border-border bg-background px-4 py-3 text-sm text-stone-100 outline-none placeholder:text-stone-600 focus:border-amber-500/40"
+                  />
+                </label>
               ) : (
                 <textarea
                   value={attempt.answers[currentItem.question.id] || ""}

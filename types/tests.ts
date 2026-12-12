@@ -9,12 +9,18 @@ export type TestTrack =
   | "speaking";
 
 export type TestSkill = "listening" | "reading" | "writing" | "speaking";
-export type TestQuestionType = "multiple_choice" | "short_answer" | "long_answer";
+export type TestQuestionType =
+  | "multiple_choice"
+  | "short_answer"
+  | "long_answer"
+  | "true_false_not_given"
+  | "yes_no_not_given"
+  | "fill_in_the_blank"
+  | "matching";
 export type TestSubmissionState = "not_started" | "in_progress" | "submitted";
 
 export interface TestTimeLimits {
   totalMinutes: number;
-  sectionMinutes?: number;
 }
 
 export interface TestAudioPrompt {
@@ -29,6 +35,7 @@ export interface TestQuestion {
   type: TestQuestionType;
   prompt: string;
   options?: string[];
+  correctAnswer?: string;
   placeholder?: string;
 }
 
@@ -36,6 +43,7 @@ export interface TestQuestionGroup {
   id: string;
   title: string;
   instructions: string;
+  matchingOptions?: string[];
   passage?: {
     title: string;
     body: string;
@@ -48,7 +56,7 @@ export interface TestSection {
   id: string;
   skill: TestSkill;
   title: string;
-  timeLimitMinutes?: number;
+  timeLimitMinutes: number;
   groups: TestQuestionGroup[];
 }
 
@@ -75,16 +83,34 @@ export interface StudentTestAttempt {
   currentSectionIndex: number;
   currentQuestionIndex: number;
   remainingSeconds: number;
+  sectionRemainingSeconds: Record<string, number>;
   submissionState: TestSubmissionState;
   startedAt?: string;
   submittedAt?: string;
+}
+
+export function getDefaultSectionMinutes(track: TestTrack, skill: TestSkill): number {
+  const defaults: Record<TestTrack, Record<TestSkill, number>> = {
+    full: { listening: 30, reading: 60, writing: 60, speaking: 15 },
+    lite: { listening: 10, reading: 15, writing: 20, speaking: 5 },
+    listening: { listening: 30, reading: 60, writing: 60, speaking: 15 },
+    reading: { listening: 30, reading: 60, writing: 60, speaking: 15 },
+    writing: { listening: 30, reading: 60, writing: 60, speaking: 15 },
+    speaking: { listening: 30, reading: 60, writing: 60, speaking: 15 },
+  };
+  if (track === skill) return defaults[track][skill];
+  return defaults.full[skill];
+}
+
+export function getTestTotalMinutes(sections: TestSection[]): number {
+  return sections.reduce((total, section) => total + section.timeLimitMinutes, 0);
 }
 
 const listeningSection: TestSection = {
   id: "listening",
   skill: "listening",
   title: "Listening",
-  timeLimitMinutes: 10,
+  timeLimitMinutes: 30,
   groups: [
     {
       id: "listening-booking",
@@ -117,7 +143,7 @@ const readingSection: TestSection = {
   id: "reading",
   skill: "reading",
   title: "Reading",
-  timeLimitMinutes: 12,
+  timeLimitMinutes: 60,
   groups: [
     {
       id: "reading-gardens",
@@ -154,7 +180,7 @@ const writingSection: TestSection = {
   id: "writing",
   skill: "writing",
   title: "Writing",
-  timeLimitMinutes: 12,
+  timeLimitMinutes: 60,
   groups: [
     {
       id: "writing-community",
@@ -177,7 +203,7 @@ const speakingSection: TestSection = {
   id: "speaking",
   skill: "speaking",
   title: "Speaking",
-  timeLimitMinutes: 5,
+  timeLimitMinutes: 15,
   groups: [
     {
       id: "speaking-memory",
@@ -201,25 +227,25 @@ const liteSections: TestSection[] = [
     ...listeningSection,
     id: "lite-listening",
     title: "Listening",
-    timeLimitMinutes: 4,
+    timeLimitMinutes: 10,
   },
   {
     ...readingSection,
     id: "lite-reading",
     title: "Reading",
-    timeLimitMinutes: 5,
+    timeLimitMinutes: 15,
   },
   {
     ...writingSection,
     id: "lite-writing",
     title: "Writing",
-    timeLimitMinutes: 5,
+    timeLimitMinutes: 20,
   },
   {
     ...speakingSection,
     id: "lite-speaking",
     title: "Speaking",
-    timeLimitMinutes: 3,
+    timeLimitMinutes: 5,
   },
 ];
 
@@ -230,7 +256,7 @@ export const IELTS_TESTS: TestDefinition[] = [
     track: "full",
     title: "IELTS Full Test",
     description: "A complete sample covering all four IELTS skills.",
-    timeLimits: { totalMinutes: 39 },
+    timeLimits: { totalMinutes: 165 },
     sections: [listeningSection, readingSection, writingSection, speakingSection],
   },
   {
@@ -239,7 +265,7 @@ export const IELTS_TESTS: TestDefinition[] = [
     track: "lite",
     title: "IELTS Lite / Mini Test",
     description: "A shorter sample across listening, reading, writing, and speaking.",
-    timeLimits: { totalMinutes: 17 },
+    timeLimits: { totalMinutes: 50 },
     sections: liteSections,
   },
   {
@@ -248,7 +274,7 @@ export const IELTS_TESTS: TestDefinition[] = [
     track: "listening",
     title: "IELTS Listening Practice",
     description: "Focus on understanding a short everyday conversation.",
-    timeLimits: { totalMinutes: 10 },
+    timeLimits: { totalMinutes: 30 },
     sections: [listeningSection],
   },
   {
@@ -257,7 +283,7 @@ export const IELTS_TESTS: TestDefinition[] = [
     track: "reading",
     title: "IELTS Reading Practice",
     description: "Read a short passage and identify key details.",
-    timeLimits: { totalMinutes: 12 },
+    timeLimits: { totalMinutes: 60 },
     sections: [readingSection],
   },
   {
@@ -266,7 +292,7 @@ export const IELTS_TESTS: TestDefinition[] = [
     track: "writing",
     title: "IELTS Writing Practice",
     description: "Develop a clear position and support it with reasons.",
-    timeLimits: { totalMinutes: 12 },
+    timeLimits: { totalMinutes: 60 },
     sections: [writingSection],
   },
   {
@@ -275,7 +301,7 @@ export const IELTS_TESTS: TestDefinition[] = [
     track: "speaking",
     title: "IELTS Speaking Practice",
     description: "Plan a structured response to a speaking cue card.",
-    timeLimits: { totalMinutes: 5 },
+    timeLimits: { totalMinutes: 15 },
     sections: [speakingSection],
   },
 ];

@@ -18,6 +18,7 @@ import type {
   TestSection,
   TestTrack,
 } from "@/types/tests";
+import { getDefaultSectionMinutes, getTestTotalMinutes } from "@/types/tests";
 import type { StudentUser } from "@/lib/users";
 
 interface InstructorTestsPanelProps {
@@ -41,42 +42,51 @@ const QUESTION_TYPES: TestQuestion["type"][] = [
   "multiple_choice",
   "short_answer",
   "long_answer",
+  "true_false_not_given",
+  "yes_no_not_given",
+  "fill_in_the_blank",
+  "matching",
 ];
 const FIELD_CLASS =
   "mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-stone-100 outline-none transition placeholder:text-stone-600 focus:border-amber-500/40";
 
-function createBlankTest(): TestDefinition {
+function createSection(track: TestTrack, skill: TestSection["skill"]): TestSection {
   const sectionId = crypto.randomUUID();
   const groupId = crypto.randomUUID();
+  return {
+    id: sectionId,
+    skill,
+    title: skill.charAt(0).toUpperCase() + skill.slice(1),
+    timeLimitMinutes: getDefaultSectionMinutes(track, skill),
+    groups: [
+      {
+        id: groupId,
+        title: "Question group",
+        instructions: "Read the prompt and answer the questions.",
+        questions: [
+          {
+            id: crypto.randomUUID(),
+            type: "short_answer",
+            prompt: "Enter the question prompt.",
+            placeholder: "Enter your answer...",
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function createBlankTest(): TestDefinition {
+  const sections = (["listening", "reading", "writing", "speaking"] as const)
+    .map((skill) => createSection("full", skill));
   return {
     id: "draft-test",
     examFamily: "ielts",
     track: "full",
     title: "New IELTS Test",
     description: "",
-    timeLimits: { totalMinutes: 30 },
-    sections: [
-      {
-        id: sectionId,
-        skill: "reading",
-        title: "Reading",
-        groups: [
-          {
-            id: groupId,
-            title: "Question group",
-            instructions: "Read the prompt and answer the questions.",
-            questions: [
-              {
-                id: crypto.randomUUID(),
-                type: "short_answer",
-                prompt: "Enter the question prompt.",
-                placeholder: "Enter your answer...",
-              },
-            ],
-          },
-        ],
-      },
-    ],
+    timeLimits: { totalMinutes: getTestTotalMinutes(sections) },
+    sections,
   };
 }
 
@@ -179,16 +189,25 @@ export function InstructorTestsPanel({
   }
 
   function updateSection(sectionId: string, update: Partial<TestSection>) {
-    setDraft((current) =>
-      current
-        ? {
-            ...current,
-            sections: current.sections.map((section) =>
-              section.id === sectionId ? { ...section, ...update } : section,
-            ),
-          }
-        : current,
-    );
+    setDraft((current) => {
+      if (!current) return current;
+      const sections = current.sections.map((section) =>
+        section.id === sectionId
+          ? {
+              ...section,
+              ...update,
+              ...(update.skill && update.skill !== section.skill && update.timeLimitMinutes === undefined
+                ? { timeLimitMinutes: getDefaultSectionMinutes(current.track, update.skill) }
+                : {}),
+            }
+          : section,
+      );
+      return {
+        ...current,
+        sections,
+        timeLimits: { ...current.timeLimits, totalMinutes: getTestTotalMinutes(sections) },
+      };
+    });
   }
 
   function updateGroup(sectionId: string, groupId: string, update: Partial<TestQuestionGroup>) {
@@ -384,40 +403,33 @@ export function InstructorTestsPanel({
               Test track
               <select
                 value={draft.track}
-                onChange={(event) => setDraft((current) => current ? { ...current, track: event.target.value as TestTrack } : current)}
+                onChange={(event) => setDraft((current) => {
+                  if (!current) return current;
+                  const track = event.target.value as TestTrack;
+                  const sections = current.sections.map((section) => ({
+                    ...section,
+                    timeLimitMinutes: getDefaultSectionMinutes(track, section.skill),
+                  }));
+                  return {
+                    ...current,
+                    track,
+                    sections,
+                    timeLimits: { ...current.timeLimits, totalMinutes: getTestTotalMinutes(sections) },
+                  };
+                })}
                 className={FIELD_CLASS}
               >
                 {TRACKS.map((track) => <option key={track} value={track}>{track}</option>)}
               </select>
             </label>
-            <label className="text-xs text-stone-400">
-              Total time limit (minutes)
-              <input
-                type="number"
-                min={1}
-                max={1440}
-                value={draft.timeLimits.totalMinutes}
-                onChange={(event) => setDraft((current) => current ? { ...current, timeLimits: { ...current.timeLimits, totalMinutes: Number(event.target.value) } } : current)}
-                className={FIELD_CLASS}
-              />
-            </label>
-            <label className="text-xs text-stone-400">
-              Section time guide (optional)
-              <input
-                type="number"
-                min={1}
-                max={1440}
-                value={draft.timeLimits.sectionMinutes ?? ""}
-                onChange={(event) => setDraft((current) => current ? {
-                  ...current,
-                  timeLimits: {
-                    ...current.timeLimits,
-                    sectionMinutes: event.target.value ? Number(event.target.value) : undefined,
-                  },
-                } : current)}
-                className={FIELD_CLASS}
-              />
-            </label>
+            <div className="rounded-md border border-border bg-background/60 px-3 py-2.5 text-xs text-stone-400">
+              <p className="font-medium text-stone-200">
+                Estimated total: {getTestTotalMinutes(draft.sections)} minutes
+              </p>
+              <p className="mt-1 leading-5">
+                Based on section time limits: {draft.sections.map((section) => `${section.title} ${section.timeLimitMinutes} min`).join(" · ")}
+              </p>
+            </div>
             <label className="text-xs text-stone-400 sm:col-span-2">
               Description
               <textarea
@@ -435,24 +447,21 @@ export function InstructorTestsPanel({
             <h3 id="test-sections-title" className="text-sm font-semibold text-stone-100">Sections and questions</h3>
             <button
               type="button"
-              onClick={() => setDraft((current) => current ? {
-                ...current,
-                sections: [...current.sections, {
-                  id: crypto.randomUUID(),
-                  skill: "reading",
-                  title: "New section",
-                  groups: [{
-                    id: crypto.randomUUID(),
-                    title: "Question group",
-                    instructions: "Enter instructions.",
-                    questions: [{
-                      id: crypto.randomUUID(),
-                      type: "short_answer",
-                      prompt: "Enter the question prompt.",
-                    }],
-                  }],
-                }],
-              } : current)}
+              onClick={() => setDraft((current) => {
+                if (!current) return current;
+                const newSection = createSection(
+                  current.track,
+                  SKILLS.includes(current.track as typeof SKILLS[number])
+                    ? current.track as typeof SKILLS[number]
+                    : "reading",
+                );
+                const sections = [...current.sections, newSection];
+                return {
+                  ...current,
+                  sections,
+                  timeLimits: { ...current.timeLimits, totalMinutes: getTestTotalMinutes(sections) },
+                };
+              })}
               className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs text-stone-300 transition hover:border-amber-500/40 hover:text-amber-200"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -468,7 +477,15 @@ export function InstructorTestsPanel({
                 </h4>
                 <button
                   type="button"
-                  onClick={() => setDraft((current) => current ? { ...current, sections: current.sections.filter((item) => item.id !== section.id) } : current)}
+                  onClick={() => setDraft((current) => {
+                    if (!current) return current;
+                    const sections = current.sections.filter((item) => item.id !== section.id);
+                    return {
+                      ...current,
+                      sections,
+                      timeLimits: { ...current.timeLimits, totalMinutes: getTestTotalMinutes(sections) },
+                    };
+                  })}
                   className="text-[11px] text-stone-500 transition hover:text-rose-300"
                 >
                   Remove section
@@ -490,13 +507,13 @@ export function InstructorTestsPanel({
                   <input value={section.title} onChange={(event) => updateSection(section.id, { title: event.target.value })} className={FIELD_CLASS} />
                 </label>
                 <label className="text-xs text-stone-400">
-                  Time limit (optional)
+                  Time limit (minutes)
                   <input
                     type="number"
                     min={1}
                     max={1440}
                     value={section.timeLimitMinutes ?? ""}
-                    onChange={(event) => updateSection(section.id, { timeLimitMinutes: event.target.value ? Number(event.target.value) : undefined })}
+                    onChange={(event) => updateSection(section.id, { timeLimitMinutes: Number(event.target.value) })}
                     className={FIELD_CLASS}
                   />
                 </label>
@@ -569,6 +586,17 @@ export function InstructorTestsPanel({
                       </div>
                     </div>
 
+                    {group.questions.some((question) => question.type === "matching") && (
+                      <label className="mt-4 block text-xs text-stone-400">
+                        Shared matching options (one per line)
+                        <textarea
+                          rows={3}
+                          value={(group.matchingOptions || []).join("\n")}
+                          onChange={(event) => updateGroup(section.id, group.id, { matchingOptions: event.target.value.split("\n") })}
+                          className={FIELD_CLASS}
+                        />
+                      </label>
+                    )}
                     <div className="mt-4 space-y-3">
                       {group.questions.map((question, questionIndex) => (
                         <div key={question.id} className="rounded-md border border-border p-3">
@@ -591,14 +619,17 @@ export function InstructorTestsPanel({
                               Response type
                               <select
                                 value={question.type}
-                                onChange={(event) => updateQuestion(section.id, group.id, question.id, { type: event.target.value as TestQuestion["type"] })}
+                                onChange={(event) => updateQuestion(section.id, group.id, question.id, {
+                                  type: event.target.value as TestQuestion["type"],
+                                  correctAnswer: undefined,
+                                })}
                                 className={FIELD_CLASS}
                               >
-                                {QUESTION_TYPES.map((type) => <option key={type} value={type}>{type.replace("_", " ")}</option>)}
+                                {QUESTION_TYPES.map((type) => <option key={type} value={type}>{type.replace(/_/g, " ")}</option>)}
                               </select>
                             </label>
                           </div>
-                          {question.type === "multiple_choice" ? (
+                          {question.type === "multiple_choice" && (
                             <label className="mt-3 block text-xs text-stone-400">
                               Choices (one per line)
                               <textarea
@@ -608,10 +639,37 @@ export function InstructorTestsPanel({
                                 className={FIELD_CLASS}
                               />
                             </label>
-                          ) : (
+                          )}
+                          {question.type !== "multiple_choice" && question.type !== "matching" && (
                             <label className="mt-3 block text-xs text-stone-400">
                               Answer placeholder (optional)
                               <input value={question.placeholder || ""} onChange={(event) => updateQuestion(section.id, group.id, question.id, { placeholder: event.target.value })} className={FIELD_CLASS} />
+                            </label>
+                          )}
+                          {["multiple_choice", "matching", "true_false_not_given", "yes_no_not_given"].includes(question.type) && (
+                            <label className="mt-3 block text-xs text-stone-400">
+                              Correct answer (optional)
+                              <select
+                                value={question.correctAnswer || ""}
+                                onChange={(event) => updateQuestion(section.id, group.id, question.id, { correctAnswer: event.target.value || undefined })}
+                                className={FIELD_CLASS}
+                              >
+                                <option value="">No answer key</option>
+                                {(question.type === "multiple_choice"
+                                  ? question.options || []
+                                  : question.type === "matching"
+                                    ? group.matchingOptions || []
+                                    : question.type === "true_false_not_given"
+                                      ? ["True", "False", "Not Given"]
+                                      : ["Yes", "No", "Not Given"]
+                                ).map((answer) => <option key={answer} value={answer}>{answer}</option>)}
+                              </select>
+                            </label>
+                          )}
+                          {(question.type === "fill_in_the_blank" || question.type === "short_answer" || question.type === "long_answer") && (
+                            <label className="mt-3 block text-xs text-stone-400">
+                              Answer key (optional)
+                              <input value={question.correctAnswer || ""} onChange={(event) => updateQuestion(section.id, group.id, question.id, { correctAnswer: event.target.value || undefined })} className={FIELD_CLASS} />
                             </label>
                           )}
                         </div>
@@ -672,14 +730,16 @@ export function InstructorTestsPanel({
         </div>
         <div className="rounded-xl border border-border bg-surface p-5 sm:p-7">
           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-400">
-            {previewTest.examFamily} · {previewTest.track} · {previewTest.timeLimits.totalMinutes} min
+            {previewTest.examFamily} · {previewTest.track} · {getTestTotalMinutes(previewTest.sections)} min total
           </p>
           <h2 id="test-preview-title" className="mt-2 text-2xl font-semibold text-stone-100">{previewTest.title}</h2>
           <p className="mt-2 text-sm text-stone-400">{previewTest.description}</p>
           <div className="mt-5 space-y-4">
             {previewTest.sections.map((section, sectionIndex) => (
               <article key={section.id} className="rounded-lg border border-border bg-background/60 p-4">
-                <h3 className="font-semibold text-stone-100">Section {sectionIndex + 1}: {section.title}</h3>
+                <h3 className="font-semibold text-stone-100">
+                  Section {sectionIndex + 1}: {section.title} · {section.timeLimitMinutes} min
+                </h3>
                 <div className="mt-3 space-y-3">
                   {section.groups.map((group) => (
                     <div key={group.id} className="rounded-md border border-border/70 p-3">
@@ -703,6 +763,11 @@ export function InstructorTestsPanel({
                           <p className="text-xs font-medium text-stone-300">{group.passage.title}</p>
                           <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-stone-400">{group.passage.body}</p>
                         </div>
+                      )}
+                      {group.matchingOptions && (
+                        <p className="mt-3 text-xs text-stone-500">
+                          Shared matching options: {group.matchingOptions.join(" · ")}
+                        </p>
                       )}
                       <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-stone-300">
                         {group.questions.map((question) => (
@@ -760,7 +825,7 @@ export function InstructorTestsPanel({
                 <h3 id="json-import-title" className="text-sm font-semibold text-stone-100">Load from JSON</h3>
               </div>
               <p className="mt-1 text-xs leading-5 text-stone-500">
-                Paste a test definition to validate and load it into the editable fields below.
+                Add a timeLimitMinutes value to each section. The total is calculated from those section limits.
               </p>
               <textarea
                 rows={7}
@@ -769,7 +834,7 @@ export function InstructorTestsPanel({
                   setJsonInput(event.target.value);
                   setJsonErrors([]);
                 }}
-                placeholder={'{\n  "examFamily": "ielts",\n  "track": "full",\n  "title": "Sample test",\n  "description": "A complete practice test",\n  "timeLimits": { "totalMinutes": 60 },\n  "sections": [{\n    "id": "reading",\n    "skill": "reading",\n    "title": "Reading",\n    "groups": [{\n      "id": "reading-group-1",\n      "title": "Short passage",\n      "instructions": "Read the passage and answer the question.",\n      "passage": { "title": "A short text", "body": "Passage text goes here." },\n      "questions": [{ "id": "reading-q1", "type": "short_answer", "prompt": "What is the main idea?" }]\n    }]\n  }]\n}'}
+                placeholder={'{\n  "examFamily": "ielts",\n  "track": "full",\n  "title": "Sample test",\n  "description": "A complete practice test",\n  "timeLimits": { "totalMinutes": 60 },\n  "sections": [{\n    "id": "reading",\n    "skill": "reading",\n    "title": "Reading",\n    "timeLimitMinutes": 60,\n    "groups": [{\n      "id": "reading-group-1",\n      "title": "Short passage",\n      "instructions": "Read the passage and answer the questions.",\n      "passage": { "title": "A short text", "body": "Passage text goes here." },\n      "matchingOptions": ["Heading A", "Heading B"],\n      "questions": [\n        { "id": "reading-q1", "type": "true_false_not_given", "prompt": "The text supports this statement.", "correctAnswer": "True" },\n        { "id": "reading-q2", "type": "fill_in_the_blank", "prompt": "The main idea is ____.", "correctAnswer": "shared access" },\n        { "id": "reading-q3", "type": "matching", "prompt": "Match this heading.", "correctAnswer": "Heading A" }\n      ]\n    }]\n  }]\n}'}
                 className={`${FIELD_CLASS} mt-3 font-mono text-xs`}
               />
               {jsonErrors.length > 0 && (
@@ -835,7 +900,8 @@ export function InstructorTestsPanel({
                     </div>
                     <p className="mt-1 text-xs text-stone-500">{test.description}</p>
                     <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-stone-400">
-                      <span>{test.timeLimits.totalMinutes} min</span>
+                      <span>{getTestTotalMinutes(test.sections)} min total</span>
+                      <span>{test.sections.map((section) => `${section.title} ${section.timeLimitMinutes} min`).join(" · ")}</span>
                       <span>{test.sections.length} sections</span>
                       <span>{questionCount(test)} questions</span>
                     </div>

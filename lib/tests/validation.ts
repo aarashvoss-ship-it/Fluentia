@@ -8,6 +8,7 @@ import type {
   TestSkill,
   TestTrack,
 } from "@/types/tests";
+import { getDefaultSectionMinutes } from "@/types/tests";
 
 const TEST_TRACKS = new Set<TestTrack>([
   "full",
@@ -27,7 +28,14 @@ const QUESTION_TYPES = new Set<TestQuestion["type"]>([
   "multiple_choice",
   "short_answer",
   "long_answer",
+  "true_false_not_given",
+  "yes_no_not_given",
+  "fill_in_the_blank",
+  "matching",
 ]);
+
+const TRUE_FALSE_ANSWERS = new Set(["True", "False", "Not Given"]);
+const YES_NO_ANSWERS = new Set(["Yes", "No", "Not Given"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -89,6 +97,7 @@ function parseQuestion(
   path: string,
   errors: string[],
   identifiers: Set<string>,
+  matchingOptions?: string[],
 ): TestQuestion | undefined {
   if (!isRecord(value)) {
     errors.push(`${path} must be an object.`);
@@ -99,7 +108,7 @@ function parseQuestion(
   if (id) identifiers.add(id);
   const prompt = requiredText(value.prompt, `${path}.prompt`, errors);
   if (!QUESTION_TYPES.has(value.type as TestQuestion["type"])) {
-    errors.push(`${path}.type must be multiple_choice, short_answer, or long_answer.`);
+    errors.push(`${path}.type must be one of the supported IELTS question types.`);
   }
   const type = QUESTION_TYPES.has(value.type as TestQuestion["type"])
     ? value.type as TestQuestion["type"]
@@ -115,6 +124,29 @@ function parseQuestion(
   if (type === "multiple_choice" && (!options || options.length < 2)) {
     errors.push(`${path}.options needs at least two choices for a multiple-choice question.`);
   }
+  if (type === "matching" && (!matchingOptions || matchingOptions.length < 2)) {
+    errors.push(`${path} requires at least two shared group matchingOptions.`);
+  }
+  let correctAnswer: string | undefined;
+  if (value.correctAnswer !== undefined) {
+    if (typeof value.correctAnswer !== "string") {
+      errors.push(`${path}.correctAnswer must be text.`);
+    } else if (value.correctAnswer.trim()) {
+      correctAnswer = value.correctAnswer.trim();
+      if (type === "multiple_choice" && options && !options.includes(correctAnswer)) {
+        errors.push(`${path}.correctAnswer must match one of its options.`);
+      }
+      if (type === "matching" && matchingOptions && !matchingOptions.includes(correctAnswer)) {
+        errors.push(`${path}.correctAnswer must match one of the group's matchingOptions.`);
+      }
+      if (type === "true_false_not_given" && !TRUE_FALSE_ANSWERS.has(correctAnswer)) {
+        errors.push(`${path}.correctAnswer must be True, False, or Not Given.`);
+      }
+      if (type === "yes_no_not_given" && !YES_NO_ANSWERS.has(correctAnswer)) {
+        errors.push(`${path}.correctAnswer must be Yes, No, or Not Given.`);
+      }
+    }
+  }
   if (value.placeholder !== undefined && typeof value.placeholder !== "string") {
     errors.push(`${path}.placeholder must be text.`);
   }
@@ -123,6 +155,7 @@ function parseQuestion(
     type,
     prompt,
     ...(options ? { options } : {}),
+    ...(correctAnswer ? { correctAnswer } : {}),
     ...(typeof value.placeholder === "string" && value.placeholder.trim()
       ? { placeholder: value.placeholder.trim() }
       : {}),
@@ -144,6 +177,14 @@ function parseGroup(
   if (id) identifiers.add(id);
   const title = requiredText(value.title, `${path}.title`, errors);
   const instructions = requiredText(value.instructions, `${path}.instructions`, errors);
+  let matchingOptions: string[] | undefined;
+  if (value.matchingOptions !== undefined) {
+    if (!Array.isArray(value.matchingOptions) || value.matchingOptions.some((option) => typeof option !== "string")) {
+      errors.push(`${path}.matchingOptions must be an array of text options.`);
+    } else {
+      matchingOptions = value.matchingOptions.map((option) => option.trim()).filter(Boolean);
+    }
+  }
   let passage: TestQuestionGroup["passage"];
   if (value.passage !== undefined && value.passage !== null) {
     if (!isRecord(value.passage)) {
@@ -162,7 +203,7 @@ function parseGroup(
   const questions = Array.isArray(value.questions)
     ? value.questions
       .map((question, index) =>
-        parseQuestion(question, `${path}.questions[${index}]`, errors, identifiers),
+        parseQuestion(question, `${path}.questions[${index}]`, errors, identifiers, matchingOptions),
       )
       .filter((question): question is TestQuestion => question !== undefined)
     : [];
@@ -170,6 +211,7 @@ function parseGroup(
     id,
     title,
     instructions,
+    ...(matchingOptions ? { matchingOptions } : {}),
     ...(passage ? { passage } : {}),
     ...(audioPrompt ? { audioPrompt } : {}),
     questions,
@@ -181,6 +223,7 @@ function parseSection(
   path: string,
   errors: string[],
   identifiers: Set<string>,
+  track: TestTrack,
 ): TestSection | undefined {
   if (!isRecord(value)) {
     errors.push(`${path} must be an object.`);
@@ -196,12 +239,13 @@ function parseSection(
   const skill = TEST_SKILLS.has(value.skill as TestSkill)
     ? value.skill as TestSkill
     : "reading";
-  const timeLimitMinutes = positiveNumber(
+  const parsedTimeLimitMinutes = positiveNumber(
     value.timeLimitMinutes,
     `${path}.timeLimitMinutes`,
     errors,
     true,
   );
+  const timeLimitMinutes = parsedTimeLimitMinutes ?? getDefaultSectionMinutes(track, skill);
   if (!Array.isArray(value.groups) || value.groups.length === 0) {
     errors.push(`${path}.groups must contain at least one question group.`);
   }
@@ -216,7 +260,7 @@ function parseSection(
     id,
     skill,
     title,
-    ...(timeLimitMinutes ? { timeLimitMinutes } : {}),
+    timeLimitMinutes,
     groups,
   };
 }
@@ -248,11 +292,6 @@ export function validateTestDefinition(value: unknown): TestDefinitionValidation
     timeLimits.totalMinutes,
     "timeLimits.totalMinutes",
     errors,
-  ) || 1;
-  const sectionMinutes = positiveNumber(
-    timeLimits.sectionMinutes,
-    "timeLimits.sectionMinutes",
-    errors,
     true,
   );
   if (!Array.isArray(value.sections) || value.sections.length === 0) {
@@ -262,10 +301,14 @@ export function validateTestDefinition(value: unknown): TestDefinitionValidation
   const sections = Array.isArray(value.sections)
     ? value.sections
       .map((section, index) =>
-        parseSection(section, `sections[${index}]`, errors, identifiers),
+        parseSection(section, `sections[${index}]`, errors, identifiers, track),
       )
       .filter((section): section is TestSection => section !== undefined)
     : [];
+  const calculatedTotalMinutes = sections.reduce(
+    (total, section) => total + section.timeLimitMinutes,
+    0,
+  );
   const id =
     typeof value.id === "string" && value.id.trim()
       ? value.id.trim()
@@ -282,8 +325,7 @@ export function validateTestDefinition(value: unknown): TestDefinitionValidation
       title,
       description,
       timeLimits: {
-        totalMinutes,
-        ...(sectionMinutes ? { sectionMinutes } : {}),
+        totalMinutes: calculatedTotalMinutes || totalMinutes || 1,
       },
       sections,
     },
