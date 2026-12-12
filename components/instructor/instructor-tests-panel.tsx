@@ -3,11 +3,15 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   ArrowLeft,
+  ChevronDown,
   Eye,
   FileJson2,
   Plus,
   Save,
+  Sparkles,
   UsersRound,
+  UploadCloud,
+  X,
 } from "lucide-react";
 import { validateTestDefinition } from "@/lib/tests/validation";
 import type {
@@ -25,9 +29,21 @@ interface InstructorTestsPanelProps {
   students: StudentUser[];
   studentsLoading: boolean;
   studentsError: string | null;
+  lessons: Array<{
+    id: string;
+    title: string;
+    status: string;
+  }>;
 }
 
 type PanelView = "list" | "edit" | "preview";
+interface UploadedLessonSource {
+  name: string;
+  json: string;
+}
+
+const MAX_LESSON_JSON_BYTES = 1024 * 1024;
+const MAX_UPLOADED_LESSONS = 5;
 
 const TRACKS: TestTrack[] = [
   "full",
@@ -106,6 +122,7 @@ export function InstructorTestsPanel({
   students,
   studentsLoading,
   studentsError,
+  lessons,
 }: InstructorTestsPanelProps) {
   const [tests, setTests] = useState<InstructorTestRecord[]>([]);
   const [view, setView] = useState<PanelView>("list");
@@ -116,6 +133,13 @@ export function InstructorTestsPanel({
   const [previewTest, setPreviewTest] = useState<InstructorTestRecord | null>(null);
   const [jsonInput, setJsonInput] = useState("");
   const [jsonErrors, setJsonErrors] = useState<string[]>([]);
+  const [generationTrack, setGenerationTrack] = useState<TestTrack>("full");
+  const [generationFocusNotes, setGenerationFocusNotes] = useState("");
+  const [selectedLessonIds, setSelectedLessonIds] = useState<string[]>([]);
+  const [uploadedLessonSources, setUploadedLessonSources] = useState<UploadedLessonSource[]>([]);
+  const [pastedLessonJson, setPastedLessonJson] = useState("");
+  const [generationError, setGenerationError] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -159,6 +183,11 @@ export function InstructorTestsPanel({
     setAssignedStudentIds([]);
     setJsonInput("");
     setJsonErrors([]);
+    setSelectedLessonIds([]);
+    setUploadedLessonSources([]);
+    setPastedLessonJson("");
+    setGenerationFocusNotes("");
+    setGenerationError(null);
     setError(null);
     setNotice(null);
   }
@@ -170,6 +199,12 @@ export function InstructorTestsPanel({
     setAssignmentOnly(false);
     setJsonInput("");
     setJsonErrors([]);
+    setGenerationTrack("full");
+    setGenerationFocusNotes("");
+    setSelectedLessonIds([]);
+    setUploadedLessonSources([]);
+    setPastedLessonJson("");
+    setGenerationError(null);
     setError(null);
     setNotice(null);
     setView("edit");
@@ -330,6 +365,109 @@ export function InstructorTestsPanel({
         ? current.filter((id) => id !== studentId)
         : [...current, studentId],
     );
+  }
+
+  function toggleLessonSource(lessonId: string) {
+    setSelectedLessonIds((current) =>
+      current.includes(lessonId)
+        ? current.filter((id) => id !== lessonId)
+        : [...current, lessonId],
+    );
+    setGenerationError(null);
+  }
+
+  async function addLessonJsonFiles(files: FileList | null) {
+    const selectedFiles = Array.from(files || []);
+    if (uploadedLessonSources.length + selectedFiles.length > MAX_UPLOADED_LESSONS) {
+      setGenerationError(`Choose no more than ${MAX_UPLOADED_LESSONS} uploaded lesson files.`);
+      return;
+    }
+    try {
+      const newSources = await Promise.all(selectedFiles.map(async (file) => {
+        if (!file.name.toLowerCase().endsWith(".json") || file.size > MAX_LESSON_JSON_BYTES) {
+          throw new Error("Choose JSON files no larger than 1 MB each.");
+        }
+        return { name: file.name, json: await file.text() };
+      }));
+      setUploadedLessonSources((current) => [...current, ...newSources]);
+      setGenerationError(null);
+    } catch (fileError) {
+      setGenerationError(getErrorMessage(fileError, "Unable to read the selected lesson JSON."));
+    }
+  }
+
+  async function generateTestDraft() {
+    setGenerationError(null);
+    let uploadedSources = [...uploadedLessonSources];
+    if (pastedLessonJson.trim()) {
+      try {
+        const parsed: unknown = JSON.parse(pastedLessonJson);
+        const pastedValues = Array.isArray(parsed) ? parsed : [parsed];
+        uploadedSources = [
+          ...uploadedSources,
+          ...pastedValues.map((value, index) => ({
+            name: `Pasted lesson ${index + 1}.json`,
+            json: JSON.stringify(value),
+          })),
+        ];
+      } catch (parseError) {
+        setGenerationError(`Pasted lesson JSON is invalid: ${getErrorMessage(parseError, "Check the JSON syntax.")}`);
+        return;
+      }
+    }
+    if (selectedLessonIds.length === 0 && uploadedSources.length === 0) {
+      setGenerationError("Select or provide at least one lesson source.");
+      return;
+    }
+    if (uploadedSources.length > MAX_UPLOADED_LESSONS) {
+      setGenerationError(`Choose no more than ${MAX_UPLOADED_LESSONS} uploaded or pasted lesson sources.`);
+      return;
+    }
+    if (selectedLessonIds.length + uploadedSources.length > 6) {
+      setGenerationError("Choose no more than six lesson sources at a time.");
+      return;
+    }
+    const uploadedBytes = uploadedSources.reduce(
+      (total, source) => total + new TextEncoder().encode(source.json).byteLength,
+      0,
+    );
+    if (uploadedBytes > 3 * 1024 * 1024
+      || uploadedSources.some((source) => new TextEncoder().encode(source.json).byteLength > MAX_LESSON_JSON_BYTES)) {
+      setGenerationError("Keep each lesson JSON under 1 MB and all uploaded sources under 3 MB.");
+      return;
+    }
+
+    setGenerating(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/instructor/tests/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          track: generationTrack,
+          focusNotes: generationFocusNotes,
+          databaseLessonIds: selectedLessonIds,
+          uploadedSources,
+        }),
+      });
+      const result = await response.json() as { error?: string; definition?: unknown };
+      if (!response.ok) throw new Error(result.error || "Unable to generate a test draft.");
+      const validation = validateTestDefinition(result.definition);
+      if (!validation.valid) {
+        throw new Error(`The generated draft did not pass validation: ${validation.errors.join(" ")}`);
+      }
+      setDraft({ ...validation.definition, id: "draft-test" });
+      setEditingId(null);
+      setAssignmentOnly(false);
+      setAssignedStudentIds([]);
+      setJsonErrors([]);
+      setNotice("AI-generated draft loaded. Review and edit every section before saving; nothing has been saved yet.");
+    } catch (generationFailure) {
+      setGenerationError(getErrorMessage(generationFailure, "Unable to generate a test draft."));
+    } finally {
+      setGenerating(false);
+    }
   }
 
   function renderAssignmentEditor() {
@@ -806,8 +944,8 @@ export function InstructorTestsPanel({
             </h2>
           </div>
           <div className="flex gap-2">
-            <button type="button" onClick={closeEditor} disabled={saving} className="rounded-md border border-border px-3 py-2 text-xs text-stone-300 hover:border-stone-600">Cancel</button>
-            <button type="button" onClick={() => void saveTest()} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-amber-500 px-3 py-2 text-xs font-semibold text-stone-950 transition hover:bg-amber-400 disabled:opacity-60">
+            <button type="button" onClick={closeEditor} disabled={saving || generating} className="rounded-md border border-border px-3 py-2 text-xs text-stone-300 hover:border-stone-600">Cancel</button>
+            <button type="button" onClick={() => void saveTest()} disabled={saving || generating} className="inline-flex items-center gap-2 rounded-md bg-amber-500 px-3 py-2 text-xs font-semibold text-stone-950 transition hover:bg-amber-400 disabled:opacity-60">
               <Save className="h-3.5 w-3.5" aria-hidden="true" />
               {saving ? "Saving..." : editingId ? "Save test" : "Create test"}
             </button>
@@ -819,6 +957,145 @@ export function InstructorTestsPanel({
 
         {!assignmentOnly && (
           <>
+            {!editingId && (
+              <details className="rounded-lg border border-border bg-surface p-4 sm:p-5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-stone-100 [&::-webkit-details-marker]:hidden">
+                  <span className="flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                    Generate from Lesson(s)
+                  </span>
+                  <ChevronDown className="h-4 w-4 text-stone-500" aria-hidden="true" />
+                </summary>
+                <div className="mt-4 space-y-4 border-t border-border pt-4">
+                  <p className="text-xs leading-5 text-stone-500">
+                    Create an editable IELTS test draft from lesson content. Generated content is checked against source excerpts and is not saved until you choose Create test.
+                  </p>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="text-xs text-stone-400">
+                      Test track
+                      <select
+                        value={generationTrack}
+                        onChange={(event) => setGenerationTrack(event.target.value as TestTrack)}
+                        disabled={generating}
+                        className={FIELD_CLASS}
+                      >
+                        {TRACKS.map((track) => (
+                          <option key={track} value={track}>{track}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="text-xs text-stone-400">
+                      Focus or notes (optional)
+                      <textarea
+                        rows={2}
+                        maxLength={1200}
+                        value={generationFocusNotes}
+                        onChange={(event) => setGenerationFocusNotes(event.target.value)}
+                        disabled={generating}
+                        placeholder="For example: focus on travel vocabulary and reading for detail."
+                        className={FIELD_CLASS}
+                      />
+                    </label>
+                  </div>
+
+                  <fieldset>
+                    <legend className="text-xs font-medium text-stone-300">Existing instructor lessons</legend>
+                    {lessons.length === 0 ? (
+                      <p className="mt-2 rounded-md border border-dashed border-border px-3 py-3 text-xs text-stone-500">
+                        No instructor lessons are available. You can upload or paste lesson JSON below.
+                      </p>
+                    ) : (
+                      <ul className="mt-2 grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2">
+                        {lessons.map((lesson) => (
+                          <li key={lesson.id}>
+                            <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border px-3 py-2.5 transition hover:border-amber-500/30">
+                              <input
+                                type="checkbox"
+                                checked={selectedLessonIds.includes(lesson.id)}
+                                onChange={() => toggleLessonSource(lesson.id)}
+                                disabled={generating}
+                                className="mt-0.5 accent-amber-400"
+                              />
+                              <span className="min-w-0">
+                                <span className="block truncate text-xs font-medium text-stone-200">{lesson.title}</span>
+                                <span className="mt-0.5 block text-[10px] capitalize text-stone-500">{lesson.status}</span>
+                              </span>
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </fieldset>
+
+                  <label className="block text-xs text-stone-400">
+                    Upload lesson JSON files (up to 5 files, 1 MB each)
+                    <span className="mt-2 flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2.5 text-xs text-stone-400">
+                      <UploadCloud className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                      <input
+                        type="file"
+                        accept=".json,application/json"
+                        multiple
+                        disabled={generating}
+                        onChange={(event) => {
+                          void addLessonJsonFiles(event.target.files);
+                          event.target.value = "";
+                        }}
+                        className="min-w-0 text-xs file:mr-3 file:rounded file:border-0 file:bg-amber-500/10 file:px-2 file:py-1 file:text-xs file:text-amber-200"
+                      />
+                    </span>
+                  </label>
+                  {uploadedLessonSources.length > 0 && (
+                    <ul className="space-y-1">
+                      {uploadedLessonSources.map((source, index) => (
+                        <li key={`${source.name}-${index}`} className="flex items-center justify-between gap-3 rounded border border-border/70 px-3 py-2 text-xs text-stone-400">
+                          <span className="truncate">{source.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => setUploadedLessonSources((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                            disabled={generating}
+                            aria-label={`Remove ${source.name}`}
+                            className="text-stone-500 transition hover:text-rose-300"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <label className="block text-xs text-stone-400">
+                    Or paste lesson JSON
+                    <textarea
+                      rows={5}
+                      value={pastedLessonJson}
+                      onChange={(event) => {
+                        setPastedLessonJson(event.target.value);
+                        setGenerationError(null);
+                      }}
+                      disabled={generating}
+                      placeholder={'Paste one lesson JSON object or an array of lesson JSON objects.'}
+                      className={`${FIELD_CLASS} font-mono text-xs`}
+                    />
+                  </label>
+                  <p className="text-[11px] leading-5 text-stone-500">
+                    Selected lesson text is sent to Fluentia&apos;s configured AI provider for draft generation. Review the result before saving.
+                  </p>
+                  {generationError && (
+                    <p role="alert" className="rounded-md border border-rose-500/20 bg-rose-500/[0.05] px-3 py-2 text-xs text-rose-200">
+                      {generationError}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void generateTestDraft()}
+                    disabled={generating}
+                    className="inline-flex items-center gap-2 rounded-md bg-amber-500 px-3.5 py-2.5 text-xs font-semibold text-stone-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    {generating ? "Generating draft..." : "Generate editable draft"}
+                  </button>
+                </div>
+              </details>
+            )}
             <section className="rounded-lg border border-border bg-surface p-4 sm:p-5" aria-labelledby="json-import-title">
               <div className="flex items-center gap-2">
                 <FileJson2 className="h-4 w-4 text-amber-300" aria-hidden="true" />

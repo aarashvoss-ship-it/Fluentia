@@ -6062,7 +6062,16 @@ export default function InstructorWorkstationPage({
           );
         })()}
 
-        {activeTab === "tests" && <InstructorTestsPanel students={students} studentsLoading={studentsLoading} studentsError={studentsError} />}
+        {activeTab === "tests" && (
+          <InstructorTestsPanel
+            students={students}
+            studentsLoading={studentsLoading}
+            studentsError={studentsError}
+            lessons={createdLessons
+              .filter((lesson) => lesson.instructor_id === instructorId && lesson.is_archived !== true)
+              .map(({ id, title, status }) => ({ id, title, status }))}
+          />
+        )}
         {activeTab === "resource-hub" && <ResourceHubPage instructorId={instructorId} />}
 
         {activeTab === "builder" && <>
