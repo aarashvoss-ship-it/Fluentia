@@ -56,6 +56,13 @@ interface UploadedLessonSource {
 
 const MAX_LESSON_JSON_BYTES = 1024 * 1024;
 const MAX_UPLOADED_LESSONS = 5;
+const MAX_TEST_AUDIO_BYTES = 20 * 1024 * 1024;
+const TEST_AUDIO_MIME_TYPES: Record<string, string> = {
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  m4a: "audio/mp4",
+};
 
 const TRACKS: TestTrack[] = [
   "full",
@@ -173,6 +180,8 @@ export function InstructorTestsPanel({
   const [pastedLessonJson, setPastedLessonJson] = useState("");
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [audioUploads, setAudioUploads] = useState<Record<string, boolean>>({});
+  const [audioUploadErrors, setAudioUploadErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -329,6 +338,57 @@ export function InstructorTestsPanel({
           }
         : current,
     );
+  }
+
+  async function uploadAudioFile(sectionId: string, group: TestQuestionGroup, file: File) {
+    const extension = file.name.split(".").pop()?.toLowerCase() || "";
+    const contentType = TEST_AUDIO_MIME_TYPES[extension];
+    if (!contentType) {
+      setAudioUploadErrors((current) => ({ ...current, [group.id]: "Choose an MP3, WAV, OGG, or M4A audio file." }));
+      return;
+    }
+    if (file.size === 0 || file.size > MAX_TEST_AUDIO_BYTES) {
+      setAudioUploadErrors((current) => ({ ...current, [group.id]: "Choose a non-empty audio file no larger than 20 MB." }));
+      return;
+    }
+
+    setAudioUploads((current) => ({ ...current, [group.id]: true }));
+    setAudioUploadErrors((current) => ({ ...current, [group.id]: "" }));
+    try {
+      const response = await fetch(`/api/instructor/tests/audio?extension=${extension}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": contentType,
+          "X-File-Size": String(file.size),
+        },
+        body: file,
+      });
+      const result = await response.json() as { error?: string; url?: string };
+      if (!response.ok || !result.url) {
+        throw new Error(result.error || "Unable to upload the audio file.");
+      }
+
+      setDraft((current) => current ? {
+        ...current,
+        sections: current.sections.map((section) => section.id === sectionId
+          ? {
+              ...section,
+              groups: section.groups.map((currentGroup) => (
+                currentGroup.id === group.id && currentGroup.audioPrompt
+                  ? { ...currentGroup, audioPrompt: { ...currentGroup.audioPrompt, audioUrl: result.url } }
+                  : currentGroup
+              )),
+            }
+          : section),
+      } : current);
+    } catch (uploadError) {
+      setAudioUploadErrors((current) => ({
+        ...current,
+        [group.id]: getErrorMessage(uploadError, "Unable to upload the audio file."),
+      }));
+    } finally {
+      setAudioUploads((current) => ({ ...current, [group.id]: false }));
+    }
   }
 
   function updateQuestion(
@@ -829,10 +889,10 @@ export function InstructorTestsPanel({
                         <div className="flex items-center justify-between gap-2">
                           <p className="text-xs font-medium text-stone-300">Audio prompt</p>
                           {group.audioPrompt ? (
-                            <button type="button" onClick={() => {
+                            <button type="button" disabled={audioUploads[group.id]} onClick={() => {
                               const { audioPrompt: _audioPrompt, ...rest } = group;
                               updateGroup(section.id, group.id, rest);
-                            }} className="text-[11px] text-stone-500 hover:text-rose-300">Remove</button>
+                            }} className="text-[11px] text-stone-500 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-50">Remove</button>
                           ) : (
                             <button type="button" onClick={() => updateGroup(section.id, group.id, { audioPrompt: { title: "", instructions: "" } })} className="text-[11px] text-amber-300 hover:text-amber-200">Add audio prompt</button>
                           )}
@@ -842,6 +902,28 @@ export function InstructorTestsPanel({
                             <input aria-label="Audio prompt title" value={group.audioPrompt.title} onChange={(event) => updateGroup(section.id, group.id, { audioPrompt: { ...group.audioPrompt!, title: event.target.value } })} placeholder="Prompt title" className={FIELD_CLASS} />
                             <input aria-label="Audio instructions" value={group.audioPrompt.instructions} onChange={(event) => updateGroup(section.id, group.id, { audioPrompt: { ...group.audioPrompt!, instructions: event.target.value } })} placeholder="Instructions" className={FIELD_CLASS} />
                             <input aria-label="Audio URL" value={group.audioPrompt.audioUrl || ""} onChange={(event) => updateGroup(section.id, group.id, { audioPrompt: { ...group.audioPrompt!, audioUrl: event.target.value } })} placeholder="Audio URL (optional)" className={FIELD_CLASS} />
+                            <label className="block text-xs text-stone-400">
+                              Upload audio file (MP3, WAV, OGG, or M4A · up to 20 MB)
+                              <input
+                                type="file"
+                                accept="audio/mpeg,audio/wav,audio/ogg,audio/mp4,.mp3,.wav,.ogg,.m4a"
+                                aria-label={`Upload audio file for ${group.title}`}
+                                disabled={audioUploads[group.id]}
+                                onChange={(event) => {
+                                  const file = event.currentTarget.files?.[0];
+                                  if (file) void uploadAudioFile(section.id, group, file);
+                                  event.currentTarget.value = "";
+                                }}
+                                className="mt-1 block w-full text-xs text-stone-400 file:mr-3 file:rounded file:border-0 file:bg-amber-500/10 file:px-2 file:py-1.5 file:text-xs file:text-amber-200"
+                              />
+                              {audioUploads[group.id] && <span role="status" className="mt-1 block text-[11px] text-amber-300">Uploading audio...</span>}
+                              {audioUploadErrors[group.id] && <span role="alert" className="mt-1 block text-[11px] text-rose-300">{audioUploadErrors[group.id]}</span>}
+                            </label>
+                            {group.audioPrompt.audioUrl?.trim() && (
+                              <audio controls preload="metadata" src={group.audioPrompt.audioUrl.trim()} className="w-full">
+                                Your browser does not support audio playback.
+                              </audio>
+                            )}
                             <input aria-label="Audio description" value={group.audioPrompt.sampleDescription || ""} onChange={(event) => updateGroup(section.id, group.id, { audioPrompt: { ...group.audioPrompt!, sampleDescription: event.target.value } })} placeholder="Prompt description (optional)" className={FIELD_CLASS} />
                           </div>
                         )}

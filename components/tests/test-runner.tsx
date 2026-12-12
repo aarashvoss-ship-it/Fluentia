@@ -106,6 +106,7 @@ export function TestRunner({ test }: { test: TestDefinition }) {
     : [];
   const currentSectionFirstQuestion = currentSectionItems[0]?.number;
   const currentSectionLastQuestion = currentSectionItems[currentSectionItems.length - 1]?.number;
+  const audioSource = currentItem?.group.audioPrompt?.audioUrl?.trim();
   const sectionNumber = currentItem
     ? test.sections.findIndex((section) => section.id === currentItem.section.id) + 1
     : 1;
@@ -293,19 +294,38 @@ export function TestRunner({ test }: { test: TestDefinition }) {
             </ol>
             <div className="mt-5 border-t border-border pt-4">
               <p className="text-xs text-stone-400">Question {attempt.currentQuestionIndex + 1} of {items.length}</p>
-              <div className="mt-3 grid grid-cols-5 gap-1.5">
-                {items.map((item, index) => (
-                  <button
-                    key={item.question.id}
-                    type="button"
-                    onClick={() => goToQuestion(index)}
-                    aria-label={`Go to question ${index + 1}${attempt.answers[item.question.id]?.trim() ? ", answered" : ", unanswered"}`}
-                    aria-current={index === attempt.currentQuestionIndex ? "step" : undefined}
-                    className={`h-8 rounded-md border text-[11px] transition ${index === attempt.currentQuestionIndex ? "border-amber-400/50 bg-amber-500/10 text-amber-200" : attempt.answers[item.question.id]?.trim() ? "border-emerald-500/25 text-emerald-300" : "border-border text-stone-500 hover:text-stone-200"}`}
-                  >
-                    {index + 1}
-                  </button>
-                ))}
+              <div className="mt-3 space-y-3">
+                {test.sections.map((section) => {
+                  const sectionItems = items.filter((item) => item.section.id === section.id);
+                  if (sectionItems.length === 0) return null;
+                  const firstQuestion = sectionItems[0].number;
+                  const lastQuestion = sectionItems[sectionItems.length - 1].number;
+                  const skillLabel = section.skill.charAt(0).toUpperCase() + section.skill.slice(1);
+                  return (
+                    <div key={section.id} className="rounded-md border border-border/70 bg-background/40 p-2.5">
+                      <p className="mb-2 text-[10px] font-medium text-stone-400">
+                        {skillLabel} ({firstQuestion}{firstQuestion === lastQuestion ? "" : `–${lastQuestion}`})
+                      </p>
+                      <div className="grid grid-cols-5 gap-1.5">
+                        {sectionItems.map((item) => {
+                          const index = item.number - 1;
+                          return (
+                            <button
+                              key={item.question.id}
+                              type="button"
+                              onClick={() => goToQuestion(index)}
+                              aria-label={`Go to question ${item.number}${attempt.answers[item.question.id]?.trim() ? ", answered" : ", unanswered"}`}
+                              aria-current={index === attempt.currentQuestionIndex ? "step" : undefined}
+                              className={`h-8 rounded-md border text-[11px] transition ${index === attempt.currentQuestionIndex ? "border-amber-400/50 bg-amber-500/10 text-amber-200" : attempt.answers[item.question.id]?.trim() ? "border-emerald-500/25 text-emerald-300" : "border-border text-stone-500 hover:text-stone-200"}`}
+                            >
+                              {item.number}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
               <p className="mt-4 text-[11px] text-stone-500">{answeredCount} answered</p>
             </div>
@@ -339,11 +359,11 @@ export function TestRunner({ test }: { test: TestDefinition }) {
                 <p className="mt-1 text-xs leading-5 text-stone-500">
                   {currentItem.group.audioPrompt.sampleDescription || currentItem.group.audioPrompt.instructions}
                 </p>
-                {currentItem.group.audioPrompt.audioUrl ? (
+                {audioSource ? (
                   <audio
                     controls
                     preload="metadata"
-                    src={currentItem.group.audioPrompt.audioUrl}
+                    src={audioSource}
                     className="mt-3 w-full"
                   >
                     Your browser does not support audio playback.
