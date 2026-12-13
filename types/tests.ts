@@ -70,6 +70,7 @@ export interface TestDefinition {
   title: string;
   description: string;
   timeLimits: TestTimeLimits;
+  freezeOnTimeExpiry?: boolean;
   sections: TestSection[];
 }
 

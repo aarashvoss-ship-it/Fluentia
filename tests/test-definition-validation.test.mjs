@@ -46,7 +46,26 @@ test("validates and normalizes a complete test definition", () => {
   assert.equal(result.valid, true);
   if (!result.valid) return;
   assert.equal(result.definition.id, "draft-test");
+  assert.equal(result.definition.freezeOnTimeExpiry, false);
   assert.equal(result.definition.sections[0].groups[0].questions.length, 1);
+});
+
+test("validates the optional freeze-on-expiry setting", () => {
+  const enabled = validateTestDefinition({
+    ...validDefinition,
+    freezeOnTimeExpiry: true,
+  });
+  assert.equal(enabled.valid, true);
+  if (enabled.valid) assert.equal(enabled.definition.freezeOnTimeExpiry, true);
+
+  const invalid = validateTestDefinition({
+    ...validDefinition,
+    freezeOnTimeExpiry: "true",
+  });
+  assert.equal(invalid.valid, false);
+  if (!invalid.valid) {
+    assert.ok(invalid.errors.some((message) => message.includes("freezeOnTimeExpiry must be a boolean")));
+  }
 });
 
 test("preserves optional section and group icons and rich text in test definitions", () => {

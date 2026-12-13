@@ -37,7 +37,8 @@ function validateRunnerState(value: unknown, definition: TestDefinition): TestRu
   const sectionRemainingSeconds: Record<string, number> = {};
   for (const section of definition.sections) {
     const remaining = value.sectionRemainingSeconds[section.id];
-    if (!Number.isInteger(remaining) || (remaining as number) < 0
+    if (!Number.isSafeInteger(remaining)
+      || (definition.freezeOnTimeExpiry === true && (remaining as number) < 0)
       || (remaining as number) > section.timeLimitMinutes * 60) return null;
     sectionRemainingSeconds[section.id] = remaining as number;
   }

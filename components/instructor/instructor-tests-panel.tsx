@@ -165,6 +165,7 @@ function createBlankTest(): TestDefinition {
     title: "New IELTS Test",
     description: "",
     timeLimits: { totalMinutes: getTestTotalMinutes(sections) },
+    freezeOnTimeExpiry: false,
     sections,
   };
 }
@@ -179,7 +180,7 @@ function questionCount(test: TestDefinition) {
 
 function getTestDefinition(test: InstructorTestRecord): TestDefinition {
   const { assignedStudentIds: _assigned, createdAt: _createdAt, updatedAt: _updatedAt, ...definition } = test;
-  return definition;
+  return { ...definition, freezeOnTimeExpiry: definition.freezeOnTimeExpiry === true };
 }
 
 function downloadJsonFile(title: string, json: string) {
@@ -1207,6 +1208,22 @@ export function InstructorTestsPanel({
                 onChange={(event) => setDraft((current) => current ? { ...current, description: event.target.value } : current)}
                 className={FIELD_CLASS}
               />
+            </label>
+            <label className="flex items-start gap-3 rounded-md border border-border bg-background/60 p-3 text-xs sm:col-span-2">
+              <input
+                type="checkbox"
+                checked={draft.freezeOnTimeExpiry === true}
+                onChange={(event) => setDraft((current) => current
+                  ? { ...current, freezeOnTimeExpiry: event.target.checked }
+                  : current)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-amber-500"
+              />
+              <span>
+                <span className="block font-medium text-stone-200">Freeze test when time expires</span>
+                <span className="mt-1 block leading-5 text-stone-400">
+                  When off, students can continue answering with a red timer counting into overtime.
+                </span>
+              </span>
             </label>
           </div>
         </section>

@@ -294,6 +294,12 @@ export function validateTestDefinition(value: unknown): TestDefinitionValidation
     : "full";
   const title = requiredText(value.title, "title", errors);
   const description = requiredText(value.description, "description", errors);
+  const freezeOnTimeExpiry = value.freezeOnTimeExpiry === undefined
+    ? false
+    : value.freezeOnTimeExpiry;
+  if (typeof freezeOnTimeExpiry !== "boolean") {
+    errors.push("freezeOnTimeExpiry must be a boolean.");
+  }
   if (!isRecord(value.timeLimits)) {
     errors.push("timeLimits must be an object.");
   }
@@ -337,6 +343,7 @@ export function validateTestDefinition(value: unknown): TestDefinitionValidation
       timeLimits: {
         totalMinutes: calculatedTotalMinutes || totalMinutes || 1,
       },
+      freezeOnTimeExpiry: freezeOnTimeExpiry === true,
       sections,
     },
   };

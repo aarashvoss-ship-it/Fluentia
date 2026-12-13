@@ -28,9 +28,11 @@ interface RunnerItem {
 }
 
 function formatTime(seconds: number) {
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
-  return `${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
+  const absoluteSeconds = Math.abs(seconds);
+  const minutes = Math.floor(absoluteSeconds / 60);
+  const remainingSeconds = absoluteSeconds % 60;
+  const sign = seconds < 0 ? "-" : "";
+  return `${sign}${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
 }
 
 async function saveAttempt(
@@ -112,6 +114,23 @@ function makeInitialAttempt(test: TestDefinition, resume?: ResumableTestAttempt 
   let currentQuestionIndex = resume.runnerState.currentQuestionIndex;
   let elapsedSeconds = Math.max(0, Math.floor((Date.now() - new Date(resume.updatedAt).getTime()) / 1000));
   let submissionState: StudentTestAttempt["submissionState"] = "in_progress";
+
+  if (test.freezeOnTimeExpiry !== true) {
+    const activeSection = sections[currentSectionIndex];
+    const remaining = sectionRemainingSeconds[activeSection.id] ?? activeSection.timeLimitMinutes * 60;
+    sectionRemainingSeconds[activeSection.id] = remaining - elapsedSeconds;
+    return {
+      id: resume.id,
+      testId: test.id,
+      answers: resume.answers,
+      currentSectionIndex,
+      currentQuestionIndex,
+      remainingSeconds: sectionRemainingSeconds[activeSection.id],
+      sectionRemainingSeconds,
+      submissionState,
+      startedAt: resume.startedAt,
+    };
+  }
 
   while (currentSectionIndex < sections.length) {
     const section = sections[currentSectionIndex];
@@ -275,6 +294,14 @@ export function TestRunner({
         const activeSection = test.sections[current.currentSectionIndex];
         if (!activeSection) return current;
         const remaining = current.sectionRemainingSeconds[activeSection.id] ?? activeSection.timeLimitMinutes * 60;
+        if (test.freezeOnTimeExpiry !== true) {
+          const nextRemaining = remaining - 1;
+          const sectionRemainingSeconds = {
+            ...current.sectionRemainingSeconds,
+            [activeSection.id]: nextRemaining,
+          };
+          return { ...current, remainingSeconds: nextRemaining, sectionRemainingSeconds };
+        }
         if (remaining <= 1) {
           const sectionRemainingSeconds = {
             ...current.sectionRemainingSeconds,
@@ -313,7 +340,7 @@ export function TestRunner({
       });
     }, 1000);
     return () => window.clearInterval(timerId);
-  }, [attempt.submissionState, items, speakingRecording, speakingUploadQuestionId, test.sections]);
+  }, [attempt.submissionState, items, speakingRecording, speakingUploadQuestionId, test.freezeOnTimeExpiry, test.sections]);
 
   const currentItem = items[attempt.currentQuestionIndex];
   const answeredCount = items.filter(({ question }) =>
@@ -588,11 +615,11 @@ export function TestRunner({
             </p>
           </div>
           <div
-            className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-2 text-xs tabular-nums text-stone-300"
+            className={`inline-flex items-center gap-2 rounded-full border bg-surface px-3 py-2 text-xs tabular-nums ${attempt.remainingSeconds <= 0 ? "border-rose-500/30 text-rose-300" : "border-border text-stone-300"}`}
             role="timer"
-            aria-label={`Section time remaining ${formatTime(attempt.remainingSeconds)}`}
+            aria-label={`${attempt.remainingSeconds <= 0 ? "Section overtime" : "Section time remaining"} ${formatTime(attempt.remainingSeconds)}`}
           >
-            <Clock3 className="h-3.5 w-3.5 text-stone-500" aria-hidden="true" />
+            <Clock3 className={`h-3.5 w-3.5 ${attempt.remainingSeconds <= 0 ? "text-rose-300" : "text-stone-500"}`} aria-hidden="true" />
             {formatTime(attempt.remainingSeconds)}
           </div>
         </header>
@@ -633,7 +660,9 @@ export function TestRunner({
                       </span>
                       <span className="flex shrink-0 flex-col items-end gap-0.5 text-[10px] text-stone-500">
                         <span>{questionCount} {questionCount === 1 ? "question" : "questions"}</span>
-                        <span>{formatTime(attempt.sectionRemainingSeconds[section.id] ?? section.timeLimitMinutes * 60)}</span>
+                        <span className={(attempt.sectionRemainingSeconds[section.id] ?? section.timeLimitMinutes * 60) <= 0 ? "text-rose-300" : ""}>
+                          {formatTime(attempt.sectionRemainingSeconds[section.id] ?? section.timeLimitMinutes * 60)}
+                        </span>
                       </span>
                     </button>
                   </li>

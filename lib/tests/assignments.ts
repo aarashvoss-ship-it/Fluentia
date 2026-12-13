@@ -113,8 +113,8 @@ function readRunnerProgress(value: unknown, definition: TestDefinition): TestRun
     : {};
   const sectionRemainingSeconds = Object.fromEntries(definition.sections.map((section) => {
     const valueForSection = remaining[section.id];
-    const valid = Number.isInteger(valueForSection)
-      && (valueForSection as number) >= 0
+    const valid = Number.isSafeInteger(valueForSection)
+      && (definition.freezeOnTimeExpiry !== true || (valueForSection as number) >= 0)
       && (valueForSection as number) <= section.timeLimitMinutes * 60;
     return [section.id, valid ? valueForSection as number : section.timeLimitMinutes * 60];
   }));
