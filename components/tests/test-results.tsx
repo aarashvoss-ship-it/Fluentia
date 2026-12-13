@@ -91,6 +91,10 @@ export function TestResults({ attemptId }: { attemptId: string }) {
               <div className="mt-4 space-y-4">
                 {section.groups.map((group) => <div key={group.id}>
                   <h3 className="mb-2 text-sm font-medium text-stone-200">{group.title}</h3>
+                  {group.audioPrompt?.transcript?.trim() && <section className="mb-3 rounded-lg border border-border bg-background/50 p-4" aria-label={`${group.audioPrompt.title} transcript`}>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-300">Audio transcript</p>
+                    <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-stone-300">{group.audioPrompt.transcript}</p>
+                  </section>}
                   <div className="space-y-2">
                     {group.questions.map((question, index) => {
                       const scoreItem = result.questionScores[question.id];

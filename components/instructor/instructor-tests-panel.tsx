@@ -925,6 +925,17 @@ export function InstructorTestsPanel({
                               </audio>
                             )}
                             <input aria-label="Audio description" value={group.audioPrompt.sampleDescription || ""} onChange={(event) => updateGroup(section.id, group.id, { audioPrompt: { ...group.audioPrompt!, sampleDescription: event.target.value } })} placeholder="Prompt description (optional)" className={FIELD_CLASS} />
+                            <label className="block text-xs text-stone-400">
+                              Transcript (optional)
+                              <textarea
+                                aria-label="Audio transcript"
+                                rows={5}
+                                value={group.audioPrompt.transcript || ""}
+                                onChange={(event) => updateGroup(section.id, group.id, { audioPrompt: { ...group.audioPrompt!, transcript: event.target.value } })}
+                                placeholder="Paste the audio transcript here."
+                                className={FIELD_CLASS}
+                              />
+                            </label>
                           </div>
                         )}
                       </div>

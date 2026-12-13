@@ -28,6 +28,7 @@ export interface TestAudioPrompt {
   instructions: string;
   audioUrl?: string;
   sampleDescription?: string;
+  transcript?: string;
 }
 
 export interface TestQuestion {
@@ -80,7 +81,9 @@ export interface ResumableTestAttempt {
   id: string;
   answers: Record<string, string>;
   runnerState: TestRunnerProgress;
+  status: "in_progress" | "submitted";
   startedAt: string;
+  submittedAt?: string;
   updatedAt: string;
 }
 

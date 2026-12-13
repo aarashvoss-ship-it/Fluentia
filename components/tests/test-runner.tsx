@@ -33,17 +33,22 @@ async function saveAttempt(
   status: "in_progress" | "submitted",
   answers: Record<string, string>,
   runnerState: TestRunnerProgress,
-) {
+): Promise<{ testDefinition?: TestDefinition }> {
   const response = await fetch("/api/student/tests/attempts", {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ testId, attemptId, status, answers, runnerState }),
   });
-  const result = await response.json().catch(() => ({})) as { error?: string; attempt?: unknown };
+  const result = await response.json().catch(() => ({})) as {
+    error?: string;
+    attempt?: unknown;
+    testDefinition?: TestDefinition;
+  };
   if (!response.ok || !result.attempt) {
     throw new Error(result.error || "Unable to save this test attempt.");
   }
+  return { testDefinition: result.testDefinition };
 }
 
 function saveProgressInOrder(
@@ -78,6 +83,21 @@ function makeInitialAttempt(test: TestDefinition, resume?: ResumableTestAttempt 
       ),
       submissionState: "in_progress",
       startedAt: new Date().toISOString(),
+    };
+  }
+
+  if (resume.status === "submitted") {
+    return {
+      id: resume.id,
+      testId: test.id,
+      answers: resume.answers,
+      currentSectionIndex: resume.runnerState.currentSectionIndex,
+      currentQuestionIndex: resume.runnerState.currentQuestionIndex,
+      remainingSeconds: 0,
+      sectionRemainingSeconds: resume.runnerState.sectionRemainingSeconds,
+      submissionState: "submitted",
+      startedAt: resume.startedAt,
+      submittedAt: resume.submittedAt,
     };
   }
 
@@ -147,15 +167,18 @@ export function TestRunner({
     [test],
   );
   const [attempt, setAttempt] = useState<StudentTestAttempt>(() => makeInitialAttempt(test, initialAttempt));
+  const [releasedDefinition, setReleasedDefinition] = useState<TestDefinition | null>(
+    () => initialAttempt?.status === "submitted" ? test : null,
+  );
   const [isReviewing, setIsReviewing] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"saving" | "saved" | "error">("saving");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [progressRetry, setProgressRetry] = useState(0);
   const [submissionSaving, setSubmissionSaving] = useState(false);
-  const [submissionSaved, setSubmissionSaved] = useState(false);
+  const [submissionSaved, setSubmissionSaved] = useState(initialAttempt?.status === "submitted");
   const [submissionRetry, setSubmissionRetry] = useState(0);
   const progressSaveQueue = useRef(Promise.resolve());
-  const submissionCompleted = useRef(false);
+  const submissionCompleted = useRef(initialAttempt?.status === "submitted");
   const savedExpiredSections = useRef(new Set<string>());
 
   useEffect(() => {
@@ -203,15 +226,16 @@ export function TestRunner({
   }, [attempt.answers, attempt.id, attempt.sectionRemainingSeconds, attempt.submissionState, persistAttempts, test.id, test.sections]);
 
   useEffect(() => {
-    if (!persistAttempts || attempt.submissionState !== "submitted") return;
+    if (!persistAttempts || attempt.submissionState !== "submitted" || initialAttempt?.status === "submitted") return;
     let active = true;
     setIsReviewing(false);
     setSubmissionSaving(true);
     setSubmissionSaved(false);
     setSaveError(null);
     void saveAttempt(test.id, attempt.id, "submitted", attempt.answers, runnerProgress(attempt))
-      .then(() => {
+      .then((result) => {
         if (active) {
+          if (result.testDefinition) setReleasedDefinition(result.testDefinition);
           submissionCompleted.current = true;
           setSubmissionSaved(true);
           setSaveError(null);
@@ -224,7 +248,7 @@ export function TestRunner({
         if (active) setSubmissionSaving(false);
       });
     return () => { active = false; };
-  }, [attempt.answers, attempt.id, attempt.submissionState, persistAttempts, submissionRetry, test.id]);
+  }, [attempt.answers, attempt.id, attempt.submissionState, initialAttempt?.status, persistAttempts, submissionRetry, test.id]);
 
   useEffect(() => {
     if (attempt.submissionState !== "in_progress") return;
@@ -356,6 +380,17 @@ export function TestRunner({
             >
               {submissionSaving ? "Saving..." : "Retry submission"}
             </button>}
+            {releasedDefinition?.sections.flatMap((section) => section.groups.flatMap((group) => (
+              group.audioPrompt?.transcript?.trim()
+                ? [{ sectionTitle: section.title, groupTitle: group.title, transcript: group.audioPrompt.transcript }]
+                : []
+            ))).map((item) => (
+              <section key={`${item.sectionTitle}:${item.groupTitle}`} className="mt-6 border-t border-border pt-5 text-left">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-300">{item.sectionTitle} · {item.groupTitle}</p>
+                <h2 className="mt-2 text-sm font-semibold text-stone-100">Audio transcript</h2>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-stone-300">{item.transcript}</p>
+              </section>
+            ))}
             <div className="mt-7 flex flex-wrap justify-center gap-3">
               <Link
                 href="/dashboard/tests/ielts"

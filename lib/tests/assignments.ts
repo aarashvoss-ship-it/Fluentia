@@ -1,5 +1,6 @@
 import { getPostgresPool, initializeDatabase } from "@/lib/db";
 import { validateTestDefinition } from "@/lib/tests/validation";
+import { stripTestDefinitionForStudent } from "@/lib/tests/student-definition";
 import type { AssignedTestSummary, ResumableTestAttempt, TestDefinition, TestRunnerProgress } from "@/types/tests";
 
 interface AssignedTestRow {
@@ -14,6 +15,7 @@ interface AssignedTestAndAttemptRow extends AssignedTestRow {
   attempt_runner_state: unknown;
   attempt_definition_snapshot: unknown;
   attempt_started_at: Date | string;
+  attempt_submitted_at: Date | string | null;
   attempt_updated_at: Date | string;
 }
 
@@ -28,33 +30,8 @@ function readDefinition(value: unknown): TestDefinition {
   return validation.definition;
 }
 
-function stripAnswerKeys(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(stripAnswerKeys);
-  if (!value || typeof value !== "object") return value;
-  return Object.fromEntries(
-    Object.entries(value).flatMap(([key, child]) => {
-      const normalizedKey = key.toLowerCase().replace(/[_-]/g, "");
-      if ([
-        "answer",
-        "answerkey",
-        "answerkeys",
-        "acceptedanswers",
-        "correctanswer",
-        "correctanswers",
-        "modelanswer",
-        "modelanswers",
-        "rubricanswer",
-        "rubricanswers",
-        "scoringkey",
-        "scoringkeys",
-      ].includes(normalizedKey)) return [];
-      return [[key, stripAnswerKeys(child)]];
-    }),
-  );
-}
-
-function studentSafeDefinition(value: unknown): TestDefinition {
-  return stripAnswerKeys(readDefinition(value)) as TestDefinition;
+export function getStudentSafeTestDefinition(value: unknown, revealTranscript = false): TestDefinition {
+  return stripTestDefinitionForStudent(readDefinition(value), revealTranscript) as TestDefinition;
 }
 
 export async function getAssignedTestsForStudent(studentId: string): Promise<AssignedTestSummary[]> {
@@ -80,7 +57,7 @@ export async function getAssignedTestsForStudent(studentId: string): Promise<Ass
     [studentId],
   );
   return result.rows.map((row): AssignedTestSummary => ({
-    ...studentSafeDefinition(row.definition),
+    ...getStudentSafeTestDefinition(row.definition),
     latestAttemptId: row.latest_attempt_id,
     attemptStatus: row.evaluation_status === "published"
       ? "evaluated"
@@ -104,7 +81,7 @@ export async function getAssignedTestForStudent(
     [testId, studentId],
   );
   const row = result.rows[0];
-  return row ? studentSafeDefinition(row.definition) : null;
+  return row ? getStudentSafeTestDefinition(row.definition) : null;
 }
 
 function readRunnerProgress(value: unknown, definition: TestDefinition): TestRunnerProgress {
@@ -154,14 +131,15 @@ export async function getAssignedTestWithResumeForStudent(
             attempt.status AS latest_attempt_status, evaluation.status AS evaluation_status,
             attempt.answers AS attempt_answers, attempt.runner_state AS attempt_runner_state,
             attempt.definition_snapshot AS attempt_definition_snapshot,
-            attempt.started_at AS attempt_started_at, attempt.updated_at AS attempt_updated_at
+            attempt.started_at AS attempt_started_at, attempt.submitted_at AS attempt_submitted_at,
+            attempt.updated_at AS attempt_updated_at
      FROM public.instructor_tests AS tests
      JOIN public.instructor_test_assignments AS assignments
        ON assignments.test_id = tests.id
      LEFT JOIN LATERAL (
-       SELECT id, status, answers, runner_state, definition_snapshot, started_at, updated_at
+      SELECT id, status, answers, runner_state, definition_snapshot, started_at, submitted_at, updated_at
        FROM public.instructor_test_attempts
-       WHERE test_id = tests.id AND student_id = assignments.student_id AND status = 'in_progress'
+      WHERE test_id = tests.id AND student_id = assignments.student_id
        ORDER BY started_at DESC, id DESC
        LIMIT 1
      ) AS attempt ON true
@@ -173,8 +151,9 @@ export async function getAssignedTestWithResumeForStudent(
   );
   const row = result.rows[0];
   if (!row) return null;
-  const test = studentSafeDefinition(row.attempt_definition_snapshot ?? row.definition);
-  if (!row.latest_attempt_id || row.latest_attempt_status !== "in_progress") {
+  const isSubmitted = row.latest_attempt_status === "submitted";
+  const test = getStudentSafeTestDefinition(row.attempt_definition_snapshot ?? row.definition, isSubmitted);
+  if (!row.latest_attempt_id || (row.latest_attempt_status !== "in_progress" && !isSubmitted)) {
     return { test, attempt: null };
   }
   const rawAnswers = row.attempt_answers && typeof row.attempt_answers === "object" && !Array.isArray(row.attempt_answers)
@@ -189,7 +168,9 @@ export async function getAssignedTestWithResumeForStudent(
       id: row.latest_attempt_id,
       answers,
       runnerState: readRunnerProgress(row.attempt_runner_state, test),
+      status: isSubmitted ? "submitted" : "in_progress",
       startedAt: new Date(row.attempt_started_at).toISOString(),
+      ...(row.attempt_submitted_at ? { submittedAt: new Date(row.attempt_submitted_at).toISOString() } : {}),
       updatedAt: new Date(row.attempt_updated_at).toISOString(),
     },
   };

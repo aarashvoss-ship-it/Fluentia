@@ -82,7 +82,7 @@ function parseAudioPrompt(
   const title = requiredText(value.title, `${path}.title`, errors);
   const instructions = requiredText(value.instructions, `${path}.instructions`, errors);
   const optionalFields: Partial<TestAudioPrompt> = {};
-  for (const field of ["audioUrl", "sampleDescription"] as const) {
+  for (const field of ["audioUrl", "sampleDescription", "transcript"] as const) {
     if (value[field] !== undefined && typeof value[field] !== "string") {
       errors.push(`${path}.${field} must be text.`);
     } else if (typeof value[field] === "string" && value[field].trim()) {

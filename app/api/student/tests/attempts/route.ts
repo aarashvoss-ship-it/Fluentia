@@ -4,6 +4,7 @@ import { isTestStudentEmail } from "@/lib/tests/access";
 import { validateTestDefinition } from "@/lib/tests/validation";
 import { getServerSessionUser } from "@/lib/server/session";
 import { autoGradeTest, calculateTestScores } from "@/lib/tests/grading";
+import { getStudentSafeTestDefinition } from "@/lib/tests/assignments";
 import type { TestDefinition, TestRunnerProgress } from "@/types/tests";
 
 export const runtime = "nodejs";
@@ -159,12 +160,14 @@ export async function POST(request: Request) {
     );
     const attempt = result.rows[0];
     if (!attempt) return NextResponse.json({ error: "This attempt ID is already in use." }, { status: 409 });
+    let releasedDefinition: TestDefinition | null = null;
     if (attempt.status === "submitted") {
       const submittedSnapshot = parseDefinition(attempt.definition_snapshot);
       const submittedAnswers = validateAnswers(attempt.answers, submittedSnapshot || snapshot);
       if (!submittedSnapshot || !submittedAnswers) {
         return NextResponse.json({ error: "The submitted test data is invalid." }, { status: 500 });
       }
+      releasedDefinition = getStudentSafeTestDefinition(submittedSnapshot, true);
       const questionScores = autoGradeTest(submittedSnapshot, submittedAnswers);
       const totals = calculateTestScores(questionScores);
       await pool.query(
@@ -195,6 +198,7 @@ export async function POST(request: Request) {
         submittedAt: attempt.submitted_at,
         updatedAt: attempt.updated_at,
       },
+      ...(releasedDefinition ? { testDefinition: releasedDefinition } : {}),
     });
   } catch (error) {
     logDatabaseError("Student test attempt save failed:", error);
