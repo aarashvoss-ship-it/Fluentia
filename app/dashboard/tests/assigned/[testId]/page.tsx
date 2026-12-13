@@ -17,5 +17,5 @@ export default async function AssignedTestPage({
   const test = await getAssignedTestForStudent(testId, user.id);
   if (!test) notFound();
 
-  return <TestRunner test={test} />;
+  return <TestRunner test={test} persistAttempts />;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Clock3, Flag } from "lucide-react";
 import type {
   StudentTestAttempt,
@@ -25,7 +25,37 @@ function formatTime(seconds: number) {
   return `${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
 }
 
-export function TestRunner({ test }: { test: TestDefinition }) {
+async function saveAttempt(
+  testId: string,
+  attemptId: string,
+  status: "in_progress" | "submitted",
+  answers: Record<string, string>,
+) {
+  const response = await fetch("/api/student/tests/attempts", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ testId, attemptId, status, answers }),
+  });
+  const result = await response.json().catch(() => ({})) as { error?: string; attempt?: unknown };
+  if (!response.ok || !result.attempt) {
+    throw new Error(result.error || "Unable to save this test attempt.");
+  }
+}
+
+function saveProgressInOrder(
+  queue: { current: Promise<void> },
+  testId: string,
+  attemptId: string,
+  answers: Record<string, string>,
+) {
+  const saving = queue.current.catch(() => undefined)
+    .then(() => saveAttempt(testId, attemptId, "in_progress", answers));
+  queue.current = saving.then(() => undefined, () => undefined);
+  return saving;
+}
+
+export function TestRunner({ test, persistAttempts = false }: { test: TestDefinition; persistAttempts?: boolean }) {
   const items = useMemo(
     () =>
       test.sections.flatMap((section) =>
@@ -36,7 +66,7 @@ export function TestRunner({ test }: { test: TestDefinition }) {
     [test],
   );
   const [attempt, setAttempt] = useState<StudentTestAttempt>(() => ({
-    id: `${test.id}-${Date.now()}`,
+    id: crypto.randomUUID(),
     testId: test.id,
     answers: {},
     currentSectionIndex: 0,
@@ -49,6 +79,83 @@ export function TestRunner({ test }: { test: TestDefinition }) {
     startedAt: new Date().toISOString(),
   }));
   const [isReviewing, setIsReviewing] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<"saving" | "saved" | "error">("saving");
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [progressRetry, setProgressRetry] = useState(0);
+  const [submissionSaving, setSubmissionSaving] = useState(false);
+  const [submissionSaved, setSubmissionSaved] = useState(false);
+  const [submissionRetry, setSubmissionRetry] = useState(0);
+  const progressSaveQueue = useRef(Promise.resolve());
+  const submissionCompleted = useRef(false);
+  const savedExpiredSections = useRef(new Set<string>());
+
+  useEffect(() => {
+    if (!persistAttempts || attempt.submissionState !== "in_progress") return;
+    const timeoutId = window.setTimeout(() => {
+      setSaveStatus("saving");
+      void saveProgressInOrder(progressSaveQueue, test.id, attempt.id, attempt.answers)
+        .then(() => {
+          if (!submissionCompleted.current) {
+            setSaveStatus("saved");
+            setSaveError(null);
+          }
+        })
+        .catch((error: unknown) => {
+          if (!submissionCompleted.current) {
+            setSaveStatus("error");
+            setSaveError(error instanceof Error ? error.message : "Unable to save your progress.");
+          }
+        });
+    }, 500);
+    return () => window.clearTimeout(timeoutId);
+  }, [attempt.answers, attempt.id, attempt.submissionState, persistAttempts, progressRetry, test.id]);
+
+  useEffect(() => {
+    if (!persistAttempts || attempt.submissionState !== "in_progress") return;
+    const expiredSections = test.sections.filter((section) =>
+      attempt.sectionRemainingSeconds[section.id] === 0 && !savedExpiredSections.current.has(section.id),
+    );
+    for (const section of expiredSections) {
+      savedExpiredSections.current.add(section.id);
+      void saveProgressInOrder(progressSaveQueue, test.id, attempt.id, attempt.answers)
+        .then(() => {
+          if (!submissionCompleted.current) {
+            setSaveStatus("saved");
+            setSaveError(null);
+          }
+        })
+        .catch((error: unknown) => {
+          if (!submissionCompleted.current) {
+            setSaveStatus("error");
+            setSaveError(error instanceof Error ? error.message : "Unable to save your progress.");
+          }
+        });
+    }
+  }, [attempt.answers, attempt.id, attempt.sectionRemainingSeconds, attempt.submissionState, persistAttempts, test.id, test.sections]);
+
+  useEffect(() => {
+    if (!persistAttempts || attempt.submissionState !== "submitted") return;
+    let active = true;
+    setIsReviewing(false);
+    setSubmissionSaving(true);
+    setSubmissionSaved(false);
+    setSaveError(null);
+    void saveAttempt(test.id, attempt.id, "submitted", attempt.answers)
+      .then(() => {
+        if (active) {
+          submissionCompleted.current = true;
+          setSubmissionSaved(true);
+          setSaveError(null);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) setSaveError(error instanceof Error ? error.message : "Unable to submit your test.");
+      })
+      .finally(() => {
+        if (active) setSubmissionSaving(false);
+      });
+    return () => { active = false; };
+  }, [attempt.answers, attempt.id, attempt.submissionState, persistAttempts, submissionRetry, test.id]);
 
   useEffect(() => {
     if (attempt.submissionState !== "in_progress") return;
@@ -153,12 +260,33 @@ export function TestRunner({ test }: { test: TestDefinition }) {
               <Check className="h-6 w-6" aria-hidden="true" />
             </span>
             <p className="mt-5 text-xs font-semibold uppercase tracking-[0.16em] text-emerald-300">
-              Practice complete
+              {!persistAttempts
+                ? "Practice complete"
+                : submissionSaved
+                  ? "Test submitted"
+                  : submissionSaving
+                    ? "Submitting test"
+                    : "Submission not saved"}
             </p>
             <h1 className="mt-2 text-2xl font-semibold">{test.title}</h1>
             <p className="mt-3 text-sm text-stone-400">
-              Your sample attempt has been submitted. {answeredCount} of {items.length} questions answered.
+              {!persistAttempts
+                ? `Your sample attempt has been submitted. ${answeredCount} of ${items.length} questions answered.`
+                : submissionSaved
+                  ? `Your answers have been saved. ${answeredCount} of ${items.length} questions answered.`
+                  : submissionSaving
+                    ? "Saving your answers securely."
+                    : "Your answers could not be saved yet."}
             </p>
+            {persistAttempts && saveError && <p role="alert" className="mt-3 text-sm text-rose-300">{saveError}</p>}
+            {persistAttempts && !submissionSaved && <button
+              type="button"
+              onClick={() => setSubmissionRetry((retry) => retry + 1)}
+              disabled={submissionSaving}
+              className="mt-5 rounded-lg border border-border px-4 py-2.5 text-sm text-stone-300 transition hover:border-amber-500/40 hover:text-amber-200 disabled:cursor-wait disabled:opacity-50"
+            >
+              {submissionSaving ? "Saving..." : "Retry submission"}
+            </button>}
             <div className="mt-7 flex flex-wrap justify-center gap-3">
               <Link
                 href="/dashboard/tests/ielts"
@@ -263,6 +391,17 @@ export function TestRunner({ test }: { test: TestDefinition }) {
             {formatTime(attempt.remainingSeconds)}
           </div>
         </header>
+
+        {persistAttempts && <div className="mt-3 min-h-5" aria-live="polite">
+          {saveError ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-rose-300">
+              <span role="alert">{saveError}</span>
+              <button type="button" onClick={() => setProgressRetry((retry) => retry + 1)} className="underline underline-offset-2 hover:text-rose-200">Retry save</button>
+            </div>
+          ) : (
+            <p className="text-[11px] text-stone-500">{saveStatus === "saving" ? "Saving progress..." : "Progress saved"}</p>
+          )}
+        </div>}
 
         <div className="mt-6 grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
           <aside className="rounded-xl border border-border bg-surface p-4">

@@ -17,6 +17,35 @@ function readDefinition(value: unknown): TestDefinition {
   return validation.definition;
 }
 
+function stripAnswerKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stripAnswerKeys);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([key, child]) => {
+      const normalizedKey = key.toLowerCase().replace(/[_-]/g, "");
+      if ([
+        "answer",
+        "answerkey",
+        "answerkeys",
+        "acceptedanswers",
+        "correctanswer",
+        "correctanswers",
+        "modelanswer",
+        "modelanswers",
+        "rubricanswer",
+        "rubricanswers",
+        "scoringkey",
+        "scoringkeys",
+      ].includes(normalizedKey)) return [];
+      return [[key, stripAnswerKeys(child)]];
+    }),
+  );
+}
+
+function studentSafeDefinition(value: unknown): TestDefinition {
+  return stripAnswerKeys(readDefinition(value)) as TestDefinition;
+}
+
 export async function getAssignedTestsForStudent(studentId: string): Promise<TestDefinition[]> {
   if (!UUID_PATTERN.test(studentId)) return [];
   await initializeDatabase();
@@ -29,7 +58,7 @@ export async function getAssignedTestsForStudent(studentId: string): Promise<Tes
      ORDER BY tests.updated_at DESC, tests.title`,
     [studentId],
   );
-  return result.rows.map((row) => readDefinition(row.definition));
+  return result.rows.map((row) => studentSafeDefinition(row.definition));
 }
 
 export async function getAssignedTestForStudent(
@@ -48,5 +77,5 @@ export async function getAssignedTestForStudent(
     [testId, studentId],
   );
   const row = result.rows[0];
-  return row ? readDefinition(row.definition) : null;
+  return row ? studentSafeDefinition(row.definition) : null;
 }
