@@ -323,19 +323,28 @@ export function TestRunner({
   const currentAnswer = currentItem ? attempt.answers[currentItem.question.id] : undefined;
   const currentAnswerText = getTestAnswerText(currentAnswer);
   const currentAnswerAudio = getTestAnswerAudio(currentAnswer);
+  const currentTranscript = currentItem
+    ? releasedDefinition?.sections
+      .find((section) => section.id === currentItem.section.id)?.groups
+      .find((group) => group.id === currentItem.group.id)?.audioPrompt?.transcript
+    : undefined;
   const isSpeakingAudioPending = speakingRecording || speakingUploadQuestionId !== null;
   const sectionNumber = currentItem
     ? test.sections.findIndex((section) => section.id === currentItem.section.id) + 1
     : 1;
 
   function updateAnswer(questionId: string, value: string) {
-    setAttempt((current) => ({
-      ...current,
-      answers: { ...current.answers, [questionId]: withTestAnswerText(current.answers[questionId], value) },
-    }));
+    if (attempt.submissionState !== "in_progress") return;
+    setAttempt((current) => current.submissionState !== "in_progress"
+      ? current
+      : ({
+        ...current,
+        answers: { ...current.answers, [questionId]: withTestAnswerText(current.answers[questionId], value) },
+      }));
   }
 
   async function uploadSpeakingRecording(questionId: string, blob: Blob, mimeType: string) {
+    if (attempt.submissionState !== "in_progress") return;
     setSpeakingUploadQuestionId(questionId);
     setSpeakingUploadErrors((current) => ({ ...current, [questionId]: "" }));
     try {
@@ -368,6 +377,7 @@ export function TestRunner({
       const { url, mimeType: uploadedMimeType, sizeBytes } = result;
 
       setAttempt((current) => {
+        if (current.submissionState !== "in_progress") return current;
         const answer = current.answers[questionId];
         return {
           ...current,
@@ -414,7 +424,7 @@ export function TestRunner({
         current.sectionRemainingSeconds[nextItem.section.id]
         ?? nextItem.section.timeLimitMinutes * 60,
     }));
-    setIsReviewing(false);
+    setIsReviewing(attempt.submissionState === "submitted");
   }
 
   function submitAttempt() {
@@ -426,7 +436,9 @@ export function TestRunner({
     setIsReviewing(false);
   }
 
-  if (attempt.submissionState === "submitted") {
+  const isSubmittedReview = attempt.submissionState === "submitted" && isReviewing;
+
+  if (attempt.submissionState === "submitted" && !isReviewing) {
     return (
       <main className="min-h-screen bg-background px-5 py-10 text-stone-100 sm:px-8">
         <div className="mx-auto max-w-3xl">
@@ -465,27 +477,19 @@ export function TestRunner({
             >
               {submissionSaving || isSpeakingAudioPending ? "Saving..." : "Retry submission"}
             </button>}
-            {releasedDefinition?.sections.flatMap((section) => section.groups.flatMap((group) => (
-              group.audioPrompt?.transcript?.trim()
-                ? [{ sectionTitle: section.title, groupTitle: group.title, transcript: group.audioPrompt.transcript }]
-                : []
-            ))).map((item) => (
-              <section key={`${item.sectionTitle}:${item.groupTitle}`} className="mt-6 border-t border-border pt-5 text-left">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-300">{item.sectionTitle} · {item.groupTitle}</p>
-                <h2 className="mt-2 text-sm font-semibold text-stone-100">Audio transcript</h2>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-stone-300">{item.transcript}</p>
-              </section>
-            ))}
             <div className="mt-7 flex flex-wrap justify-center gap-3">
-              <Link
-                href="/dashboard/tests/ielts"
-                className="rounded-lg border border-border px-4 py-2.5 text-sm text-stone-300 transition hover:border-amber-500/40 hover:text-amber-200"
-              >
-                IELTS practice
-              </Link>
+              {persistAttempts && submissionSaved && (
+                <button
+                  type="button"
+                  onClick={() => setIsReviewing(true)}
+                  className="rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-medium text-stone-950 transition hover:bg-amber-400"
+                >
+                  Review submitted test
+                </button>
+              )}
               <Link
                 href="/dashboard"
-                className="rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-medium text-stone-950 transition hover:bg-amber-400"
+                className="rounded-lg border border-border px-4 py-2.5 text-sm text-stone-300 transition hover:border-amber-500/40 hover:text-amber-200"
               >
                 Student Dashboard
               </Link>
@@ -496,7 +500,7 @@ export function TestRunner({
     );
   }
 
-  if (isReviewing) {
+  if (isReviewing && !isSubmittedReview) {
     return (
       <main className="min-h-screen bg-background px-5 py-8 text-stone-100 sm:px-8">
         <div className="mx-auto max-w-4xl">
@@ -506,15 +510,19 @@ export function TestRunner({
             className="inline-flex items-center gap-2 text-sm text-stone-400 transition hover:text-amber-300"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Return to test
+            {isSubmittedReview ? "Back to submission summary" : "Return to test"}
           </button>
           <header className="mt-7">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-400">
-              Submission summary
+              {isSubmittedReview ? "Submitted test review" : "Submission summary"}
             </p>
-            <h1 className="mt-2 text-2xl font-semibold">Review your answers</h1>
+            <h1 className="mt-2 text-2xl font-semibold">
+              {isSubmittedReview ? test.title : "Review your answers"}
+            </h1>
             <p className="mt-2 text-sm text-stone-400">
-              {answeredCount} of {items.length} questions answered. You can return to any question before submitting.
+              {isSubmittedReview
+                ? `${answeredCount} of ${items.length} questions answered. Submitted answers are read-only.`
+                : `${answeredCount} of ${items.length} questions answered. You can return to any question before submitting.`}
             </p>
           </header>
           <ol className="mt-6 space-y-2">
@@ -542,14 +550,14 @@ export function TestRunner({
               </li>
             ))}
           </ol>
-          <button
+          {!isSubmittedReview && <button
             type="button"
             onClick={submitAttempt}
             disabled={speakingRecording || speakingUploadQuestionId !== null}
             className="mt-6 rounded-lg bg-amber-500 px-5 py-3 text-sm font-semibold text-stone-950 transition hover:bg-amber-400"
           >
             Submit test
-          </button>
+          </button>}
         </div>
       </main>
     );
@@ -704,6 +712,14 @@ export function TestRunner({
                     Sample prompt only — an audio recording can be added to this test data.
                   </p>
                 )}
+                {isSubmittedReview && currentTranscript?.trim() && (
+                  <section className="mt-4 border-t border-border pt-4">
+                    <h3 className="text-xs font-semibold text-amber-300">Audio transcript</h3>
+                    <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-stone-300">
+                      {currentTranscript}
+                    </p>
+                  </section>
+                )}
               </div>
             )}
 
@@ -729,6 +745,7 @@ export function TestRunner({
                   <textarea
                     value={currentAnswerText}
                     onChange={(event) => updateAnswer(currentItem.question.id, event.target.value)}
+                    readOnly={isSubmittedReview}
                     placeholder="Add optional notes for your spoken response..."
                     rows={6}
                     className="mt-2 w-full resize-y rounded-lg border border-border bg-background px-4 py-3 text-sm leading-6 text-stone-100 outline-none transition placeholder:text-stone-600 focus:border-amber-500/40"
@@ -748,6 +765,7 @@ export function TestRunner({
                         value={option}
                         checked={currentAnswerText === option}
                         onChange={(event) => updateAnswer(currentItem.question.id, event.target.value)}
+                        disabled={isSubmittedReview}
                         className="accent-amber-400"
                       />
                       {option}
@@ -760,6 +778,7 @@ export function TestRunner({
                   <select
                     value={currentAnswerText}
                     onChange={(event) => updateAnswer(currentItem.question.id, event.target.value)}
+                    disabled={isSubmittedReview}
                     className="mt-2 w-full rounded-lg border border-border bg-background px-4 py-3 text-sm text-stone-100 outline-none focus:border-amber-500/40"
                   >
                     <option value="">Select an option</option>
@@ -785,6 +804,7 @@ export function TestRunner({
                         value={option}
                         checked={currentAnswerText === option}
                         onChange={(event) => updateAnswer(currentItem.question.id, event.target.value)}
+                        disabled={isSubmittedReview}
                         className="accent-amber-400"
                       />
                       {option}
@@ -798,6 +818,7 @@ export function TestRunner({
                     type="text"
                     value={currentAnswerText}
                     onChange={(event) => updateAnswer(currentItem.question.id, event.target.value)}
+                    readOnly={isSubmittedReview}
                     placeholder={currentItem.question.placeholder || "Enter your answer"}
                     className="mt-2 w-full rounded-lg border border-border bg-background px-4 py-3 text-sm text-stone-100 outline-none placeholder:text-stone-600 focus:border-amber-500/40"
                   />
@@ -806,6 +827,7 @@ export function TestRunner({
                 <textarea
                   value={currentAnswerText}
                   onChange={(event) => updateAnswer(currentItem.question.id, event.target.value)}
+                  readOnly={isSubmittedReview}
                   placeholder={currentItem.question.placeholder || "Enter your answer..."}
                   rows={currentItem.question.type === "long_answer" ? 8 : 3}
                   className="mt-4 w-full resize-y rounded-lg border border-border bg-background px-4 py-3 text-sm leading-6 text-stone-100 outline-none transition placeholder:text-stone-600 focus:border-amber-500/40"
@@ -822,7 +844,7 @@ export function TestRunner({
                     onBlob={(blob, mimeType) => void uploadSpeakingRecording(currentItem.question.id, blob, mimeType)}
                     onError={(message) => setSpeakingRecorderError(currentItem.question.id, message)}
                     onRecordingChange={setSpeakingRecording}
-                    disabled={speakingUploadQuestionId !== null}
+                    disabled={isSubmittedReview || speakingUploadQuestionId !== null}
                     label={currentAnswerAudio ? "Re-record response" : "Start recording"}
                   />
                   {speakingUploadQuestionId === currentItem.question.id && (
@@ -851,7 +873,7 @@ export function TestRunner({
                 Previous
               </button>
               <div className="flex flex-wrap gap-2">
-                <button
+                {!isSubmittedReview && <button
                   type="button"
                   onClick={() => setIsReviewing(true)}
                   disabled={speakingRecording || speakingUploadQuestionId !== null}
@@ -859,7 +881,7 @@ export function TestRunner({
                 >
                   <Flag className="h-3.5 w-3.5" aria-hidden="true" />
                   Review & submit
-                </button>
+                </button>}
                 <button
                   type="button"
                   onClick={() => goToQuestion(attempt.currentQuestionIndex + 1)}

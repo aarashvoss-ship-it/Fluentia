@@ -89,18 +89,22 @@ export default async function TestsPage() {
                   <p className={`mt-4 inline-flex rounded-full border px-2.5 py-1 text-[10px] ${statusClass}`}>{statusLabel}</p>
                   <p className="mt-2 text-sm leading-5 text-stone-400">{test.description}</p>
                   <span className="mt-4 inline-flex items-center gap-2 text-xs font-medium text-amber-300">
-                    {isEvaluated ? "View results" : isInProgress ? "Resume test" : isAwaitingReview ? "View submitted test" : "Start assigned test"}
+                    {isEvaluated ? "Review submitted test" : isInProgress ? "Resume test" : isAwaitingReview ? "View submitted test" : "Start assigned test"}
                     <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" aria-hidden="true" />
                   </span>
                 </>;
                 const className = "group rounded-xl border border-border bg-surface p-5 transition hover:border-amber-500/40 hover:bg-amber-500/[0.03]";
-                return <Link
-                  key={test.id}
-                  href={isEvaluated
-                    ? `/dashboard/tests/results/${test.latestAttemptId}`
-                    : `/dashboard/tests/assigned/${test.id}`}
-                  className={className}
-                >{card}</Link>;
+                return <div key={test.id}>
+                  <Link href={`/dashboard/tests/assigned/${test.id}`} className={className}>{card}</Link>
+                  {isEvaluated && test.latestAttemptId && (
+                    <Link
+                      href={`/dashboard/tests/results/${test.latestAttemptId}`}
+                      className="mt-2 inline-flex text-xs text-stone-400 underline-offset-2 transition hover:text-amber-300 hover:underline"
+                    >
+                      View results
+                    </Link>
+                  )}
+                </div>;
               })}
             </div>
           ) : (
