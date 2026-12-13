@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Check, Clock3 } from "lucide-react";
 import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
+import { MarkdownContent } from "@/components/study-room/markdown-content";
 import { getTestAnswerAudio, getTestAnswerText } from "@/lib/tests/answers";
 import type { TestAnswers, TestDefinition, TestQuestionScore } from "@/types/tests";
 
@@ -95,7 +96,7 @@ export function TestResults({ attemptId }: { attemptId: string }) {
                   <h3 className="mb-2 text-sm font-medium text-stone-200">{group.title}</h3>
                   {group.audioPrompt?.transcript?.trim() && <section className="mb-3 rounded-lg border border-border bg-background/50 p-4" aria-label={`${group.audioPrompt.title} transcript`}>
                     <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-300">Audio transcript</p>
-                    <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-stone-300">{group.audioPrompt.transcript}</p>
+                    <MarkdownContent value={group.audioPrompt.transcript} className="mt-2 text-sm leading-6 text-stone-300" />
                   </section>}
                   <div className="space-y-2">
                     {group.questions.map((question, index) => {
@@ -104,7 +105,10 @@ export function TestResults({ attemptId }: { attemptId: string }) {
                       const responseAudio = section.skill === "speaking" ? getTestAnswerAudio(answer) : null;
                       return <article key={question.id} className="rounded-lg border border-border bg-surface/40 p-4">
                         <div className="flex flex-wrap items-start justify-between gap-3">
-                          <h4 className="min-w-0 flex-1 text-sm leading-6 text-stone-100">{index + 1}. {question.prompt}</h4>
+                          <div className="min-w-0 flex-1">
+                            <span className="mr-1 text-sm text-stone-500">{index + 1}.</span>
+                            <MarkdownContent value={question.prompt} className="inline-block text-sm leading-6 text-stone-100" />
+                          </div>
                           {scoreItem && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-2.5 py-1 text-xs tabular-nums text-stone-300">
                             {scoreItem.isCorrect === true && <Check className="h-3 w-3 text-emerald-300" />}
                             {scoreItem.score?.toFixed(0) ?? "0"} / {scoreItem.maxScore}

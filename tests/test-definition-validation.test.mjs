@@ -49,6 +49,39 @@ test("validates and normalizes a complete test definition", () => {
   assert.equal(result.definition.sections[0].groups[0].questions.length, 1);
 });
 
+test("preserves optional section and group icons and rich text in test definitions", () => {
+  const definition = {
+    ...validDefinition,
+    sections: [
+      {
+        ...validDefinition.sections[0],
+        icon: "BookOpen",
+        groups: [
+          {
+            ...validDefinition.sections[0].groups[0],
+            icon: "Headphones",
+            passage: { title: "A park", body: "<p><strong>A short passage.</strong></p>" },
+            questions: [
+              {
+                ...validDefinition.sections[0].groups[0].questions[0],
+                prompt: "<p>Where is the <em>park</em>?</p>",
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const result = validateTestDefinition(definition);
+
+  assert.equal(result.valid, true);
+  if (!result.valid) return;
+  assert.equal(result.definition.sections[0].icon, "BookOpen");
+  assert.equal(result.definition.sections[0].groups[0].icon, "Headphones");
+  assert.equal(result.definition.sections[0].groups[0].passage?.body, "<p><strong>A short passage.</strong></p>");
+  assert.equal(result.definition.sections[0].groups[0].questions[0].prompt, "<p>Where is the <em>park</em>?</p>");
+});
+
 test("returns a useful path for malformed question groups", () => {
   const result = validateTestDefinition({
     ...validDefinition,

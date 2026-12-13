@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Clock3, Flag } from "lucide-react";
 import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
+import { MarkdownContent } from "@/components/study-room/markdown-content";
+import { DynamicLucideIcon } from "@/components/shared/lucide-icon-picker";
 import { TestSpeakingRecorder } from "@/components/tests/test-speaking-recorder";
 import { getTestAnswerAudio, getTestAnswerText, hasTestAnswer, withTestAnswerText } from "@/lib/tests/answers";
 import type {
@@ -625,7 +627,10 @@ export function TestRunner({
                       aria-current={isCurrent ? "step" : undefined}
                       className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-xs transition ${isCurrent ? "bg-amber-500/10 text-amber-200" : "text-stone-400 hover:bg-background hover:text-stone-200"}`}
                     >
-                      <span>{String(index + 1).padStart(2, "0")} · {section.title}</span>
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        {section.icon && <DynamicLucideIcon name={section.icon} className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                        {String(index + 1).padStart(2, "0")} · {section.title}
+                      </span>
                       <span className="flex shrink-0 flex-col items-end gap-0.5 text-[10px] text-stone-500">
                         <span>{questionCount} {questionCount === 1 ? "question" : "questions"}</span>
                         <span>{formatTime(attempt.sectionRemainingSeconds[section.id] ?? section.timeLimitMinutes * 60)}</span>
@@ -687,7 +692,10 @@ export function TestRunner({
                     ? ` · Q${currentSectionFirstQuestion}${currentSectionFirstQuestion === currentSectionLastQuestion ? "" : `–Q${currentSectionLastQuestion}`}`
                     : ""}
                 </p>
-                <h2 className="mt-1 text-lg font-semibold">{currentItem.group.title}</h2>
+                <h2 className="mt-1 flex items-center gap-2 text-lg font-semibold">
+                  {currentItem.group.icon && <DynamicLucideIcon name={currentItem.group.icon} className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />}
+                  {currentItem.group.title}
+                </h2>
               </div>
               {currentItem.section.timeLimitMinutes && (
                 <span className="text-xs text-stone-500">
@@ -695,14 +703,15 @@ export function TestRunner({
                 </span>
               )}
             </div>
-            <p className="mt-3 text-sm leading-6 text-stone-400">{currentItem.group.instructions}</p>
+            <MarkdownContent value={currentItem.group.instructions} className="mt-3 text-sm leading-6 text-stone-400" />
 
             {currentItem.group.audioPrompt && (
               <div className="mt-5 rounded-lg border border-border bg-background/70 p-4">
                 <p className="text-xs font-medium text-stone-200">{currentItem.group.audioPrompt.title}</p>
-                <p className="mt-1 text-xs leading-5 text-stone-500">
-                  {currentItem.group.audioPrompt.sampleDescription || currentItem.group.audioPrompt.instructions}
-                </p>
+                <MarkdownContent
+                  value={currentItem.group.audioPrompt.sampleDescription || currentItem.group.audioPrompt.instructions}
+                  className="mt-1 text-xs leading-5 text-stone-500"
+                />
                 {audioSource ? (
                   <div className="mt-3">
                     <CustomAudioPlayer
@@ -718,9 +727,7 @@ export function TestRunner({
                 {isSubmittedReview && currentTranscript?.trim() && (
                   <section className="mt-4 border-t border-border pt-4">
                     <h3 className="text-xs font-semibold text-amber-300">Audio transcript</h3>
-                    <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-stone-300">
-                      {currentTranscript}
-                    </p>
+                    <MarkdownContent value={currentTranscript} className="mt-2 text-sm leading-6 text-stone-300" />
                   </section>
                 )}
               </div>
@@ -729,9 +736,7 @@ export function TestRunner({
             {currentItem.group.passage && (
               <article className="mt-5 rounded-lg border border-border bg-background/70 p-4 sm:p-5">
                 <h3 className="text-sm font-semibold text-stone-200">{currentItem.group.passage.title}</h3>
-                <p className="mt-3 whitespace-pre-line text-sm leading-7 text-stone-300">
-                  {currentItem.group.passage.body}
-                </p>
+                <MarkdownContent value={currentItem.group.passage.body} className="mt-3 text-sm leading-7 text-stone-300" />
               </article>
             )}
 
@@ -739,9 +744,7 @@ export function TestRunner({
               <p className="text-xs font-medium text-stone-500">
                 Question {attempt.currentQuestionIndex + 1}
               </p>
-              <h3 className="mt-2 text-base font-medium leading-7 text-stone-100">
-                {currentItem.question.prompt}
-              </h3>
+              <MarkdownContent value={currentItem.question.prompt} className="mt-2 text-base font-medium leading-7 text-stone-100" />
               {currentItem.section.skill === "speaking" ? (
                 <label className="mt-4 block text-xs text-stone-400">
                   Optional text notes
@@ -771,7 +774,7 @@ export function TestRunner({
                         disabled={isSubmittedReview}
                         className="accent-amber-400"
                       />
-                      {option}
+                      <MarkdownContent value={option} className="text-sm text-stone-300 [&_p]:my-0" />
                     </label>
                   ))}
                 </fieldset>
@@ -810,7 +813,7 @@ export function TestRunner({
                         disabled={isSubmittedReview}
                         className="accent-amber-400"
                       />
-                      {option}
+                      <MarkdownContent value={option} className="text-sm text-stone-300 [&_p]:my-0" />
                     </label>
                   ))}
                 </fieldset>

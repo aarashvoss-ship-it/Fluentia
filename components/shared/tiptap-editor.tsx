@@ -136,6 +136,9 @@ type TiptapEditorProps = {
   wrapToolbar?: boolean;
   defaultBold?: boolean;
   readOnly?: boolean;
+  hideToolbar?: boolean;
+  onEditorFocus?: (editor: Editor) => void;
+  onSelectionUpdate?: (editor: Editor) => void;
 };
 
 function ToolbarButton({
@@ -324,11 +327,18 @@ export function TiptapEditor({
   wrapToolbar = true,
   defaultBold = false,
   readOnly = false,
+  hideToolbar = false,
+  onEditorFocus,
+  onSelectionUpdate,
 }: TiptapEditorProps) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const onHtmlChangeRef = useRef(onHtmlChange);
   onHtmlChangeRef.current = onHtmlChange;
+  const onEditorFocusRef = useRef(onEditorFocus);
+  onEditorFocusRef.current = onEditorFocus;
+  const onSelectionUpdateRef = useRef(onSelectionUpdate);
+  onSelectionUpdateRef.current = onSelectionUpdate;
   const [isColorPaletteOpen, setIsColorPaletteOpen] = useState(false);
   const colorPaletteRef = useRef<HTMLDivElement | null>(null);
   const [isHighlightPaletteOpen, setIsHighlightPaletteOpen] = useState(false);
@@ -379,6 +389,8 @@ export function TiptapEditor({
       onChangeRef.current(html);
       onHtmlChangeRef.current?.(html);
     },
+    onFocus: ({ editor: focusedEditor }) => onEditorFocusRef.current?.(focusedEditor),
+    onSelectionUpdate: ({ editor: updatedEditor }) => onSelectionUpdateRef.current?.(updatedEditor),
   }, [extensions, readOnly]);
 
   useEffect(() => {
@@ -565,7 +577,7 @@ export function TiptapEditor({
   ];
   return (
     <div className="tiptap-editor w-full min-w-0 space-y-2">
-      {!readOnly && <div className="w-full min-w-0">
+      {!readOnly && !hideToolbar && <div className="w-full min-w-0">
         <div className={`box-border flex w-full min-w-0 items-center justify-start rounded border border-border bg-background p-1 ${wrapToolbar ? "flex-wrap" : ""} ${compact ? "gap-0.5" : "gap-1.5"}`} role="toolbar" aria-label="Rich text formatting">
           <ToolbarButton compact={compact} label="Normal paragraph" active={active.paragraph && !active.paragraphVariant} onClick={() => editor?.chain().focus().setParagraph().updateAttributes("paragraph", { textVariant: null }).run()}>P</ToolbarButton>
           <ToolbarButton compact={compact} label="Lead paragraph (18px)" active={active.paragraph && active.paragraphVariant === "lead"} onClick={() => editor?.chain().focus().setParagraph().updateAttributes("paragraph", { textVariant: "lead" }).run()}>P1</ToolbarButton>

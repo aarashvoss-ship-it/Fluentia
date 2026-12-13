@@ -42,6 +42,7 @@ export interface TestQuestion {
 
 export interface TestQuestionGroup {
   id: string;
+  icon?: string;
   title: string;
   instructions: string;
   matchingOptions?: string[];
@@ -55,6 +56,7 @@ export interface TestQuestionGroup {
 
 export interface TestSection {
   id: string;
+  icon?: string;
   skill: TestSkill;
   title: string;
   timeLimitMinutes: number;

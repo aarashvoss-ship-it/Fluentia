@@ -1,25 +1,50 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ChangeEvent, FocusEvent, ReactNode, SyntheticEvent } from "react";
+import type { Editor } from "@tiptap/core";
+import { NodeSelection } from "@tiptap/pm/state";
 import {
   Archive,
   ArrowLeft,
+  Bold,
   BookOpen,
+  Code2,
   ChevronDown,
   Copy,
   Download,
+  Eraser,
   Eye,
   FileJson2,
+  Heading1,
+  Heading2,
+  Heading3,
+  Heading4,
+  Highlighter,
+  Italic,
+  Lightbulb,
+  Link2,
+  List,
+  ListOrdered,
+  Minus,
+  Palette,
+  Pilcrow,
   Plus,
   Save,
   Sparkles,
+  Strikethrough,
+  Table2,
   Trash2,
   UsersRound,
+  Underline as UnderlineIcon,
   UploadCloud,
   X,
 } from "lucide-react";
 import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
+import { MarkdownContent } from "@/components/study-room/markdown-content";
 import { DeleteConfirmationDialog, type DeleteConfirmationRequest } from "@/components/shared/delete-confirmation-dialog";
+import { DynamicLucideIcon, LucideIconPicker } from "@/components/shared/lucide-icon-picker";
+import { TiptapEditor } from "@/components/shared/tiptap-editor";
 import { validateTestDefinition } from "@/lib/tests/validation";
 import type {
   InstructorTestRecord,
@@ -56,6 +81,22 @@ interface UploadedLessonSource {
   name: string;
   json: string;
 }
+
+type TextEditorElement = HTMLInputElement | HTMLTextAreaElement;
+
+interface TextEditorTarget {
+  element: TextEditorElement;
+  value: string;
+  updateValue: (value: string) => void;
+  label: string;
+  selectionStart: number;
+  selectionEnd: number;
+}
+
+type ToolbarTarget =
+  | { kind: "rich"; editor: Editor; label: string }
+  | { kind: "text"; label: string }
+  | null;
 
 const MAX_LESSON_JSON_BYTES = 1024 * 1024;
 const MAX_UPLOADED_LESSONS = 5;
@@ -155,6 +196,35 @@ function getErrorMessage(value: unknown, fallback: string) {
   return value instanceof Error ? value.message : fallback;
 }
 
+function TestBuilderToolbarButton({
+  label,
+  active = false,
+  disabled = false,
+  onClick,
+  children,
+}: {
+  label: string;
+  active?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={active}
+      disabled={disabled}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onClick}
+      className={`flex h-8 min-w-8 items-center justify-center rounded px-2 text-xs transition disabled:cursor-not-allowed disabled:opacity-40 ${active ? "bg-amber-500/20 text-amber-300" : "text-stone-300 hover:bg-border hover:text-white"}`}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function InstructorTestsPanel({
   students,
   studentsLoading,
@@ -190,6 +260,8 @@ export function InstructorTestsPanel({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState<DeleteConfirmationRequest | null>(null);
+  const [toolbarTarget, setToolbarTarget] = useState<ToolbarTarget>(null);
+  const activeTextTargetRef = useRef<TextEditorTarget | null>(null);
 
   const loadTests = useCallback(async (signal?: AbortSignal): Promise<boolean> => {
     setLoading(true);
@@ -235,7 +307,284 @@ export function InstructorTestsPanel({
     return () => controller.abort();
   }, [loadTests]);
 
+  function bindTextField(
+    value: string,
+    updateValue: (value: string) => void,
+    label: string,
+  ) {
+    function syncTarget(element: TextEditorElement, nextValue: string) {
+      const activeTarget = activeTextTargetRef.current;
+      if (activeTarget?.element !== element) return;
+      activeTarget.value = nextValue;
+      activeTarget.updateValue = updateValue;
+      activeTarget.selectionStart = element.selectionStart ?? nextValue.length;
+      activeTarget.selectionEnd = element.selectionEnd ?? nextValue.length;
+    }
+
+    return {
+      onFocus: (event: FocusEvent<TextEditorElement>) => {
+        const element = event.currentTarget;
+        activeTextTargetRef.current = {
+          element,
+          value,
+          updateValue,
+          label,
+          selectionStart: element.selectionStart ?? value.length,
+          selectionEnd: element.selectionEnd ?? value.length,
+        };
+        setToolbarTarget({ kind: "text", label });
+      },
+      onSelect: (event: SyntheticEvent<TextEditorElement>) => {
+        syncTarget(event.currentTarget, event.currentTarget.value);
+      },
+      onChange: (event: ChangeEvent<TextEditorElement>) => {
+        const nextValue = event.currentTarget.value;
+        updateValue(nextValue);
+        syncTarget(event.currentTarget, nextValue);
+      },
+    };
+  }
+
+  function focusRichField(editor: Editor, label: string) {
+    activeTextTargetRef.current = null;
+    setToolbarTarget({ kind: "rich", editor, label });
+  }
+
+  function handleRichSelectionUpdate(editor: Editor, label: string) {
+    setToolbarTarget((current) => (
+      current?.kind === "rich" && current.editor === editor
+        ? { kind: "rich", editor, label }
+        : current
+    ));
+  }
+
+  function updateActiveText(
+    update: (value: string, start: number, end: number) => {
+      value: string;
+      selectionStart: number;
+      selectionEnd: number;
+    },
+  ) {
+    const target = activeTextTargetRef.current;
+    if (!target || !target.element.isConnected) return;
+    const start = target.element.selectionStart ?? target.selectionStart;
+    const end = target.element.selectionEnd ?? target.selectionEnd;
+    const result = update(target.value, start, end);
+    target.value = result.value;
+    target.selectionStart = result.selectionStart;
+    target.selectionEnd = result.selectionEnd;
+    target.updateValue(result.value);
+    window.requestAnimationFrame(() => {
+      if (activeTextTargetRef.current?.element !== target.element) return;
+      target.element.focus({ preventScroll: true });
+      target.element.setSelectionRange(result.selectionStart, result.selectionEnd);
+    });
+  }
+
+  function wrapActiveText(prefix: string, suffix: string) {
+    updateActiveText((value, start, end) => {
+      const selectedText = value.slice(start, end);
+      const nextValue = `${value.slice(0, start)}${prefix}${selectedText}${suffix}${value.slice(end)}`;
+      const selectionStart = start + prefix.length;
+      const selectionEnd = selectionStart + selectedText.length;
+      return {
+        value: nextValue,
+        selectionStart: selectedText ? selectionStart : selectionEnd,
+        selectionEnd,
+      };
+    });
+  }
+
+  function toggleActiveTextMark(prefix: string, suffix: string) {
+    updateActiveText((value, start, end) => {
+      const wrappedStart = start - prefix.length;
+      const isWrapped = wrappedStart >= 0
+        && value.slice(wrappedStart, start) === prefix
+        && value.slice(end, end + suffix.length) === suffix;
+      if (isWrapped) {
+        const nextValue = `${value.slice(0, wrappedStart)}${value.slice(start, end)}${value.slice(end + suffix.length)}`;
+        return {
+          value: nextValue,
+          selectionStart: wrappedStart,
+          selectionEnd: wrappedStart + end - start,
+        };
+      }
+      const selectedText = value.slice(start, end);
+      const nextValue = `${value.slice(0, start)}${prefix}${selectedText}${suffix}${value.slice(end)}`;
+      const selectionStart = start + prefix.length;
+      return {
+        value: nextValue,
+        selectionStart,
+        selectionEnd: selectionStart + selectedText.length,
+      };
+    });
+  }
+
+  function prefixActiveTextLines(prefix: string) {
+    updateActiveText((value, start, end) => {
+      const lineStart = start === 0 ? 0 : value.lastIndexOf("\n", start - 1) + 1;
+      const nextLineBreak = value.indexOf("\n", end);
+      const lineEnd = nextLineBreak < 0 ? value.length : nextLineBreak;
+      const lines = value.slice(lineStart, lineEnd).split("\n");
+      const removePrefix = lines.every((line) => line.startsWith(prefix));
+      const updatedLines = lines.map((line) => (
+        removePrefix ? line.slice(prefix.length) : `${prefix}${line}`
+      ));
+      const updated = updatedLines.join("\n");
+      return {
+        value: `${value.slice(0, lineStart)}${updated}${value.slice(lineEnd)}`,
+        selectionStart: lineStart,
+        selectionEnd: lineStart + updated.length,
+      };
+    });
+  }
+
+  function applyTextLink() {
+    updateActiveText((value, start, end) => {
+      const selectedText = value.slice(start, end) || "link text";
+      const link = `[${selectedText}](https://)`;
+      const nextValue = `${value.slice(0, start)}${link}${value.slice(end)}`;
+      return {
+        value: nextValue,
+        selectionStart: start + 1,
+        selectionEnd: start + 1 + selectedText.length,
+      };
+    });
+  }
+
+  function insertTextIcon(iconName: string) {
+    updateActiveText((value, start, end) => {
+      const token = `{{lucide:${iconName}}}`;
+      const nextValue = `${value.slice(0, start)}${token}${value.slice(end)}`;
+      const cursor = start + token.length;
+      return { value: nextValue, selectionStart: cursor, selectionEnd: cursor };
+    });
+  }
+
+  function applyTextColor(color: string) {
+    updateActiveText((value, start, end) => {
+      const selectedText = value.slice(start, end);
+      const span = `<span style="color: ${color}">${selectedText}</span>`;
+      const nextValue = `${value.slice(0, start)}${span}${value.slice(end)}`;
+      const selectionStart = start + `<span style="color: ${color}">`.length;
+      const selectionEnd = selectionStart + selectedText.length;
+      return {
+        value: nextValue,
+        selectionStart: selectedText ? selectionStart : selectionEnd,
+        selectionEnd,
+      };
+    });
+  }
+
+  function runFormatting(action: string) {
+    const editor = toolbarTarget?.kind === "rich" ? toolbarTarget.editor : null;
+    if (editor && !editor.isDestroyed) {
+      const chain = editor.chain().focus();
+      switch (action) {
+        case "paragraph": chain.setParagraph().updateAttributes("paragraph", { textVariant: null }).run(); return;
+        case "bold": chain.toggleBold().run(); return;
+        case "italic": chain.toggleItalic().run(); return;
+        case "underline": chain.toggleUnderline().run(); return;
+        case "strike": chain.toggleStrike().run(); return;
+        case "heading-1": chain.setHeading({ level: 1 }).run(); return;
+        case "heading-2": chain.setHeading({ level: 2 }).run(); return;
+        case "heading-3": chain.setHeading({ level: 3 }).run(); return;
+        case "heading-4": chain.setHeading({ level: 4 }).run(); return;
+        case "bullet-list": chain.toggleBulletList().run(); return;
+        case "ordered-list": chain.toggleOrderedList().run(); return;
+        case "quote": chain.toggleBlockquote().run(); return;
+        case "code": chain.toggleCode().run(); return;
+        case "highlight": chain.toggleHighlight({ color: "rgba(245, 158, 11, 0.3)" }).run(); return;
+        case "rule": chain.setHorizontalRule().run(); return;
+        case "table": chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(); return;
+        case "clear": chain.unsetAllMarks().clearNodes().run(); return;
+        case "link": {
+          if (editor.isActive("link")) {
+            chain.unsetLink().run();
+          } else {
+            const href = window.prompt("Enter link URL", "https://");
+            if (href?.trim()) editor.chain().focus().setLink({ href: href.trim() }).run();
+          }
+          return;
+        }
+        default: return;
+      }
+    }
+
+    switch (action) {
+      case "paragraph":
+        updateActiveText((value, start, end) => {
+          const selected = value.slice(start, end);
+          const unheaded = (selected || value).replace(/^#{1,4}\s+/gm, "");
+          const nextValue = selected ? `${value.slice(0, start)}${unheaded}${value.slice(end)}` : unheaded;
+          const cursorStart = selected ? start : 0;
+          return { value: nextValue, selectionStart: cursorStart, selectionEnd: cursorStart + unheaded.length };
+        });
+        return;
+      case "bold": toggleActiveTextMark("**", "**"); return;
+      case "italic": toggleActiveTextMark("*", "*"); return;
+      case "underline": toggleActiveTextMark("<u>", "</u>"); return;
+      case "strike": toggleActiveTextMark("~~", "~~"); return;
+      case "heading-1": prefixActiveTextLines("# "); return;
+      case "heading-2": prefixActiveTextLines("## "); return;
+      case "heading-3": prefixActiveTextLines("### "); return;
+      case "heading-4": prefixActiveTextLines("#### "); return;
+      case "bullet-list": prefixActiveTextLines("- "); return;
+      case "ordered-list": prefixActiveTextLines("1. "); return;
+      case "quote": prefixActiveTextLines("> "); return;
+      case "code": toggleActiveTextMark("`", "`"); return;
+      case "highlight": toggleActiveTextMark("<mark>", "</mark>"); return;
+      case "rule": wrapActiveText("\n---\n", ""); return;
+      case "table": wrapActiveText("| Heading | Heading |\n| --- | --- |\n| Cell | Cell |", ""); return;
+      case "link": applyTextLink(); return;
+      case "clear":
+        updateActiveText((value, start, end) => {
+          const selected = value.slice(start, end);
+          const plainText = (selected || value).replace(/<\/?u>|<\/?mark>|<span[^>]*>|<\/span>|[*_~`#]/g, "");
+          const nextValue = selected
+            ? `${value.slice(0, start)}${plainText}${value.slice(end)}`
+            : plainText;
+          const cursorStart = selected ? start : 0;
+          return { value: nextValue, selectionStart: cursorStart, selectionEnd: cursorStart + plainText.length };
+        });
+        return;
+      default: return;
+    }
+  }
+
+  function insertIcon(iconName: string) {
+    const editor = toolbarTarget?.kind === "rich" ? toolbarTarget.editor : null;
+    if (editor && !editor.isDestroyed) {
+      editor.chain().focus().insertContent({
+        type: "inlineLucideIcon",
+        attrs: { name: iconName },
+      }).run();
+      return;
+    }
+    insertTextIcon(iconName);
+  }
+
+  function setActiveTextColor(color: string) {
+    const editor = toolbarTarget?.kind === "rich" ? toolbarTarget.editor : null;
+    if (editor && !editor.isDestroyed) {
+      const selection = editor.state.selection;
+      if (selection instanceof NodeSelection && selection.node.type.name === "inlineLucideIcon") {
+        editor.chain().focus().updateAttributes("inlineLucideIcon", { color }).run();
+      } else {
+        editor.chain().focus().setColor(color).run();
+      }
+      return;
+    }
+    applyTextColor(color);
+  }
+
+  function clearToolbarTarget() {
+    activeTextTargetRef.current = null;
+    setToolbarTarget(null);
+  }
+
   function closeEditor() {
+    clearToolbarTarget();
     setView("list");
     setDraft(null);
     setEditingId(null);
@@ -254,6 +603,7 @@ export function InstructorTestsPanel({
   }
 
   function beginNewTest(lessonIds: string[] = []) {
+    clearToolbarTarget();
     setDraft(createBlankTest());
     setEditingId(null);
     setAssignedStudentIds([]);
@@ -273,6 +623,7 @@ export function InstructorTestsPanel({
   }
 
   function beginEdit(test: InstructorTestRecord, assignmentsOnly = false) {
+    clearToolbarTarget();
     const { assignedStudentIds: assigned, createdAt: _createdAt, updatedAt: _updatedAt, ...definition } = test;
     setDraft(definition);
     setEditingId(test.id);
@@ -287,6 +638,7 @@ export function InstructorTestsPanel({
   }
 
   function beginTestClone(test: InstructorTestRecord) {
+    clearToolbarTarget();
     const { assignedStudentIds: _assigned, createdAt: _createdAt, updatedAt: _updatedAt, ...definition } = test;
     setDraft({
       ...definition,
@@ -459,6 +811,7 @@ export function InstructorTestsPanel({
       setJsonErrors(validation.errors);
       return;
     }
+    clearToolbarTarget();
     setDraft((current) => ({
       ...validation.definition,
       id: current?.id || validation.definition.id,
@@ -659,6 +1012,7 @@ export function InstructorTestsPanel({
       if (!validation.valid) {
         throw new Error(`The generated draft did not pass validation: ${validation.errors.join(" ")}`);
       }
+      clearToolbarTarget();
       setDraft({ ...validation.definition, id: "draft-test" });
       setEditingId(null);
       setAssignmentOnly(false);
@@ -712,6 +1066,81 @@ export function InstructorTestsPanel({
           </ul>
         )}
       </section>
+    );
+  }
+
+  function renderFormattingToolbar() {
+    const activeEditor = toolbarTarget?.kind === "rich" ? toolbarTarget.editor : null;
+    const disabled = !toolbarTarget
+      || (toolbarTarget.kind === "rich" && toolbarTarget.editor.isDestroyed)
+      || (toolbarTarget.kind === "text" && !activeTextTargetRef.current?.element.isConnected);
+    const colors = [
+      { label: "Amber", value: "#F59E0B" },
+      { label: "Indigo", value: "#818CF8" },
+      { label: "Emerald", value: "#34D399" },
+      { label: "Rose", value: "#FB7185" },
+      { label: "Muted gray", value: "#94A3B8" },
+    ];
+    const buttons = [
+      { label: "Normal paragraph", action: "paragraph", active: activeEditor?.isActive("paragraph"), icon: <Pilcrow className="h-4 w-4" /> },
+      { label: "Heading 1", action: "heading-1", active: activeEditor?.isActive("heading", { level: 1 }), icon: <Heading1 className="h-4 w-4" /> },
+      { label: "Heading 2", action: "heading-2", active: activeEditor?.isActive("heading", { level: 2 }), icon: <Heading2 className="h-4 w-4" /> },
+      { label: "Heading 3", action: "heading-3", active: activeEditor?.isActive("heading", { level: 3 }), icon: <Heading3 className="h-4 w-4" /> },
+      { label: "Heading 4", action: "heading-4", active: activeEditor?.isActive("heading", { level: 4 }), icon: <Heading4 className="h-4 w-4" /> },
+      { label: "Bold", action: "bold", active: activeEditor?.isActive("bold"), icon: <Bold className="h-4 w-4" /> },
+      { label: "Italic", action: "italic", active: activeEditor?.isActive("italic"), icon: <Italic className="h-4 w-4" /> },
+      { label: "Underline", action: "underline", active: activeEditor?.isActive("underline"), icon: <UnderlineIcon className="h-4 w-4" /> },
+      { label: "Strikethrough", action: "strike", active: activeEditor?.isActive("strike"), icon: <Strikethrough className="h-4 w-4" /> },
+      { label: "Bullet list", action: "bullet-list", active: activeEditor?.isActive("bulletList"), icon: <List className="h-4 w-4" /> },
+      { label: "Numbered list", action: "ordered-list", active: activeEditor?.isActive("orderedList"), icon: <ListOrdered className="h-4 w-4" /> },
+      { label: "Callout", action: "quote", active: activeEditor?.isActive("blockquote"), icon: <Lightbulb className="h-4 w-4" /> },
+      { label: "Inline code", action: "code", active: activeEditor?.isActive("code"), icon: <Code2 className="h-4 w-4" /> },
+      { label: "Highlight", action: "highlight", active: activeEditor?.isActive("highlight"), icon: <Highlighter className="h-4 w-4" /> },
+      { label: activeEditor?.isActive("link") ? "Remove link" : "Add link", action: "link", active: activeEditor?.isActive("link"), icon: <Link2 className="h-4 w-4" /> },
+      { label: "Horizontal rule", action: "rule", active: false, icon: <Minus className="h-4 w-4" /> },
+      { label: "Insert table", action: "table", active: activeEditor?.isActive("table"), icon: <Table2 className="h-4 w-4" /> },
+      { label: "Clear formatting", action: "clear", active: false, icon: <Eraser className="h-4 w-4" /> },
+    ];
+
+    return (
+      <div className="sticky top-0 z-30 rounded-lg border border-border bg-surface/95 p-2 shadow-lg backdrop-blur">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-2">
+          <div className="flex items-center gap-2">
+            <Palette className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+            <p className="text-[11px] font-semibold text-stone-200">Formatting toolbar</p>
+          </div>
+          <p aria-live="polite" className="text-[10px] text-stone-500">
+            {toolbarTarget
+              ? `${toolbarTarget.kind === "rich" ? "Rich text" : "Plain text"} · ${toolbarTarget.label}`
+              : "Focus an editable field to choose a formatting target."}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1 border-t border-border pt-2" role="toolbar" aria-label="Test content formatting">
+          {buttons.map(({ label, action, active, icon }) => (
+            <TestBuilderToolbarButton
+              key={action}
+              label={label}
+              active={Boolean(active)}
+              disabled={disabled}
+              onClick={() => runFormatting(action)}
+            >
+              {icon}
+            </TestBuilderToolbarButton>
+          ))}
+          <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+          {colors.map(({ label, value }) => (
+            <TestBuilderToolbarButton
+              key={value}
+              label={`Text color: ${label}`}
+              disabled={disabled}
+              onClick={() => setActiveTextColor(value)}
+            >
+              <span className="h-3.5 w-3.5 rounded-full border border-white/30" style={{ backgroundColor: value }} />
+            </TestBuilderToolbarButton>
+          ))}
+          <LucideIconPicker compact triggerLabel="Insert icon" disabled={disabled} onChange={insertIcon} />
+        </div>
+      </div>
     );
   }
 
@@ -811,25 +1240,34 @@ export function InstructorTestsPanel({
 
           {draft.sections.map((section, sectionIndex) => (
             <article key={section.id} className="rounded-lg border border-border bg-surface p-4 sm:p-5">
-              <div className="flex items-center justify-between gap-3">
-                <h4 className="text-xs font-semibold uppercase tracking-[0.12em] text-amber-300">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-amber-300">
+                  {section.icon && <DynamicLucideIcon name={section.icon} className="h-4 w-4" aria-hidden="true" />}
                   Section {sectionIndex + 1}
                 </h4>
-                <button
-                  type="button"
-                  onClick={() => setDraft((current) => {
-                    if (!current) return current;
-                    const sections = current.sections.filter((item) => item.id !== section.id);
-                    return {
-                      ...current,
-                      sections,
-                      timeLimits: { ...current.timeLimits, totalMinutes: getTestTotalMinutes(sections) },
-                    };
-                  })}
-                  className="text-[11px] text-stone-500 transition hover:text-rose-300"
-                >
-                  Remove section
-                </button>
+                <div className="flex items-center gap-3">
+                  <LucideIconPicker
+                    value={section.icon}
+                    triggerLabel="Section icon"
+                    compact
+                    onChange={(icon) => updateSection(section.id, { icon })}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setDraft((current) => {
+                      if (!current) return current;
+                      const sections = current.sections.filter((item) => item.id !== section.id);
+                      return {
+                        ...current,
+                        sections,
+                        timeLimits: { ...current.timeLimits, totalMinutes: getTestTotalMinutes(sections) },
+                      };
+                    })}
+                    className="text-[11px] text-stone-500 transition hover:text-rose-300"
+                  >
+                    Remove section
+                  </button>
+                </div>
               </div>
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
                 <label className="text-xs text-stone-400">
@@ -862,15 +1300,26 @@ export function InstructorTestsPanel({
               <div className="mt-5 space-y-4">
                 {section.groups.map((group, groupIndex) => (
                   <div key={group.id} className="rounded-md border border-border/80 bg-background/50 p-3 sm:p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <h5 className="text-xs font-semibold text-stone-200">Question group {groupIndex + 1}</h5>
-                      <button
-                        type="button"
-                        onClick={() => updateSection(section.id, { groups: section.groups.filter((item) => item.id !== group.id) })}
-                        className="text-[11px] text-stone-500 transition hover:text-rose-300"
-                      >
-                        Remove group
-                      </button>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h5 className="flex items-center gap-2 text-xs font-semibold text-stone-200">
+                        {group.icon && <DynamicLucideIcon name={group.icon} className="h-4 w-4 text-amber-300" aria-hidden="true" />}
+                        Question group {groupIndex + 1}
+                      </h5>
+                      <div className="flex items-center gap-3">
+                        <LucideIconPicker
+                          value={group.icon}
+                          triggerLabel="Question group icon"
+                          compact
+                          onChange={(icon) => updateGroup(section.id, group.id, { icon })}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => updateSection(section.id, { groups: section.groups.filter((item) => item.id !== group.id) })}
+                          className="text-[11px] text-stone-500 transition hover:text-rose-300"
+                        >
+                          Remove group
+                        </button>
+                      </div>
                     </div>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
                       <label className="text-xs text-stone-400">
@@ -879,7 +1328,15 @@ export function InstructorTestsPanel({
                       </label>
                       <label className="text-xs text-stone-400">
                         Instructions
-                        <input value={group.instructions} onChange={(event) => updateGroup(section.id, group.id, { instructions: event.target.value })} className={FIELD_CLASS} />
+                        <input
+                          value={group.instructions}
+                          {...bindTextField(
+                            group.instructions,
+                            (instructions) => updateGroup(section.id, group.id, { instructions }),
+                            "Group instructions",
+                          )}
+                          className={FIELD_CLASS}
+                        />
                       </label>
                     </div>
 
@@ -899,7 +1356,15 @@ export function InstructorTestsPanel({
                         {group.passage && (
                           <div className="mt-3 space-y-2">
                             <input aria-label="Passage title" value={group.passage.title} onChange={(event) => updateGroup(section.id, group.id, { passage: { ...group.passage!, title: event.target.value } })} placeholder="Passage title" className={FIELD_CLASS} />
-                            <textarea aria-label="Passage text" rows={4} value={group.passage.body} onChange={(event) => updateGroup(section.id, group.id, { passage: { ...group.passage!, body: event.target.value } })} placeholder="Passage text" className={FIELD_CLASS} />
+                            <TiptapEditor
+                              value={group.passage.body}
+                              onChange={(body) => updateGroup(section.id, group.id, { passage: { ...group.passage!, body } })}
+                              onEditorFocus={(editor) => focusRichField(editor, "Passage text")}
+                              onSelectionUpdate={(editor) => handleRichSelectionUpdate(editor, "Passage text")}
+                              hideToolbar
+                              placeholder="Passage text"
+                              ariaLabel="Passage text"
+                            />
                           </div>
                         )}
                       </div>
@@ -918,7 +1383,17 @@ export function InstructorTestsPanel({
                         {group.audioPrompt && (
                           <div className="mt-3 space-y-2">
                             <input aria-label="Audio prompt title" value={group.audioPrompt.title} onChange={(event) => updateGroup(section.id, group.id, { audioPrompt: { ...group.audioPrompt!, title: event.target.value } })} placeholder="Prompt title" className={FIELD_CLASS} />
-                            <input aria-label="Audio instructions" value={group.audioPrompt.instructions} onChange={(event) => updateGroup(section.id, group.id, { audioPrompt: { ...group.audioPrompt!, instructions: event.target.value } })} placeholder="Instructions" className={FIELD_CLASS} />
+                            <input
+                              aria-label="Audio instructions"
+                              value={group.audioPrompt.instructions}
+                              {...bindTextField(
+                                group.audioPrompt.instructions,
+                                (instructions) => updateGroup(section.id, group.id, { audioPrompt: { ...group.audioPrompt!, instructions } }),
+                                "Audio instructions",
+                              )}
+                              placeholder="Instructions"
+                              className={FIELD_CLASS}
+                            />
                             <input aria-label="Audio URL" value={group.audioPrompt.audioUrl || ""} onChange={(event) => updateGroup(section.id, group.id, { audioPrompt: { ...group.audioPrompt!, audioUrl: event.target.value } })} placeholder="Audio URL (optional)" className={FIELD_CLASS} />
                             <label className="block text-xs text-stone-400">
                               Upload audio file (MP3, WAV, OGG, or M4A · up to 20 MB)
@@ -946,13 +1421,14 @@ export function InstructorTestsPanel({
                             <input aria-label="Audio description" value={group.audioPrompt.sampleDescription || ""} onChange={(event) => updateGroup(section.id, group.id, { audioPrompt: { ...group.audioPrompt!, sampleDescription: event.target.value } })} placeholder="Prompt description (optional)" className={FIELD_CLASS} />
                             <label className="block text-xs text-stone-400">
                               Transcript (optional)
-                              <textarea
-                                aria-label="Audio transcript"
-                                rows={5}
+                              <TiptapEditor
                                 value={group.audioPrompt.transcript || ""}
-                                onChange={(event) => updateGroup(section.id, group.id, { audioPrompt: { ...group.audioPrompt!, transcript: event.target.value } })}
+                                onChange={(transcript) => updateGroup(section.id, group.id, { audioPrompt: { ...group.audioPrompt!, transcript } })}
+                                onEditorFocus={(editor) => focusRichField(editor, "Audio transcript")}
+                                onSelectionUpdate={(editor) => handleRichSelectionUpdate(editor, "Audio transcript")}
+                                hideToolbar
                                 placeholder="Paste the audio transcript here."
-                                className={FIELD_CLASS}
+                                ariaLabel="Audio transcript"
                               />
                             </label>
                           </div>
@@ -987,7 +1463,16 @@ export function InstructorTestsPanel({
                           <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px]">
                             <label className="text-xs text-stone-400">
                               Prompt
-                              <textarea rows={2} value={question.prompt} onChange={(event) => updateQuestion(section.id, group.id, question.id, { prompt: event.target.value })} className={FIELD_CLASS} />
+                              <TiptapEditor
+                                value={question.prompt}
+                                onChange={(prompt) => updateQuestion(section.id, group.id, question.id, { prompt })}
+                                onEditorFocus={(editor) => focusRichField(editor, `Question ${questionIndex + 1} prompt`)}
+                                onSelectionUpdate={(editor) => handleRichSelectionUpdate(editor, `Question ${questionIndex + 1} prompt`)}
+                                hideToolbar
+                                compact
+                                placeholder="Question prompt"
+                                ariaLabel={`Question ${questionIndex + 1} prompt`}
+                              />
                             </label>
                             <label className="text-xs text-stone-400">
                               Response type
@@ -1009,7 +1494,11 @@ export function InstructorTestsPanel({
                               <textarea
                                 rows={3}
                                 value={(question.options || []).join("\n")}
-                                onChange={(event) => updateQuestion(section.id, group.id, question.id, { options: event.target.value.split("\n") })}
+                                {...bindTextField(
+                                  (question.options || []).join("\n"),
+                                  (value) => updateQuestion(section.id, group.id, question.id, { options: value.split("\n") }),
+                                  `Question ${questionIndex + 1} choices`,
+                                )}
                                 className={FIELD_CLASS}
                               />
                             </label>
@@ -1274,14 +1763,18 @@ export function InstructorTestsPanel({
           <div className="mt-5 space-y-4">
             {previewTest.sections.map((section, sectionIndex) => (
               <article key={section.id} className="rounded-lg border border-border bg-background/60 p-4">
-                <h3 className="font-semibold text-stone-100">
+                <h3 className="flex items-center gap-2 font-semibold text-stone-100">
+                  {section.icon && <DynamicLucideIcon name={section.icon} className="h-4 w-4 text-amber-300" aria-hidden="true" />}
                   Section {sectionIndex + 1}: {section.title} · {section.timeLimitMinutes} min
                 </h3>
                 <div className="mt-3 space-y-3">
                   {section.groups.map((group) => (
                     <div key={group.id} className="rounded-md border border-border/70 p-3">
-                      <h4 className="text-sm font-medium text-stone-200">{group.title}</h4>
-                      <p className="mt-1 text-xs text-stone-500">{group.instructions}</p>
+                      <h4 className="flex items-center gap-2 text-sm font-medium text-stone-200">
+                        {group.icon && <DynamicLucideIcon name={group.icon} className="h-4 w-4 text-amber-300" aria-hidden="true" />}
+                        {group.title}
+                      </h4>
+                      <MarkdownContent value={group.instructions} className="mt-1 text-xs text-stone-500" />
                       {group.audioPrompt && (
                         <div className="mt-2">
                           <p className="text-xs text-stone-400">
@@ -1301,7 +1794,7 @@ export function InstructorTestsPanel({
                       {group.passage && (
                         <div className="mt-3 rounded bg-background p-3">
                           <p className="text-xs font-medium text-stone-300">{group.passage.title}</p>
-                          <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-stone-400">{group.passage.body}</p>
+                          <MarkdownContent value={group.passage.body} className="mt-1 text-xs leading-5 text-stone-400" />
                         </div>
                       )}
                       {group.matchingOptions && (
@@ -1312,10 +1805,12 @@ export function InstructorTestsPanel({
                       <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-stone-300">
                         {group.questions.map((question) => (
                           <li key={question.id}>
-                            {question.prompt}
+                            <MarkdownContent value={question.prompt} className="text-sm text-stone-300" />
                             {question.options && (
                               <ul className="mt-1 list-disc pl-5 text-xs text-stone-500">
-                                {question.options.map((option) => <li key={option}>{option}</li>)}
+                                {question.options.map((option) => (
+                                  <li key={option}><MarkdownContent value={option} className="text-xs text-stone-500 [&_p]:my-0" /></li>
+                                ))}
                               </ul>
                             )}
                           </li>
@@ -1356,6 +1851,8 @@ export function InstructorTestsPanel({
 
         {notice && <p role="status" className="rounded-md border border-emerald-500/20 bg-emerald-500/[0.05] px-3 py-2 text-xs text-emerald-300">{notice}</p>}
         {error && <p role="alert" className="rounded-md border border-rose-500/20 bg-rose-500/[0.05] px-3 py-2 text-xs text-rose-200">{error}</p>}
+
+        {!assignmentOnly && renderFormattingToolbar()}
 
         {!assignmentOnly && (
           <>

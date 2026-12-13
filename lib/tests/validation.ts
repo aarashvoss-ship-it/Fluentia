@@ -69,6 +69,12 @@ function positiveNumber(
   return value;
 }
 
+function optionalIconName(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const name = value.trim();
+  return /^[A-Z][A-Za-z0-9]{0,63}$/.test(name) ? name : undefined;
+}
+
 function parseAudioPrompt(
   value: unknown,
   path: string,
@@ -175,6 +181,7 @@ function parseGroup(
   const id = requiredText(value.id, `${path}.id`, errors);
   if (id && identifiers.has(id)) errors.push(`${path}.id must be unique.`);
   if (id) identifiers.add(id);
+  const icon = optionalIconName(value.icon);
   const title = requiredText(value.title, `${path}.title`, errors);
   const instructions = requiredText(value.instructions, `${path}.instructions`, errors);
   let matchingOptions: string[] | undefined;
@@ -209,6 +216,7 @@ function parseGroup(
     : [];
   return {
     id,
+    ...(icon ? { icon } : {}),
     title,
     instructions,
     ...(matchingOptions ? { matchingOptions } : {}),
@@ -232,6 +240,7 @@ function parseSection(
   const id = requiredText(value.id, `${path}.id`, errors);
   if (id && identifiers.has(id)) errors.push(`${path}.id must be unique.`);
   if (id) identifiers.add(id);
+  const icon = optionalIconName(value.icon);
   const title = requiredText(value.title, `${path}.title`, errors);
   if (!TEST_SKILLS.has(value.skill as TestSkill)) {
     errors.push(`${path}.skill must be listening, reading, writing, or speaking.`);
@@ -258,6 +267,7 @@ function parseSection(
     : [];
   return {
     id,
+    ...(icon ? { icon } : {}),
     skill,
     title,
     timeLimitMinutes,

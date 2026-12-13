@@ -116,12 +116,14 @@ export function LucideIconPicker({
   triggerLabel,
   triggerIcon,
   compact = false,
+  disabled = false,
 }: {
   value?: string;
   onChange: (iconName: string) => void;
   triggerLabel?: string;
   triggerIcon?: LucideIcon;
   compact?: boolean;
+  disabled?: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -190,6 +192,7 @@ export function LucideIconPicker({
       <button
         ref={triggerRef}
         type="button"
+        disabled={disabled}
         onMouseDown={(event) => event.preventDefault()}
         onClick={(event) => {
           event.preventDefault();
@@ -203,8 +206,8 @@ export function LucideIconPicker({
         aria-haspopup="dialog"
         aria-label={triggerLabel || (selectedName ? `Selected icon: ${selectedName}` : "Choose icon")}
         className={compact
-          ? "flex h-6 min-w-6 items-center justify-center rounded p-1 text-stone-300 transition hover:bg-border hover:text-white"
-          : "inline-flex min-h-9 min-w-28 items-center justify-center gap-2 rounded border border-amber-500/40 bg-background px-3 text-xs  text-stone-200 hover:border-amber-500/40"}
+          ? "flex h-6 min-w-6 items-center justify-center rounded p-1 text-stone-300 transition hover:bg-border hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+          : "inline-flex min-h-9 min-w-28 items-center justify-center gap-2 rounded border border-amber-500/40 bg-background px-3 text-xs text-stone-200 hover:border-amber-500/40 disabled:cursor-not-allowed disabled:opacity-40"}
       >
         <TriggerIcon className={`${compact ? "h-4 w-4" : "h-4 w-4 text-amber-400"} shrink-0`} aria-hidden="true" />
         {!compact && (triggerLabel || selectedName || "Choose icon")}
