@@ -3,7 +3,8 @@ import { getPostgresPool, initializeDatabase, logDatabaseError } from "@/lib/db"
 import { isTestStudentEmail } from "@/lib/tests/access";
 import { validateTestDefinition } from "@/lib/tests/validation";
 import { getServerSessionUser } from "@/lib/server/session";
-import type { TestDefinition } from "@/types/tests";
+import { autoGradeTest, calculateTestScores } from "@/lib/tests/grading";
+import type { TestDefinition, TestRunnerProgress } from "@/types/tests";
 
 export const runtime = "nodejs";
 
@@ -39,6 +40,32 @@ function validateAnswers(value: unknown, definition: TestDefinition): Record<str
     if (totalLength > MAX_ANSWERS_LENGTH) return null;
   }
   return value as Record<string, string>;
+}
+
+function validateRunnerState(value: unknown, definition: TestDefinition): TestRunnerProgress | null {
+  if (!isRecord(value)) return null;
+  const sectionIndex = value.currentSectionIndex;
+  const questionIndex = value.currentQuestionIndex;
+  if (!Number.isInteger(sectionIndex) || !Number.isInteger(questionIndex)
+    || (sectionIndex as number) < 0 || (sectionIndex as number) >= definition.sections.length) return null;
+  const items = definition.sections.flatMap((section) => section.groups.flatMap((group) =>
+    group.questions.map((question) => ({ sectionId: section.id, questionId: question.id })),
+  ));
+  const currentItem = items[questionIndex as number];
+  if (!currentItem || currentItem.sectionId !== definition.sections[sectionIndex as number].id) return null;
+  if (!isRecord(value.sectionRemainingSeconds)) return null;
+  const sectionRemainingSeconds: Record<string, number> = {};
+  for (const section of definition.sections) {
+    const remaining = value.sectionRemainingSeconds[section.id];
+    if (!Number.isInteger(remaining) || (remaining as number) < 0
+      || (remaining as number) > section.timeLimitMinutes * 60) return null;
+    sectionRemainingSeconds[section.id] = remaining as number;
+  }
+  return {
+    currentSectionIndex: sectionIndex as number,
+    currentQuestionIndex: questionIndex as number,
+    sectionRemainingSeconds,
+  };
 }
 
 export async function POST(request: Request) {
@@ -94,17 +121,21 @@ export async function POST(request: Request) {
     }
     const answers = validateAnswers(body.answers, snapshot);
     if (!answers) return NextResponse.json({ error: "Answers must use valid question IDs and text values." }, { status: 400 });
+    const runnerState = validateRunnerState(body.runnerState, snapshot);
+    if (!runnerState) return NextResponse.json({ error: "Provide valid test progress details." }, { status: 400 });
 
     const result = await pool.query<{
       id: string;
       status: "in_progress" | "submitted";
+      answers: unknown;
+      definition_snapshot: unknown;
       started_at: Date;
       submitted_at: Date | null;
       updated_at: Date;
     }>(
       `INSERT INTO public.instructor_test_attempts
-         (id, test_id, student_id, status, answers, definition_snapshot, submitted_at)
-       VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5::jsonb, $6::jsonb,
+         (id, test_id, student_id, status, answers, definition_snapshot, runner_state, submitted_at)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5::jsonb, $6::jsonb, $7::jsonb,
                CASE WHEN $4 = 'submitted' THEN now() ELSE NULL END)
        ON CONFLICT (id) DO UPDATE SET
          status = CASE
@@ -115,15 +146,47 @@ export async function POST(request: Request) {
            WHEN public.instructor_test_attempts.status = 'submitted' THEN public.instructor_test_attempts.answers
            ELSE EXCLUDED.answers
          END,
+         runner_state = CASE
+           WHEN public.instructor_test_attempts.status = 'submitted' THEN public.instructor_test_attempts.runner_state
+           ELSE EXCLUDED.runner_state
+         END,
          submitted_at = COALESCE(public.instructor_test_attempts.submitted_at, EXCLUDED.submitted_at),
          updated_at = now()
        WHERE public.instructor_test_attempts.test_id = EXCLUDED.test_id
          AND public.instructor_test_attempts.student_id = EXCLUDED.student_id
-       RETURNING id::text, status, started_at, submitted_at, updated_at`,
-      [attemptId, testId, user.id, status, JSON.stringify(answers), JSON.stringify(snapshot)],
+       RETURNING id::text, status, answers, definition_snapshot, started_at, submitted_at, updated_at`,
+      [attemptId, testId, user.id, status, JSON.stringify(answers), JSON.stringify(snapshot), JSON.stringify(runnerState)],
     );
     const attempt = result.rows[0];
     if (!attempt) return NextResponse.json({ error: "This attempt ID is already in use." }, { status: 409 });
+    if (attempt.status === "submitted") {
+      const submittedSnapshot = parseDefinition(attempt.definition_snapshot);
+      const submittedAnswers = validateAnswers(attempt.answers, submittedSnapshot || snapshot);
+      if (!submittedSnapshot || !submittedAnswers) {
+        return NextResponse.json({ error: "The submitted test data is invalid." }, { status: 500 });
+      }
+      const questionScores = autoGradeTest(submittedSnapshot, submittedAnswers);
+      const totals = calculateTestScores(questionScores);
+      await pool.query(
+        `INSERT INTO public.instructor_test_evaluations
+           (attempt_id, test_id, student_id, question_scores, section_scores,
+            auto_score, manual_score, total_score, max_score, status)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4::jsonb, $5::jsonb,
+                 $6, $7, $8, $9, 'draft')
+         ON CONFLICT (attempt_id) DO NOTHING`,
+        [
+          attempt.id,
+          testId,
+          user.id,
+          JSON.stringify(questionScores),
+          JSON.stringify(totals.sectionScores),
+          totals.autoScore,
+          totals.manualScore,
+          totals.totalScore,
+          totals.maxScore,
+        ],
+      );
+    }
     return NextResponse.json({
       attempt: {
         id: attempt.id,

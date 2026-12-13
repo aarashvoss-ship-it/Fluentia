@@ -5,9 +5,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Clock3, Flag } from "lucide-react";
 import type {
   StudentTestAttempt,
+  ResumableTestAttempt,
   TestDefinition,
   TestQuestion,
   TestQuestionGroup,
+  TestRunnerProgress,
   TestSection,
 } from "@/types/tests";
 import { getTestTotalMinutes } from "@/types/tests";
@@ -30,12 +32,13 @@ async function saveAttempt(
   attemptId: string,
   status: "in_progress" | "submitted",
   answers: Record<string, string>,
+  runnerState: TestRunnerProgress,
 ) {
   const response = await fetch("/api/student/tests/attempts", {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ testId, attemptId, status, answers }),
+    body: JSON.stringify({ testId, attemptId, status, answers, runnerState }),
   });
   const result = await response.json().catch(() => ({})) as { error?: string; attempt?: unknown };
   if (!response.ok || !result.attempt) {
@@ -48,14 +51,92 @@ function saveProgressInOrder(
   testId: string,
   attemptId: string,
   answers: Record<string, string>,
+  runnerState: TestRunnerProgress,
 ) {
   const saving = queue.current.catch(() => undefined)
-    .then(() => saveAttempt(testId, attemptId, "in_progress", answers));
+    .then(() => saveAttempt(testId, attemptId, "in_progress", answers, runnerState));
   queue.current = saving.then(() => undefined, () => undefined);
   return saving;
 }
 
-export function TestRunner({ test, persistAttempts = false }: { test: TestDefinition; persistAttempts?: boolean }) {
+function makeInitialAttempt(test: TestDefinition, resume?: ResumableTestAttempt | null): StudentTestAttempt {
+  const sections = test.sections;
+  const items = sections.flatMap((section) => section.groups.flatMap((group) =>
+    group.questions.map((question) => ({ sectionId: section.id, questionId: question.id })),
+  ));
+  if (!resume) {
+    const firstSection = sections[0];
+    return {
+      id: crypto.randomUUID(),
+      testId: test.id,
+      answers: {},
+      currentSectionIndex: 0,
+      currentQuestionIndex: 0,
+      remainingSeconds: firstSection.timeLimitMinutes * 60,
+      sectionRemainingSeconds: Object.fromEntries(
+        sections.map((section) => [section.id, section.timeLimitMinutes * 60]),
+      ),
+      submissionState: "in_progress",
+      startedAt: new Date().toISOString(),
+    };
+  }
+
+  const sectionRemainingSeconds = { ...resume.runnerState.sectionRemainingSeconds };
+  let currentSectionIndex = resume.runnerState.currentSectionIndex;
+  let currentQuestionIndex = resume.runnerState.currentQuestionIndex;
+  let elapsedSeconds = Math.max(0, Math.floor((Date.now() - new Date(resume.updatedAt).getTime()) / 1000));
+  let submissionState: StudentTestAttempt["submissionState"] = "in_progress";
+
+  while (currentSectionIndex < sections.length) {
+    const section = sections[currentSectionIndex];
+    const remaining = sectionRemainingSeconds[section.id] ?? section.timeLimitMinutes * 60;
+    if (elapsedSeconds < remaining) {
+      sectionRemainingSeconds[section.id] = remaining - elapsedSeconds;
+      break;
+    }
+    elapsedSeconds -= remaining;
+    sectionRemainingSeconds[section.id] = 0;
+    if (currentSectionIndex === sections.length - 1) {
+      submissionState = "submitted";
+      break;
+    }
+    currentSectionIndex += 1;
+    const nextSection = sections[currentSectionIndex];
+    const firstQuestionIndex = items.findIndex((item) => item.sectionId === nextSection.id);
+    if (firstQuestionIndex >= 0) currentQuestionIndex = firstQuestionIndex;
+  }
+
+  return {
+    id: resume.id,
+    testId: test.id,
+    answers: resume.answers,
+    currentSectionIndex,
+    currentQuestionIndex,
+    remainingSeconds: sectionRemainingSeconds[sections[currentSectionIndex].id] ?? 0,
+    sectionRemainingSeconds,
+    submissionState,
+    startedAt: resume.startedAt,
+    ...(submissionState === "submitted" ? { submittedAt: new Date().toISOString() } : {}),
+  };
+}
+
+function runnerProgress(attempt: StudentTestAttempt): TestRunnerProgress {
+  return {
+    currentSectionIndex: attempt.currentSectionIndex,
+    currentQuestionIndex: attempt.currentQuestionIndex,
+    sectionRemainingSeconds: attempt.sectionRemainingSeconds,
+  };
+}
+
+export function TestRunner({
+  test,
+  persistAttempts = false,
+  initialAttempt,
+}: {
+  test: TestDefinition;
+  persistAttempts?: boolean;
+  initialAttempt?: ResumableTestAttempt | null;
+}) {
   const items = useMemo(
     () =>
       test.sections.flatMap((section) =>
@@ -65,19 +146,7 @@ export function TestRunner({ test, persistAttempts = false }: { test: TestDefini
       ).map((item, index) => ({ ...item, number: index + 1 })),
     [test],
   );
-  const [attempt, setAttempt] = useState<StudentTestAttempt>(() => ({
-    id: crypto.randomUUID(),
-    testId: test.id,
-    answers: {},
-    currentSectionIndex: 0,
-    currentQuestionIndex: 0,
-    remainingSeconds: test.sections[0].timeLimitMinutes * 60,
-    sectionRemainingSeconds: Object.fromEntries(
-      test.sections.map((section) => [section.id, section.timeLimitMinutes * 60]),
-    ),
-    submissionState: "in_progress",
-    startedAt: new Date().toISOString(),
-  }));
+  const [attempt, setAttempt] = useState<StudentTestAttempt>(() => makeInitialAttempt(test, initialAttempt));
   const [isReviewing, setIsReviewing] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"saving" | "saved" | "error">("saving");
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -93,7 +162,7 @@ export function TestRunner({ test, persistAttempts = false }: { test: TestDefini
     if (!persistAttempts || attempt.submissionState !== "in_progress") return;
     const timeoutId = window.setTimeout(() => {
       setSaveStatus("saving");
-      void saveProgressInOrder(progressSaveQueue, test.id, attempt.id, attempt.answers)
+      void saveProgressInOrder(progressSaveQueue, test.id, attempt.id, attempt.answers, runnerProgress(attempt))
         .then(() => {
           if (!submissionCompleted.current) {
             setSaveStatus("saved");
@@ -108,7 +177,7 @@ export function TestRunner({ test, persistAttempts = false }: { test: TestDefini
         });
     }, 500);
     return () => window.clearTimeout(timeoutId);
-  }, [attempt.answers, attempt.id, attempt.submissionState, persistAttempts, progressRetry, test.id]);
+  }, [attempt.answers, attempt.currentQuestionIndex, attempt.currentSectionIndex, attempt.id, attempt.submissionState, persistAttempts, progressRetry, test.id]);
 
   useEffect(() => {
     if (!persistAttempts || attempt.submissionState !== "in_progress") return;
@@ -117,7 +186,7 @@ export function TestRunner({ test, persistAttempts = false }: { test: TestDefini
     );
     for (const section of expiredSections) {
       savedExpiredSections.current.add(section.id);
-      void saveProgressInOrder(progressSaveQueue, test.id, attempt.id, attempt.answers)
+      void saveProgressInOrder(progressSaveQueue, test.id, attempt.id, attempt.answers, runnerProgress(attempt))
         .then(() => {
           if (!submissionCompleted.current) {
             setSaveStatus("saved");
@@ -140,7 +209,7 @@ export function TestRunner({ test, persistAttempts = false }: { test: TestDefini
     setSubmissionSaving(true);
     setSubmissionSaved(false);
     setSaveError(null);
-    void saveAttempt(test.id, attempt.id, "submitted", attempt.answers)
+    void saveAttempt(test.id, attempt.id, "submitted", attempt.answers, runnerProgress(attempt))
       .then(() => {
         if (active) {
           submissionCompleted.current = true;

@@ -5,14 +5,14 @@ import { getServerSessionUser } from "@/lib/server/session";
 import { logDatabaseError } from "@/lib/db";
 import { isTestStudentEmail } from "@/lib/tests/access";
 import { getAssignedTestsForStudent } from "@/lib/tests/assignments";
-import type { TestDefinition } from "@/types/tests";
+import type { AssignedTestSummary } from "@/types/tests";
 
 export default async function TestsPage() {
   const user = await getServerSessionUser();
   if (!user || user.role !== "student" || !isTestStudentEmail(user.email)) {
     redirect("/dashboard");
   }
-  let assignedTests: TestDefinition[] = [];
+  let assignedTests: AssignedTestSummary[] = [];
   let assignedTestsError = false;
   try {
     assignedTests = await getAssignedTestsForStudent(user.id);
@@ -57,12 +57,23 @@ export default async function TestsPage() {
             </p>
           ) : assignedTests.length > 0 ? (
             <div className="grid gap-3 sm:grid-cols-2">
-              {assignedTests.map((test) => (
-                <Link
-                  key={test.id}
-                  href={`/dashboard/tests/assigned/${test.id}`}
-                  className="group rounded-xl border border-border bg-surface p-5 transition hover:border-amber-500/40 hover:bg-amber-500/[0.03]"
-                >
+              {assignedTests.map((test) => {
+                const isEvaluated = test.attemptStatus === "evaluated" && Boolean(test.latestAttemptId);
+                const isInProgress = test.attemptStatus === "in_progress";
+                const isAwaitingReview = test.attemptStatus === "submitted";
+                const statusLabel = isEvaluated
+                  ? "Evaluated — View results"
+                  : isInProgress
+                    ? "In progress"
+                    : isAwaitingReview
+                      ? "Submitted — Awaiting review"
+                      : "Not started";
+                const statusClass = isEvaluated
+                  ? "border-emerald-500/30 bg-emerald-500/[0.06] text-emerald-300"
+                  : isAwaitingReview
+                    ? "border-amber-500/30 bg-amber-500/[0.06] text-amber-300"
+                    : "border-border text-stone-400";
+                const card = <>
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-amber-400">
@@ -75,13 +86,26 @@ export default async function TestsPage() {
                       {test.timeLimits.totalMinutes} min
                     </span>
                   </div>
+                  <p className={`mt-4 inline-flex rounded-full border px-2.5 py-1 text-[10px] ${statusClass}`}>{statusLabel}</p>
                   <p className="mt-2 text-sm leading-5 text-stone-400">{test.description}</p>
-                  <span className="mt-4 inline-flex items-center gap-2 text-xs font-medium text-amber-300">
-                    Start assigned test
+                  {!isAwaitingReview && <span className="mt-4 inline-flex items-center gap-2 text-xs font-medium text-amber-300">
+                    {isEvaluated ? "View results" : isInProgress ? "Resume test" : "Start assigned test"}
                     <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" aria-hidden="true" />
-                  </span>
-                </Link>
-              ))}
+                  </span>}
+                </>;
+                const className = "group rounded-xl border border-border bg-surface p-5 transition hover:border-amber-500/40 hover:bg-amber-500/[0.03]";
+                return isAwaitingReview ? (
+                  <article key={test.id} className={className}>{card}</article>
+                ) : (
+                  <Link
+                    key={test.id}
+                    href={isEvaluated
+                      ? `/dashboard/tests/results/${test.latestAttemptId}`
+                      : `/dashboard/tests/assigned/${test.id}`}
+                    className={className}
+                  >{card}</Link>
+                );
+              })}
             </div>
           ) : (
             <div className="rounded-xl border border-dashed border-border bg-surface/40 px-5 py-10 text-center">

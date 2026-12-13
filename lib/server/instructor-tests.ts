@@ -11,7 +11,7 @@ export async function getInstructorTestsContext() {
   }
   try {
     await initializeDatabase();
-    return { ok: true as const, pool: getPostgresPool(), userId: user.id };
+    return { ok: true as const, pool: getPostgresPool(), userId: user.id, isAdmin: user.role === "admin" };
   } catch {
     return { ok: false as const, status: 503, message: "Test data is temporarily unavailable." };
   }

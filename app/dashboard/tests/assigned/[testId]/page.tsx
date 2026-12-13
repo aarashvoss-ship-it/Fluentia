@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { TestRunner } from "@/components/tests/test-runner";
 import { getServerSessionUser } from "@/lib/server/session";
-import { getAssignedTestForStudent } from "@/lib/tests/assignments";
+import { getAssignedTestWithResumeForStudent } from "@/lib/tests/assignments";
 import { isTestStudentEmail } from "@/lib/tests/access";
 
 export default async function AssignedTestPage({
@@ -14,8 +14,8 @@ export default async function AssignedTestPage({
     redirect("/dashboard");
   }
   const { testId } = await params;
-  const test = await getAssignedTestForStudent(testId, user.id);
-  if (!test) notFound();
+  const assignedTest = await getAssignedTestWithResumeForStudent(testId, user.id);
+  if (!assignedTest) notFound();
 
-  return <TestRunner test={test} persistAttempts />;
+  return <TestRunner test={assignedTest.test} initialAttempt={assignedTest.attempt} persistAttempts />;
 }

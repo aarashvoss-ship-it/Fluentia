@@ -70,6 +70,55 @@ export interface TestDefinition {
   sections: TestSection[];
 }
 
+export interface TestRunnerProgress {
+  currentSectionIndex: number;
+  currentQuestionIndex: number;
+  sectionRemainingSeconds: Record<string, number>;
+}
+
+export interface ResumableTestAttempt {
+  id: string;
+  answers: Record<string, string>;
+  runnerState: TestRunnerProgress;
+  startedAt: string;
+  updatedAt: string;
+}
+
+export type AssignedTestAttemptStatus = "not_started" | "in_progress" | "submitted" | "evaluated";
+
+export interface AssignedTestSummary extends TestDefinition {
+  latestAttemptId: string | null;
+  attemptStatus: AssignedTestAttemptStatus;
+}
+
+export interface TestQuestionScore {
+  questionId: string;
+  sectionId: string;
+  sectionTitle: string;
+  skill: TestSection["skill"];
+  groupId: string;
+  groupTitle: string;
+  questionType: TestQuestionType;
+  prompt: string;
+  studentAnswer: string;
+  correctAnswer: string | null;
+  autoGraded: boolean;
+  manualRequired: boolean;
+  isCorrect: boolean | null;
+  autoScore: number | null;
+  manualScore: number | null;
+  scoreOverride: number | null;
+  score: number | null;
+  maxScore: number;
+  feedback: string;
+}
+
+export interface TestSectionScore {
+  score: number;
+  maxScore: number;
+  percentage: number;
+}
+
 export interface InstructorTestRecord extends TestDefinition {
   assignedStudentIds: string[];
   createdAt: string;

@@ -43,6 +43,7 @@ import { DisplaySettingsControl } from "@/components/shared/display-settings";
 import { TiptapEditor } from "@/components/shared/tiptap-editor";
 import { MembershipWalletPanel } from "@/components/instructor/membership-wallet-panel";
 import { InstructorTestsPanel } from "@/components/instructor/instructor-tests-panel";
+import { TestEvaluationPanel } from "@/components/instructor/test-evaluation-panel";
 import { DynamicLucideIcon, LucideIconPicker } from "@/components/shared/lucide-icon-picker";
 import { SidebarBlockCard } from "@/components/shared/sidebar-block-card";
 import { ImageBlockRenderer } from "@/components/shared/image-block-renderer";
@@ -1148,6 +1149,7 @@ export default function InstructorWorkstationPage({
   const [draftLessonCount, setDraftLessonCount] = useState(0);
   const [lessonStatus, setLessonStatus] = useState<"draft" | "published">("published");
   const [activeTab, setActiveTab] = useState<InstructorWorkspaceTab>(getWorkspaceTabFromUrl);
+  const [evaluationSubTab, setEvaluationSubTab] = useState<"lessons" | "tests">("lessons");
   const [directoryTab, setDirectoryTab] = useState<"students" | "instructors">(getDirectoryTabFromUrl);
   const [studentLevelFilter, setStudentLevelFilter] = useState<"All" | StudentCefrLevel>("All");
   const [studentInstructorFilter, setStudentInstructorFilter] = useState("All instructors");
@@ -4958,7 +4960,7 @@ export default function InstructorWorkstationPage({
 <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-400">Fluentia Instructor Studio</span>
 <h1 className="mt-2 font-sans text-2xl font-semibold text-[#f1eee8]">Instructor Workstation</h1>
 </div>
-          {activeTab === "evaluation" && reviewSubmissionId && <button
+          {activeTab === "evaluation" && evaluationSubTab === "lessons" && reviewSubmissionId && <button
             type="button"
             onClick={clearEvaluationSelection}
             className="inline-flex items-center gap-2 self-start rounded-md border border-border px-3 py-2 text-xs text-stone-300 transition hover:border-amber-500/40 hover:text-amber-300 md:self-center"
@@ -6873,7 +6875,28 @@ export default function InstructorWorkstationPage({
         </>}
 
         {activeTab === "evaluation" && (
-          <section className="space-y-6" aria-label="Student submission review workspace">
+          <section className="space-y-6" aria-label="Student evaluation workspace">
+            <div className="flex gap-2 border-b border-border" role="tablist" aria-label="Evaluation type">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={evaluationSubTab === "lessons"}
+                onClick={() => setEvaluationSubTab("lessons")}
+                className={`border-b-2 px-4 py-3 text-xs transition ${evaluationSubTab === "lessons" ? "border-amber-500/40 text-amber-300" : "border-transparent text-stone-500 hover:text-stone-200"}`}
+              >
+                Lesson Evaluations
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={evaluationSubTab === "tests"}
+                onClick={() => setEvaluationSubTab("tests")}
+                className={`border-b-2 px-4 py-3 text-xs transition ${evaluationSubTab === "tests" ? "border-amber-500/40 text-amber-300" : "border-transparent text-stone-500 hover:text-stone-200"}`}
+              >
+                Test Evaluations
+              </button>
+            </div>
+            {evaluationSubTab === "lessons" ? <div className="space-y-6">
             <div className="space-y-4 rounded-xl border border-border bg-surface/60 p-5">
               <div className="grid gap-4 md:grid-cols-2">
               <label className="block text-xs font-medium text-stone-400">
@@ -7099,6 +7122,7 @@ export default function InstructorWorkstationPage({
                 />
               </div>
             )}
+            </div> : <TestEvaluationPanel students={students.map((student) => ({ id: student.id, name: student.name }))} />}
           </section>
         )}
       </div>
