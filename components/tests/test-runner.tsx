@@ -4,9 +4,12 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Clock3, Flag } from "lucide-react";
 import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
+import { AudioRecorder } from "@/components/shared/audio-recorder";
+import { getTestAnswerAudio, getTestAnswerText, hasTestAnswer, withTestAnswerText } from "@/lib/tests/answers";
 import type {
   StudentTestAttempt,
   ResumableTestAttempt,
+  TestAnswers,
   TestDefinition,
   TestQuestion,
   TestQuestionGroup,
@@ -32,7 +35,7 @@ async function saveAttempt(
   testId: string,
   attemptId: string,
   status: "in_progress" | "submitted",
-  answers: Record<string, string>,
+  answers: TestAnswers,
   runnerState: TestRunnerProgress,
 ): Promise<{ testDefinition?: TestDefinition }> {
   const response = await fetch("/api/student/tests/attempts", {
@@ -56,7 +59,7 @@ function saveProgressInOrder(
   queue: { current: Promise<void> },
   testId: string,
   attemptId: string,
-  answers: Record<string, string>,
+  answers: TestAnswers,
   runnerState: TestRunnerProgress,
 ) {
   const saving = queue.current.catch(() => undefined)
@@ -178,6 +181,9 @@ export function TestRunner({
   const [submissionSaving, setSubmissionSaving] = useState(false);
   const [submissionSaved, setSubmissionSaved] = useState(initialAttempt?.status === "submitted");
   const [submissionRetry, setSubmissionRetry] = useState(0);
+  const [speakingRecording, setSpeakingRecording] = useState(false);
+  const [speakingUploadQuestionId, setSpeakingUploadQuestionId] = useState<string | null>(null);
+  const [speakingUploadErrors, setSpeakingUploadErrors] = useState<Record<string, string>>({});
   const progressSaveQueue = useRef(Promise.resolve());
   const submissionCompleted = useRef(initialAttempt?.status === "submitted");
   const savedExpiredSections = useRef(new Set<string>());
@@ -227,7 +233,13 @@ export function TestRunner({
   }, [attempt.answers, attempt.id, attempt.sectionRemainingSeconds, attempt.submissionState, persistAttempts, test.id, test.sections]);
 
   useEffect(() => {
-    if (!persistAttempts || attempt.submissionState !== "submitted" || initialAttempt?.status === "submitted") return;
+    if (
+      !persistAttempts
+      || attempt.submissionState !== "submitted"
+      || initialAttempt?.status === "submitted"
+      || speakingRecording
+      || speakingUploadQuestionId
+    ) return;
     let active = true;
     setIsReviewing(false);
     setSubmissionSaving(true);
@@ -249,7 +261,7 @@ export function TestRunner({
         if (active) setSubmissionSaving(false);
       });
     return () => { active = false; };
-  }, [attempt.answers, attempt.id, attempt.submissionState, initialAttempt?.status, persistAttempts, submissionRetry, test.id]);
+  }, [attempt.answers, attempt.id, attempt.submissionState, initialAttempt?.status, persistAttempts, speakingRecording, speakingUploadQuestionId, submissionRetry, test.id]);
 
   useEffect(() => {
     if (attempt.submissionState !== "in_progress") return;
@@ -300,7 +312,7 @@ export function TestRunner({
 
   const currentItem = items[attempt.currentQuestionIndex];
   const answeredCount = items.filter(({ question }) =>
-    Boolean(attempt.answers[question.id]?.trim()),
+    hasTestAnswer(attempt.answers[question.id]),
   ).length;
   const currentSectionItems = currentItem
     ? items.filter((item) => item.section.id === currentItem.section.id)
@@ -308,6 +320,10 @@ export function TestRunner({
   const currentSectionFirstQuestion = currentSectionItems[0]?.number;
   const currentSectionLastQuestion = currentSectionItems[currentSectionItems.length - 1]?.number;
   const audioSource = currentItem?.group.audioPrompt?.audioUrl?.trim();
+  const currentAnswer = currentItem ? attempt.answers[currentItem.question.id] : undefined;
+  const currentAnswerText = getTestAnswerText(currentAnswer);
+  const currentAnswerAudio = getTestAnswerAudio(currentAnswer);
+  const isSpeakingAudioPending = speakingRecording || speakingUploadQuestionId !== null;
   const sectionNumber = currentItem
     ? test.sections.findIndex((section) => section.id === currentItem.section.id) + 1
     : 1;
@@ -315,8 +331,73 @@ export function TestRunner({
   function updateAnswer(questionId: string, value: string) {
     setAttempt((current) => ({
       ...current,
-      answers: { ...current.answers, [questionId]: value },
+      answers: { ...current.answers, [questionId]: withTestAnswerText(current.answers[questionId], value) },
     }));
+  }
+
+  async function uploadSpeakingRecording(questionId: string, blob: Blob, mimeType: string) {
+    setSpeakingUploadQuestionId(questionId);
+    setSpeakingUploadErrors((current) => ({ ...current, [questionId]: "" }));
+    try {
+      const response = await fetch("/api/student/tests/audio", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": mimeType || blob.type || "audio/webm",
+          "X-File-Size": String(blob.size),
+        },
+        body: blob,
+      });
+      const result = await response.json() as {
+        error?: string;
+        url?: string;
+        mimeType?: string;
+        sizeBytes?: number;
+      };
+      if (
+        !response.ok
+        || typeof result.url !== "string"
+        || !result.url
+        || typeof result.mimeType !== "string"
+        || typeof result.sizeBytes !== "number"
+        || !Number.isSafeInteger(result.sizeBytes)
+        || result.sizeBytes <= 0
+      ) {
+        throw new Error(result.error || "Unable to upload your speaking response.");
+      }
+      const { url, mimeType: uploadedMimeType, sizeBytes } = result;
+
+      setAttempt((current) => {
+        const answer = current.answers[questionId];
+        return {
+          ...current,
+          answers: {
+            ...current.answers,
+            [questionId]: {
+              text: getTestAnswerText(answer),
+              audio: {
+                url,
+                mimeType: uploadedMimeType,
+                sizeBytes,
+              },
+            },
+          },
+        };
+      });
+    } catch (uploadError) {
+      setSpeakingUploadErrors((current) => ({
+        ...current,
+        [questionId]: uploadError instanceof Error
+          ? uploadError.message
+          : "Unable to upload your speaking response.",
+      }));
+    } finally {
+      setSpeakingUploadQuestionId((current) => current === questionId ? null : current);
+    }
+  }
+
+  function setSpeakingRecorderError(questionId: string, message: string) {
+    setSpeakingUploadErrors((current) => ({ ...current, [questionId]: message }));
   }
 
   function goToQuestion(index: number) {
@@ -358,7 +439,7 @@ export function TestRunner({
                 ? "Practice complete"
                 : submissionSaved
                   ? "Test submitted"
-                  : submissionSaving
+                  : submissionSaving || isSpeakingAudioPending
                     ? "Submitting test"
                     : "Submission not saved"}
             </p>
@@ -368,18 +449,21 @@ export function TestRunner({
                 ? `Your sample attempt has been submitted. ${answeredCount} of ${items.length} questions answered.`
                 : submissionSaved
                   ? `Your answers have been saved. ${answeredCount} of ${items.length} questions answered.`
-                  : submissionSaving
+                  : submissionSaving || isSpeakingAudioPending
                     ? "Saving your answers securely."
                     : "Your answers could not be saved yet."}
             </p>
             {persistAttempts && saveError && <p role="alert" className="mt-3 text-sm text-rose-300">{saveError}</p>}
+            {persistAttempts && Object.entries(speakingUploadErrors).filter(([, message]) => message).map(([questionId, message]) => (
+              <p key={questionId} role="alert" className="mt-3 text-sm text-rose-300">Speaking recording: {message}</p>
+            ))}
             {persistAttempts && !submissionSaved && <button
               type="button"
               onClick={() => setSubmissionRetry((retry) => retry + 1)}
-              disabled={submissionSaving}
+              disabled={submissionSaving || isSpeakingAudioPending}
               className="mt-5 rounded-lg border border-border px-4 py-2.5 text-sm text-stone-300 transition hover:border-amber-500/40 hover:text-amber-200 disabled:cursor-wait disabled:opacity-50"
             >
-              {submissionSaving ? "Saving..." : "Retry submission"}
+              {submissionSaving || isSpeakingAudioPending ? "Saving..." : "Retry submission"}
             </button>}
             {releasedDefinition?.sections.flatMap((section) => section.groups.flatMap((group) => (
               group.audioPrompt?.transcript?.trim()
@@ -439,6 +523,7 @@ export function TestRunner({
                 <button
                   type="button"
                   onClick={() => goToQuestion(number - 1)}
+                  disabled={speakingRecording || speakingUploadQuestionId !== null}
                   className="flex w-full items-center justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3 text-left transition hover:border-amber-500/30"
                 >
                   <span className="min-w-0">
@@ -446,11 +531,12 @@ export function TestRunner({
                       Question {number} · {section.title}
                     </span>
                     <span className="mt-1 block truncate text-sm text-stone-200">
-                      {attempt.answers[question.id]?.trim() || "Not answered"}
+                      {getTestAnswerText(attempt.answers[question.id])
+                        || (getTestAnswerAudio(attempt.answers[question.id]) ? "Audio response recorded" : "Not answered")}
                     </span>
                   </span>
-                  <span className={`shrink-0 text-xs ${attempt.answers[question.id]?.trim() ? "text-emerald-300" : "text-stone-500"}`}>
-                    {attempt.answers[question.id]?.trim() ? "Answered" : "Review"}
+                  <span className={`shrink-0 text-xs ${hasTestAnswer(attempt.answers[question.id]) ? "text-emerald-300" : "text-stone-500"}`}>
+                    {hasTestAnswer(attempt.answers[question.id]) ? "Answered" : "Review"}
                   </span>
                 </button>
               </li>
@@ -459,6 +545,7 @@ export function TestRunner({
           <button
             type="button"
             onClick={submitAttempt}
+            disabled={speakingRecording || speakingUploadQuestionId !== null}
             className="mt-6 rounded-lg bg-amber-500 px-5 py-3 text-sm font-semibold text-stone-950 transition hover:bg-amber-400"
           >
             Submit test
@@ -523,6 +610,7 @@ export function TestRunner({
                     <button
                       type="button"
                       onClick={() => goToQuestion(firstQuestion)}
+                      disabled={speakingRecording || speakingUploadQuestionId !== null}
                       aria-current={isCurrent ? "step" : undefined}
                       className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-xs transition ${isCurrent ? "bg-amber-500/10 text-amber-200" : "text-stone-400 hover:bg-background hover:text-stone-200"}`}
                     >
@@ -558,9 +646,10 @@ export function TestRunner({
                               key={item.question.id}
                               type="button"
                               onClick={() => goToQuestion(index)}
-                              aria-label={`Go to question ${item.number}${attempt.answers[item.question.id]?.trim() ? ", answered" : ", unanswered"}`}
+                              disabled={speakingRecording || speakingUploadQuestionId !== null}
+                              aria-label={`Go to question ${item.number}${hasTestAnswer(attempt.answers[item.question.id]) ? ", answered" : ", unanswered"}`}
                               aria-current={index === attempt.currentQuestionIndex ? "step" : undefined}
-                              className={`h-8 rounded-md border text-[11px] transition ${index === attempt.currentQuestionIndex ? "border-amber-400/50 bg-amber-500/10 text-amber-200" : attempt.answers[item.question.id]?.trim() ? "border-emerald-500/25 text-emerald-300" : "border-border text-stone-500 hover:text-stone-200"}`}
+                              className={`h-8 rounded-md border text-[11px] transition disabled:cursor-not-allowed disabled:opacity-50 ${index === attempt.currentQuestionIndex ? "border-amber-400/50 bg-amber-500/10 text-amber-200" : hasTestAnswer(attempt.answers[item.question.id]) ? "border-emerald-500/25 text-emerald-300" : "border-border text-stone-500 hover:text-stone-200"}`}
                             >
                               {item.number}
                             </button>
@@ -634,19 +723,30 @@ export function TestRunner({
               <h3 className="mt-2 text-base font-medium leading-7 text-stone-100">
                 {currentItem.question.prompt}
               </h3>
-              {currentItem.question.type === "multiple_choice" ? (
+              {currentItem.section.skill === "speaking" ? (
+                <label className="mt-4 block text-xs text-stone-400">
+                  Optional text notes
+                  <textarea
+                    value={currentAnswerText}
+                    onChange={(event) => updateAnswer(currentItem.question.id, event.target.value)}
+                    placeholder="Add optional notes for your spoken response..."
+                    rows={6}
+                    className="mt-2 w-full resize-y rounded-lg border border-border bg-background px-4 py-3 text-sm leading-6 text-stone-100 outline-none transition placeholder:text-stone-600 focus:border-amber-500/40"
+                  />
+                </label>
+              ) : currentItem.question.type === "multiple_choice" ? (
                 <fieldset className="mt-4 space-y-2">
                   <legend className="sr-only">{currentItem.question.prompt}</legend>
                   {currentItem.question.options?.map((option) => (
                     <label
                       key={option}
-                      className={`flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-sm transition ${attempt.answers[currentItem.question.id] === option ? "border-amber-500/40 bg-amber-500/[0.06] text-stone-100" : "border-border text-stone-300 hover:border-stone-600"}`}
+                      className={`flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-sm transition ${currentAnswerText === option ? "border-amber-500/40 bg-amber-500/[0.06] text-stone-100" : "border-border text-stone-300 hover:border-stone-600"}`}
                     >
                       <input
                         type="radio"
                         name={currentItem.question.id}
                         value={option}
-                        checked={attempt.answers[currentItem.question.id] === option}
+                        checked={currentAnswerText === option}
                         onChange={(event) => updateAnswer(currentItem.question.id, event.target.value)}
                         className="accent-amber-400"
                       />
@@ -658,7 +758,7 @@ export function TestRunner({
                 <label className="mt-4 block max-w-xl text-xs text-stone-400">
                   Choose a match
                   <select
-                    value={attempt.answers[currentItem.question.id] || ""}
+                    value={currentAnswerText}
                     onChange={(event) => updateAnswer(currentItem.question.id, event.target.value)}
                     className="mt-2 w-full rounded-lg border border-border bg-background px-4 py-3 text-sm text-stone-100 outline-none focus:border-amber-500/40"
                   >
@@ -677,13 +777,13 @@ export function TestRunner({
                   ).map((option) => (
                     <label
                       key={option}
-                      className={`flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-sm transition ${attempt.answers[currentItem.question.id] === option ? "border-amber-500/40 bg-amber-500/[0.06] text-stone-100" : "border-border text-stone-300 hover:border-stone-600"}`}
+                      className={`flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-sm transition ${currentAnswerText === option ? "border-amber-500/40 bg-amber-500/[0.06] text-stone-100" : "border-border text-stone-300 hover:border-stone-600"}`}
                     >
                       <input
                         type="radio"
                         name={currentItem.question.id}
                         value={option}
-                        checked={attempt.answers[currentItem.question.id] === option}
+                        checked={currentAnswerText === option}
                         onChange={(event) => updateAnswer(currentItem.question.id, event.target.value)}
                         className="accent-amber-400"
                       />
@@ -696,7 +796,7 @@ export function TestRunner({
                   Your answer
                   <input
                     type="text"
-                    value={attempt.answers[currentItem.question.id] || ""}
+                    value={currentAnswerText}
                     onChange={(event) => updateAnswer(currentItem.question.id, event.target.value)}
                     placeholder={currentItem.question.placeholder || "Enter your answer"}
                     className="mt-2 w-full rounded-lg border border-border bg-background px-4 py-3 text-sm text-stone-100 outline-none placeholder:text-stone-600 focus:border-amber-500/40"
@@ -704,12 +804,40 @@ export function TestRunner({
                 </label>
               ) : (
                 <textarea
-                  value={attempt.answers[currentItem.question.id] || ""}
+                  value={currentAnswerText}
                   onChange={(event) => updateAnswer(currentItem.question.id, event.target.value)}
                   placeholder={currentItem.question.placeholder || "Enter your answer..."}
                   rows={currentItem.question.type === "long_answer" ? 8 : 3}
                   className="mt-4 w-full resize-y rounded-lg border border-border bg-background px-4 py-3 text-sm leading-6 text-stone-100 outline-none transition placeholder:text-stone-600 focus:border-amber-500/40"
                 />
+              )}
+              {currentItem.section.skill === "speaking" && (
+                <div className="mt-4 space-y-3 rounded-lg border border-border bg-background/50 p-4">
+                  <div>
+                    <p className="text-xs font-medium text-stone-200">Spoken response</p>
+                    <p className="mt-1 text-[11px] text-stone-500">Record your answer, add notes above, or do both.</p>
+                  </div>
+                  <AudioRecorder
+                    key={currentItem.question.id}
+                    onBlob={(blob, mimeType) => void uploadSpeakingRecording(currentItem.question.id, blob, mimeType)}
+                    onError={(message) => setSpeakingRecorderError(currentItem.question.id, message)}
+                    onRecordingChange={setSpeakingRecording}
+                    disabled={speakingUploadQuestionId !== null}
+                    label={currentAnswerAudio ? "Re-record response" : "Start recording"}
+                  />
+                  {speakingUploadQuestionId === currentItem.question.id && (
+                    <p role="status" className="text-[11px] text-amber-300">Uploading your recording...</p>
+                  )}
+                  {speakingUploadErrors[currentItem.question.id] && (
+                    <p role="alert" className="text-[11px] text-rose-300">{speakingUploadErrors[currentItem.question.id]}</p>
+                  )}
+                  {currentAnswerAudio && (
+                    <div>
+                      <p className="mb-2 text-[11px] text-stone-400">Recorded response</p>
+                      <CustomAudioPlayer src={currentAnswerAudio.url} label="Your speaking response" />
+                    </div>
+                  )}
+                </div>
               )}
             </div>
 
@@ -717,7 +845,7 @@ export function TestRunner({
               <button
                 type="button"
                 onClick={() => goToQuestion(attempt.currentQuestionIndex - 1)}
-                disabled={attempt.currentQuestionIndex === 0}
+                disabled={attempt.currentQuestionIndex === 0 || speakingRecording || speakingUploadQuestionId !== null}
                 className="rounded-lg border border-border px-4 py-2.5 text-sm text-stone-300 transition hover:border-stone-600 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Previous
@@ -726,6 +854,7 @@ export function TestRunner({
                 <button
                   type="button"
                   onClick={() => setIsReviewing(true)}
+                  disabled={speakingRecording || speakingUploadQuestionId !== null}
                   className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm text-stone-300 transition hover:border-amber-500/30 hover:text-amber-200"
                 >
                   <Flag className="h-3.5 w-3.5" aria-hidden="true" />
@@ -734,7 +863,7 @@ export function TestRunner({
                 <button
                   type="button"
                   onClick={() => goToQuestion(attempt.currentQuestionIndex + 1)}
-                  disabled={attempt.currentQuestionIndex === items.length - 1}
+                  disabled={attempt.currentQuestionIndex === items.length - 1 || speakingRecording || speakingUploadQuestionId !== null}
                   className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-stone-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Next

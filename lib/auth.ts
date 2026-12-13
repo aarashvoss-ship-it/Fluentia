@@ -92,6 +92,73 @@ export function isSameOriginRequest(request: Request) {
   }
 }
 
+export function isSameOriginRequestBehindProxy(request: Request) {
+  const originHeader = request.headers.get("origin");
+  const source = originHeader !== null ? originHeader : request.headers.get("referer");
+  if (!source) return false;
+
+  let sourceOrigin: string;
+  try {
+    const parsedSource = new URL(source);
+    if (
+      (parsedSource.protocol !== "http:" && parsedSource.protocol !== "https:")
+      || parsedSource.username
+      || parsedSource.password
+    ) return false;
+    sourceOrigin = parsedSource.origin;
+  } catch {
+    return false;
+  }
+
+  const requestUrl = new URL(request.url);
+  const trustedOrigins = new Set([requestUrl.origin]);
+  for (const configuredUrl of [process.env.NEXT_PUBLIC_APP_URL, process.env.APP_URL]) {
+    if (!configuredUrl) continue;
+    try {
+      const parsedUrl = new URL(configuredUrl);
+      if (
+        (parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:")
+        && !parsedUrl.username
+        && !parsedUrl.password
+      ) {
+        trustedOrigins.add(parsedUrl.origin);
+      }
+    } catch {
+      // Ignore invalid optional origin configuration.
+    }
+  }
+
+  const firstHeaderValue = (value: string | null) => value?.split(",")[0].trim() || null;
+  const forwardedProtocol = firstHeaderValue(request.headers.get("x-forwarded-proto"));
+  const hostProtocol = forwardedProtocol === "http" || forwardedProtocol === "https"
+    ? `${forwardedProtocol}:`
+    : requestUrl.protocol;
+  const hosts = [
+    firstHeaderValue(request.headers.get("x-forwarded-host")),
+    firstHeaderValue(request.headers.get("host")),
+  ];
+  for (const host of hosts) {
+    if (!host) continue;
+    try {
+      const parsedHost = new URL(`${hostProtocol}//${host}`);
+      if (
+        (parsedHost.protocol === "http:" || parsedHost.protocol === "https:")
+        && !parsedHost.username
+        && !parsedHost.password
+        && parsedHost.pathname === "/"
+        && !parsedHost.search
+        && !parsedHost.hash
+      ) {
+        trustedOrigins.add(parsedHost.origin);
+      }
+    } catch {
+      // Ignore malformed forwarded or host headers.
+    }
+  }
+
+  return trustedOrigins.has(sourceOrigin);
+}
+
 export function isAllowedRequestOrigin(request: Request) {
   const allowedOrigins = new Set(ALLOWED_REQUEST_ORIGINS);
   for (const configuredUrl of [process.env.NEXT_PUBLIC_APP_URL, process.env.NEXT_PUBLIC_SITE_URL]) {

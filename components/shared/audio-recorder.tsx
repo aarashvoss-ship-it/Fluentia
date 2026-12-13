@@ -17,11 +17,13 @@ function fmtInt(s: number) {
 export function AudioRecorder({
   onBlob,
   onError,
+  onRecordingChange,
   disabled,
   label = "Record",
 }: {
   onBlob: (blob: Blob, mime: string) => void;
   onError?: (message: string) => void;
+  onRecordingChange?: (recording: boolean) => void;
   disabled?: boolean;
   label?: string;
 }) {
@@ -82,16 +84,19 @@ export function AudioRecorder({
         stopAll();
         setRec(false);
         setElapsed(0);
+        onRecordingChange?.(false);
         onBlob(blob, r.mimeType || mime || "audio/webm");
       };
       r.onerror = () => {
         stopAll();
         setRec(false);
+        onRecordingChange?.(false);
         onError?.("Audio recording failed. Check microphone permissions and try again.");
       };
       recRef.current = r;
       r.start(100);
       setRec(true);
+      onRecordingChange?.(true);
       startRef.current = Date.now();
       timerRef.current = setInterval(() => setElapsed((Date.now() - startRef.current) / 1000), 80);
       try {
@@ -133,6 +138,7 @@ export function AudioRecorder({
     } catch {
       stopAll();
       setRec(false);
+      onRecordingChange?.(false);
       onError?.("Unable to stop the audio recording.");
     }
   };

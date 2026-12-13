@@ -1,4 +1,5 @@
 import { getPostgresPool, initializeDatabase } from "@/lib/db";
+import { parseTestAnswers } from "@/lib/tests/answers";
 import { validateTestDefinition } from "@/lib/tests/validation";
 import { stripTestDefinitionForStudent } from "@/lib/tests/student-definition";
 import type { AssignedTestSummary, ResumableTestAttempt, TestDefinition, TestRunnerProgress } from "@/types/tests";
@@ -156,12 +157,7 @@ export async function getAssignedTestWithResumeForStudent(
   if (!row.latest_attempt_id || (row.latest_attempt_status !== "in_progress" && !isSubmitted)) {
     return { test, attempt: null };
   }
-  const rawAnswers = row.attempt_answers && typeof row.attempt_answers === "object" && !Array.isArray(row.attempt_answers)
-    ? row.attempt_answers as Record<string, unknown>
-    : {};
-  const answers = Object.fromEntries(Object.entries(rawAnswers).filter((entry): entry is [string, string] => (
-    typeof entry[1] === "string"
-  )));
+  const answers = parseTestAnswers(row.attempt_answers, test) || {};
   return {
     test,
     attempt: {

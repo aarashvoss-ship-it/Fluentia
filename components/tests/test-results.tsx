@@ -3,14 +3,16 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Check, Clock3 } from "lucide-react";
-import type { TestDefinition, TestQuestionScore } from "@/types/tests";
+import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
+import { getTestAnswerAudio, getTestAnswerText } from "@/lib/tests/answers";
+import type { TestAnswers, TestDefinition, TestQuestionScore } from "@/types/tests";
 
 interface TestResultData {
   attemptId: string;
   testTitle: string;
   submittedAt: string | null;
   publishedAt: string | null;
-  answers: Record<string, string>;
+  answers: TestAnswers;
   definitionSnapshot: TestDefinition;
   questionScores: Record<string, TestQuestionScore>;
   sectionScores: Record<string, { score: number; maxScore: number; percentage: number }>;
@@ -98,6 +100,8 @@ export function TestResults({ attemptId }: { attemptId: string }) {
                   <div className="space-y-2">
                     {group.questions.map((question, index) => {
                       const scoreItem = result.questionScores[question.id];
+                      const answer = result.answers[question.id];
+                      const responseAudio = section.skill === "speaking" ? getTestAnswerAudio(answer) : null;
                       return <article key={question.id} className="rounded-lg border border-border bg-surface/40 p-4">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <h4 className="min-w-0 flex-1 text-sm leading-6 text-stone-100">{index + 1}. {question.prompt}</h4>
@@ -109,7 +113,8 @@ export function TestResults({ attemptId }: { attemptId: string }) {
                         <div className="mt-3 grid gap-3 md:grid-cols-2">
                           <div>
                             <p className="text-[10px] uppercase tracking-wide text-stone-500">Your answer</p>
-                            <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-stone-300">{result.answers[question.id] || "No answer"}</p>
+                            <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-stone-300">{getTestAnswerText(answer) || (responseAudio ? "Audio response submitted." : "No answer")}</p>
+                            {responseAudio && <div className="mt-2"><CustomAudioPlayer src={responseAudio.url} label={`Question ${index + 1} speaking response`} /></div>}
                           </div>
                           {question.correctAnswer && <div>
                             <p className="text-[10px] uppercase tracking-wide text-stone-500">Answer key</p>

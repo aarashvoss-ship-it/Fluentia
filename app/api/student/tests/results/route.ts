@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getPostgresPool, initializeDatabase, logDatabaseError } from "@/lib/db";
 import { getServerSessionUser } from "@/lib/server/session";
 import { isTestStudentEmail } from "@/lib/tests/access";
+import { parseTestAnswers } from "@/lib/tests/answers";
 import { validateTestDefinition } from "@/lib/tests/validation";
 import type { TestDefinition, TestQuestionScore } from "@/types/tests";
 
@@ -17,13 +18,6 @@ function parseDefinition(value: unknown): TestDefinition | null {
 
 function objectValue<T>(value: unknown, fallback: T): T {
   return value && typeof value === "object" && !Array.isArray(value) ? value as T : fallback;
-}
-
-function stringAnswers(value: unknown): Record<string, string> {
-  const answers = objectValue<Record<string, unknown>>(value, {});
-  return Object.fromEntries(Object.entries(answers).filter((entry): entry is [string, string] => (
-    typeof entry[1] === "string"
-  )));
 }
 
 export async function GET(request: Request) {
@@ -65,7 +59,7 @@ export async function GET(request: Request) {
         testTitle: row.test_title,
         submittedAt: row.submitted_at,
         publishedAt: row.published_at,
-        answers: stringAnswers(row.answers),
+        answers: parseTestAnswers(row.answers, definitionSnapshot) || {},
         definitionSnapshot,
         questionScores: objectValue<Record<string, TestQuestionScore>>(row.question_scores, {}),
         sectionScores: objectValue<Record<string, { score: number; maxScore: number; percentage: number }>>(row.section_scores, {}),

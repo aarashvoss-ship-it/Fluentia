@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getPostgresPool, initializeDatabase, logDatabaseError } from "@/lib/db";
 import { isTestStudentEmail } from "@/lib/tests/access";
+import { parseTestAnswers } from "@/lib/tests/answers";
 import { validateTestDefinition } from "@/lib/tests/validation";
 import { getServerSessionUser } from "@/lib/server/session";
 import { autoGradeTest, calculateTestScores } from "@/lib/tests/grading";
@@ -10,8 +11,6 @@ import type { TestDefinition, TestRunnerProgress } from "@/types/tests";
 export const runtime = "nodejs";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const MAX_ANSWER_LENGTH = 100_000;
-const MAX_ANSWERS_LENGTH = 500_000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
@@ -21,26 +20,6 @@ function parseDefinition(value: unknown): TestDefinition | null {
   const parsed = typeof value === "string" ? JSON.parse(value) as unknown : value;
   const validation = validateTestDefinition(parsed);
   return validation.valid ? validation.definition : null;
-}
-
-function questionIds(definition: TestDefinition) {
-  return new Set(definition.sections.flatMap((section) =>
-    section.groups.flatMap((group) => group.questions.map((question) => question.id)),
-  ));
-}
-
-function validateAnswers(value: unknown, definition: TestDefinition): Record<string, string> | null {
-  if (!isRecord(value)) return null;
-  const ids = questionIds(definition);
-  const entries = Object.entries(value);
-  if (entries.length > ids.size) return null;
-  let totalLength = 0;
-  for (const [questionId, answer] of entries) {
-    if (!ids.has(questionId) || typeof answer !== "string" || answer.length > MAX_ANSWER_LENGTH) return null;
-    totalLength += answer.length;
-    if (totalLength > MAX_ANSWERS_LENGTH) return null;
-  }
-  return value as Record<string, string>;
 }
 
 function validateRunnerState(value: unknown, definition: TestDefinition): TestRunnerProgress | null {
@@ -120,8 +99,8 @@ export async function POST(request: Request) {
       logDatabaseError("Assigned test attempt has an invalid definition.", new Error(`Test ${testId} has invalid stored data.`));
       return NextResponse.json({ error: "The assigned test data is invalid." }, { status: 500 });
     }
-    const answers = validateAnswers(body.answers, snapshot);
-    if (!answers) return NextResponse.json({ error: "Answers must use valid question IDs and text values." }, { status: 400 });
+    const answers = parseTestAnswers(body.answers, snapshot);
+    if (!answers) return NextResponse.json({ error: "Answers must use valid question IDs and text or speaking recording values." }, { status: 400 });
     const runnerState = validateRunnerState(body.runnerState, snapshot);
     if (!runnerState) return NextResponse.json({ error: "Provide valid test progress details." }, { status: 400 });
 
@@ -163,7 +142,7 @@ export async function POST(request: Request) {
     let releasedDefinition: TestDefinition | null = null;
     if (attempt.status === "submitted") {
       const submittedSnapshot = parseDefinition(attempt.definition_snapshot);
-      const submittedAnswers = validateAnswers(attempt.answers, submittedSnapshot || snapshot);
+      const submittedAnswers = parseTestAnswers(attempt.answers, submittedSnapshot || snapshot);
       if (!submittedSnapshot || !submittedAnswers) {
         return NextResponse.json({ error: "The submitted test data is invalid." }, { status: 500 });
       }

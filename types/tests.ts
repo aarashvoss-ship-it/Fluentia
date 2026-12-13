@@ -77,9 +77,23 @@ export interface TestRunnerProgress {
   sectionRemainingSeconds: Record<string, number>;
 }
 
+export interface TestAnswerAudio {
+  url: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
+export interface TestSpeakingAnswer {
+  text: string;
+  audio: TestAnswerAudio;
+}
+
+export type TestAnswer = string | TestSpeakingAnswer;
+export type TestAnswers = Record<string, TestAnswer>;
+
 export interface ResumableTestAttempt {
   id: string;
-  answers: Record<string, string>;
+  answers: TestAnswers;
   runnerState: TestRunnerProgress;
   status: "in_progress" | "submitted";
   startedAt: string;
@@ -131,7 +145,7 @@ export interface InstructorTestRecord extends TestDefinition {
 export interface StudentTestAttempt {
   id: string;
   testId: string;
-  answers: Record<string, string>;
+  answers: TestAnswers;
   currentSectionIndex: number;
   currentQuestionIndex: number;
   remainingSeconds: number;

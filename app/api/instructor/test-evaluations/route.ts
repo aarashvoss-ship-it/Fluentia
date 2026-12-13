@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { getInstructorTestsContext } from "@/lib/server/instructor-tests";
 import { autoGradeTest, calculateTestScores } from "@/lib/tests/grading";
+import { parseTestAnswers } from "@/lib/tests/answers";
 import { validateTestDefinition } from "@/lib/tests/validation";
 import { logDatabaseError } from "@/lib/db";
-import type { TestDefinition, TestQuestionScore } from "@/types/tests";
+import type { TestAnswers, TestDefinition, TestQuestionScore } from "@/types/tests";
 
 export const runtime = "nodejs";
 
@@ -17,13 +18,6 @@ function parseDefinition(value: unknown): TestDefinition | null {
   const parsed = typeof value === "string" ? JSON.parse(value) as unknown : value;
   const validation = validateTestDefinition(parsed);
   return validation.valid ? validation.definition : null;
-}
-
-function stringAnswers(value: unknown): Record<string, string> {
-  if (!isRecord(value)) return {};
-  return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => (
-    typeof entry[1] === "string"
-  )));
 }
 
 function questionScoresFrom(value: unknown): Record<string, TestQuestionScore> {
@@ -71,7 +65,7 @@ function mergeQuestionScores(
   return merged;
 }
 
-function evaluationPayload(row: Record<string, unknown>, definition: TestDefinition, answers: Record<string, string>) {
+function evaluationPayload(row: Record<string, unknown>, definition: TestDefinition, answers: TestAnswers) {
   const questionScores = questionScoresFrom(row.question_scores);
   const resolvedQuestionScores = Object.keys(questionScores).length
     ? questionScores
@@ -116,7 +110,7 @@ export async function GET() {
     const attempts = result.rows.flatMap((row) => {
       const definition = parseDefinition(row.definition_snapshot);
       if (!definition) return [];
-      const answers = stringAnswers(row.answers);
+      const answers = parseTestAnswers(row.answers, definition) || {};
       return [{
         id: row.attempt_id,
         testId: row.test_id,
@@ -182,7 +176,9 @@ export async function POST(request: Request) {
     }
     const definition = parseDefinition(attempt.definition_snapshot);
     if (!definition) return NextResponse.json({ error: "The submitted test definition is invalid." }, { status: 500 });
-    const defaults = autoGradeTest(definition, stringAnswers(attempt.answers));
+    const answers = parseTestAnswers(attempt.answers, definition);
+    if (!answers) return NextResponse.json({ error: "The submitted test answers are invalid." }, { status: 500 });
+    const defaults = autoGradeTest(definition, answers);
     const questionScores = mergeQuestionScores(defaults, attempt.stored_question_scores, updates);
     if (!questionScores) {
       return NextResponse.json({ error: "Question scores must use valid question IDs, scores from 0 to 100, and text feedback." }, { status: 400 });
@@ -228,7 +224,7 @@ export async function POST(request: Request) {
         context.userId,
       ],
     );
-    return NextResponse.json({ evaluation: evaluationPayload(saved.rows[0], definition, stringAnswers(attempt.answers)) });
+    return NextResponse.json({ evaluation: evaluationPayload(saved.rows[0], definition, answers) });
   } catch (error) {
     logDatabaseError("Instructor test evaluation save failed:", error);
     return NextResponse.json({ error: "Unable to save this test evaluation." }, { status: 500 });

@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { Check, LoaderCircle, Save, Send } from "lucide-react";
-import type { TestDefinition, TestQuestionScore } from "@/types/tests";
+import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
+import { getTestAnswerAudio } from "@/lib/tests/answers";
+import type { TestAnswers, TestDefinition, TestQuestionScore } from "@/types/tests";
 
 interface EvaluationData {
   questionScores: Record<string, TestQuestionScore>;
@@ -21,7 +23,7 @@ interface TestReviewAttempt {
   testId: string;
   studentId: string;
   testTitle: string;
-  answers: Record<string, string>;
+  answers: TestAnswers;
   definitionSnapshot: TestDefinition;
   submittedAt: string | null;
   evaluation: EvaluationData;
@@ -202,6 +204,9 @@ export function TestEvaluationPanel({ students }: TestEvaluationPanelProps) {
                   {group.questions.map((question) => {
                     const item = questionScores[question.id];
                     if (!item) return null;
+                    const responseAudio = section.skill === "speaking"
+                      ? getTestAnswerAudio(selectedAttempt.answers[question.id])
+                      : null;
                     const scoreValue = item.manualRequired ? item.manualScore : item.scoreOverride;
                     return <article key={question.id} className="rounded-lg border border-border bg-surface/40 p-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -230,7 +235,8 @@ export function TestEvaluationPanel({ students }: TestEvaluationPanelProps) {
                       <div className="mt-3 grid gap-3 md:grid-cols-2">
                         <div>
                           <p className="text-[10px] uppercase text-stone-500">Student answer</p>
-                          <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-stone-300">{item.studentAnswer || "No answer"}</p>
+                          <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-stone-300">{item.studentAnswer || (responseAudio ? "Audio response submitted." : "No answer")}</p>
+                          {responseAudio && <div className="mt-2"><CustomAudioPlayer src={responseAudio.url} label="Student speaking response" /></div>}
                         </div>
                         {item.correctAnswer && <div>
                           <p className="text-[10px] uppercase text-stone-500">Answer key</p>

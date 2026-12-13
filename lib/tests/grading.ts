@@ -2,7 +2,9 @@ import type {
   TestDefinition,
   TestQuestionScore,
   TestSectionScore,
+  TestAnswers,
 } from "@/types/tests";
+import { getTestAnswerText } from "@/lib/tests/answers";
 
 export interface TestScoreTotals {
   autoScore: number;
@@ -24,12 +26,12 @@ function isCorrectAnswerMatch(type: TestQuestionScore["questionType"], studentAn
   return studentAnswer.trim() === correctAnswer.trim();
 }
 
-export function autoGradeTest(definition: TestDefinition, answers: Record<string, string>) {
+export function autoGradeTest(definition: TestDefinition, answers: TestAnswers) {
   const scores: Record<string, TestQuestionScore> = {};
   for (const section of definition.sections) {
     for (const group of section.groups) {
       for (const question of group.questions) {
-        const studentAnswer = answers[question.id] || "";
+        const studentAnswer = getTestAnswerText(answers[question.id]);
         const correctAnswer = question.correctAnswer?.trim() || null;
         const objective = question.type !== "long_answer";
         const autoGraded = objective && correctAnswer !== null;
