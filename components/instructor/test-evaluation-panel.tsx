@@ -68,7 +68,7 @@ export function TestEvaluationPanel({ students }: TestEvaluationPanelProps) {
     setOverallFeedback(selectedAttempt.evaluation.overallFeedback);
     setError(null);
     setNotice(null);
-  }, [selectedAttemptId, attempts]);
+  }, [selectedAttemptId]);
 
   async function saveEvaluation(status: "draft" | "published") {
     if (!selectedAttempt) return;
@@ -124,12 +124,14 @@ export function TestEvaluationPanel({ students }: TestEvaluationPanelProps) {
         </div>
         {selectedAttempt && <div className="text-right text-xs text-stone-400">
           <p>{currentScore.toFixed(0)} / {currentMax.toFixed(0)} points</p>
-          <p className="mt-1">{selectedAttempt.evaluation.status === "published" ? "Published" : "Draft"}</p>
+          <span className={`mt-1 inline-flex rounded-full border px-2.5 py-1 text-[10px] font-medium uppercase ${selectedAttempt.evaluation.status === "published" ? "border-emerald-500/30 bg-emerald-500/[0.06] text-emerald-300" : "border-amber-500/30 bg-amber-500/[0.06] text-amber-300"}`}>
+            {selectedAttempt.evaluation.status === "published" ? "Published" : "Draft"}
+          </span>
         </div>}
       </header>
 
-      {error && <p role="alert" className="rounded-md border border-rose-500/30 bg-rose-500/[0.06] px-3 py-2 text-sm text-rose-200">{error}</p>}
-      {notice && <p role="status" className="rounded-md border border-emerald-500/25 bg-emerald-500/[0.06] px-3 py-2 text-sm text-emerald-200">{notice}</p>}
+      {error && <p role="alert" aria-live="assertive" className="rounded-md border border-rose-500/30 bg-rose-500/[0.06] px-3 py-2 text-sm text-rose-200">{error}</p>}
+      {notice && <p role="status" aria-live="polite" className="rounded-md border border-emerald-500/25 bg-emerald-500/[0.06] px-3 py-2 text-sm text-emerald-200">{notice}</p>}
 
       {loading ? (
         <p className="py-10 text-center text-sm text-stone-400">Loading submitted tests...</p>

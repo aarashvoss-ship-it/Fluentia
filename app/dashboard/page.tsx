@@ -253,6 +253,7 @@ function DashboardContent() {
   const [accessDenied, setAccessDenied] = useState(false);
   const [isTestStudent, setIsTestStudent] = useState(false);
   const [hasAssignedTests, setHasAssignedTests] = useState(false);
+  const [hasPublishedTestResults, setHasPublishedTestResults] = useState(false);
   const [activeStudent, setActiveStudent] = useState<StudentUser | null>(null);
   const [lessons, setLessons] = useState<LessonWithVersion[]>([]);
   const lessonsRef = useRef<LessonWithVersion[]>([]);
@@ -282,6 +283,7 @@ function DashboardContent() {
   );
   useEffect(() => {
     setHasAssignedTests(false);
+    setHasPublishedTestResults(false);
     if (!isTestStudent || !activeStudent?.id) return;
 
     const controller = new AbortController();
@@ -291,9 +293,14 @@ function DashboardContent() {
           cache: "no-store",
           signal: controller.signal,
         });
-        const result = await response.json() as { error?: string; hasAssignedTests?: boolean };
+        const result = await response.json() as {
+          error?: string;
+          hasAssignedTests?: boolean;
+          hasPublishedResults?: boolean;
+        };
         if (!response.ok) throw new Error(result.error || "Unable to check assigned tests.");
         setHasAssignedTests(result.hasAssignedTests === true);
+        setHasPublishedTestResults(result.hasPublishedResults === true);
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") return;
         logDashboardError("Dashboard assigned test status could not be loaded:", error);
@@ -1619,9 +1626,16 @@ function DashboardContent() {
                         Assigned
                       </span>
                     )}
+                    {hasPublishedTestResults && (
+                      <span role="status" aria-label="Published test results are ready to view" className="rounded-full border border-amber-500/30 bg-amber-500/[0.07] px-2 py-0.5 text-[10px] font-medium text-amber-300">
+                        Results Ready
+                      </span>
+                    )}
                   </span>
                   <span className="mt-1 block text-xs text-stone-400">
-                    Review and start tests assigned by your instructor
+                    {hasPublishedTestResults
+                      ? "Your instructor has published test results."
+                      : "Review and start tests assigned by your instructor"}
                   </span>
                 </span>
               </span>
