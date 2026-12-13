@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Clock3, Flag } from "lucide-react";
 import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
-import { AudioRecorder } from "@/components/shared/audio-recorder";
+import { TestSpeakingRecorder } from "@/components/tests/test-speaking-recorder";
 import { getTestAnswerAudio, getTestAnswerText, hasTestAnswer, withTestAnswerText } from "@/lib/tests/answers";
 import type {
   StudentTestAttempt,
@@ -278,6 +278,9 @@ export function TestRunner({
             ...current.sectionRemainingSeconds,
             [activeSection.id]: 0,
           };
+          if (speakingRecording || speakingUploadQuestionId !== null) {
+            return { ...current, remainingSeconds: 0, sectionRemainingSeconds };
+          }
           const nextSection = test.sections[current.currentSectionIndex + 1];
           const nextQuestionIndex = nextSection
             ? items.findIndex((item) => item.section.id === nextSection.id)
@@ -308,7 +311,7 @@ export function TestRunner({
       });
     }, 1000);
     return () => window.clearInterval(timerId);
-  }, [attempt.submissionState, items, test.sections]);
+  }, [attempt.submissionState, items, speakingRecording, speakingUploadQuestionId, test.sections]);
 
   const currentItem = items[attempt.currentQuestionIndex];
   const answeredCount = items.filter(({ question }) =>
@@ -839,13 +842,13 @@ export function TestRunner({
                     <p className="text-xs font-medium text-stone-200">Spoken response</p>
                     <p className="mt-1 text-[11px] text-stone-500">Record your answer, add notes above, or do both.</p>
                   </div>
-                  <AudioRecorder
-                    key={currentItem.question.id}
+                  <TestSpeakingRecorder
                     onBlob={(blob, mimeType) => void uploadSpeakingRecording(currentItem.question.id, blob, mimeType)}
                     onError={(message) => setSpeakingRecorderError(currentItem.question.id, message)}
                     onRecordingChange={setSpeakingRecording}
                     disabled={isSubmittedReview || speakingUploadQuestionId !== null}
-                    label={currentAnswerAudio ? "Re-record response" : "Start recording"}
+                    hasRecording={Boolean(currentAnswerAudio)}
+                    isUploading={speakingUploadQuestionId === currentItem.question.id}
                   />
                   {speakingUploadQuestionId === currentItem.question.id && (
                     <p role="status" className="text-[11px] text-amber-300">Uploading your recording...</p>

@@ -56,7 +56,7 @@ export default async function TestsPage() {
               Your assigned tests are temporarily unavailable. Please try again later.
             </p>
           ) : assignedTests.length > 0 ? (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid items-stretch gap-3 sm:grid-cols-2">
               {assignedTests.map((test) => {
                 const isEvaluated = test.attemptStatus === "evaluated" && Boolean(test.latestAttemptId);
                 const isInProgress = test.attemptStatus === "in_progress";
@@ -75,31 +75,31 @@ export default async function TestsPage() {
                     : "border-border text-stone-400";
                 const card = <>
                   <div className="flex items-start justify-between gap-3">
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-amber-400">
                         {test.examFamily} · {test.track}
                       </p>
-                      <h3 className="mt-2 font-semibold text-stone-100">{test.title}</h3>
+                      <h3 className="mt-2 break-words font-semibold text-stone-100">{test.title}</h3>
                     </div>
                     <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[11px] text-stone-400">
                       <Clock3 className="h-3 w-3" aria-hidden="true" />
                       {test.timeLimits.totalMinutes} min
                     </span>
                   </div>
-                  <p className={`mt-4 inline-flex rounded-full border px-2.5 py-1 text-[10px] ${statusClass}`}>{statusLabel}</p>
+                  <p className={`mt-4 inline-flex self-start rounded-full border px-2.5 py-1 text-[10px] ${statusClass}`}>{statusLabel}</p>
                   <p className="mt-2 text-sm leading-5 text-stone-400">{test.description}</p>
-                  <span className="mt-4 inline-flex items-center gap-2 text-xs font-medium text-amber-300">
+                  <span className="mt-auto inline-flex items-center gap-2 pt-5 text-xs font-medium text-amber-300">
                     {isEvaluated ? "Review submitted test" : isInProgress ? "Resume test" : isAwaitingReview ? "View submitted test" : "Start assigned test"}
                     <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" aria-hidden="true" />
                   </span>
                 </>;
-                const className = "group rounded-xl border border-border bg-surface p-5 transition hover:border-amber-500/40 hover:bg-amber-500/[0.03]";
-                return <div key={test.id}>
+                const className = "group flex h-full flex-col rounded-xl border border-border bg-surface p-5 transition hover:border-amber-500/40 hover:bg-amber-500/[0.03]";
+                return <div key={test.id} className="flex h-full flex-col">
                   <Link href={`/dashboard/tests/assigned/${test.id}`} className={className}>{card}</Link>
                   {isEvaluated && test.latestAttemptId && (
                     <Link
                       href={`/dashboard/tests/results/${test.latestAttemptId}`}
-                      className="mt-2 inline-flex text-xs text-stone-400 underline-offset-2 transition hover:text-amber-300 hover:underline"
+                      className="mt-2 inline-flex self-start px-1 text-xs text-stone-400 underline-offset-2 transition hover:text-amber-300 hover:underline"
                     >
                       View results
                     </Link>
