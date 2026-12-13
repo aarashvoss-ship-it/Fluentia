@@ -1,13 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { validateTestDefinition } from "../lib/tests/validation.ts";
-import { isTestStudentEmail } from "../lib/tests/access.ts";
-
-test("test-student allowlist trims whitespace and ignores case", () => {
-  assert.equal(isTestStudentEmail("  AARASHVOSSOUGHI@GMAIL.COM "), true);
-  assert.equal(isTestStudentEmail("someone@example.com"), false);
-  assert.equal(isTestStudentEmail(null), false);
-});
 
 const validDefinition = {
   examFamily: "ielts",

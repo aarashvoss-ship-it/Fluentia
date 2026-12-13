@@ -67,7 +67,6 @@ import { HeroBanner, HeroBannerContent, HeroBannerLogo } from "@/components/shar
 import { BannerPositionControls } from "@/components/shared/banner-position-controls";
 import { DEFAULT_MEMBERSHIP_TIER, MEMBERSHIP_BADGE_LABELS, MEMBERSHIP_TIERS, isMembershipTier, type MembershipTier } from "@/types/membership";
 import { getCreditReminderTier, NEGATIVE_CREDIT_BALANCE_NOTICE } from "@/lib/credit-reminders";
-import { isTestStudentEmail } from "@/lib/tests/access";
 
 const MEMBERSHIP_TIER_DETAILS: Record<MembershipTier, { description: string; Icon: LucideIcon }> = {
   Associate: {
@@ -251,7 +250,6 @@ function DashboardContent() {
   const router = useRouter();
   const [isMounted, setIsMounted] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
-  const [isTestStudent, setIsTestStudent] = useState(false);
   const [hasAssignedTests, setHasAssignedTests] = useState(false);
   const [hasPublishedTestResults, setHasPublishedTestResults] = useState(false);
   const [activeStudent, setActiveStudent] = useState<StudentUser | null>(null);
@@ -284,7 +282,7 @@ function DashboardContent() {
   useEffect(() => {
     setHasAssignedTests(false);
     setHasPublishedTestResults(false);
-    if (!isTestStudent || !activeStudent?.id) return;
+    if (!activeStudent?.id) return;
 
     const controller = new AbortController();
     void (async () => {
@@ -308,7 +306,7 @@ function DashboardContent() {
     })();
 
     return () => controller.abort();
-  }, [activeStudent?.id, isTestStudent]);
+  }, [activeStudent?.id]);
   useEffect(() => {
     if (!membershipModalOpen && !walletModalOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -758,7 +756,6 @@ function DashboardContent() {
         }
 
         const userEmail = user.email.trim().toLowerCase();
-        setIsTestStudent(isTestStudentEmail(user.email));
         let studentProfile: Partial<StudentUser["profile"]> | null = null;
         try {
           studentProfile = await getStudentProfile(user.id);
@@ -1609,7 +1606,7 @@ function DashboardContent() {
         </div>
 
         <div className="py-8">
-          {isTestStudent && (
+          {(hasAssignedTests || hasPublishedTestResults) && (
             <Link
               href="/dashboard/tests"
               className="mb-5 flex items-center justify-between gap-4 rounded-xl border border-amber-500/20 bg-amber-500/[0.04] px-5 py-4 transition hover:border-amber-500/40 hover:bg-amber-500/[0.07]"

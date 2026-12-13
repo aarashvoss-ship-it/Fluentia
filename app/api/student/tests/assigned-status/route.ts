@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { getPostgresPool, initializeDatabase, logDatabaseError } from "@/lib/db";
-import { isTestStudentEmail } from "@/lib/tests/access";
 import { getServerSessionUser } from "@/lib/server/session";
 
 export const runtime = "nodejs";
@@ -15,7 +14,7 @@ export async function GET() {
   if (!user) {
     return NextResponse.json({ error: "Sign in to check assigned tests." }, { status: 401 });
   }
-  if (user.role !== "student" || !isTestStudentEmail(user.email)) {
+  if (user.role !== "student") {
     return NextResponse.json({ error: "Assigned Tests are not available for this account." }, { status: 403 });
   }
 

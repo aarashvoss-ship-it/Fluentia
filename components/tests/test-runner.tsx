@@ -380,7 +380,7 @@ export function TestRunner({
     setSpeakingUploadQuestionId(questionId);
     setSpeakingUploadErrors((current) => ({ ...current, [questionId]: "" }));
     try {
-      const response = await fetch("/api/student/tests/audio", {
+      const response = await fetch(`/api/student/tests/audio?testId=${encodeURIComponent(test.id)}`, {
         method: "POST",
         credentials: "same-origin",
         headers: {

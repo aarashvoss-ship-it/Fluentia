@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { getPostgresPool, initializeDatabase, logDatabaseError } from "@/lib/db";
 import { getServerSessionUser } from "@/lib/server/session";
-import { isTestStudentEmail } from "@/lib/tests/access";
 import { parseTestAnswers } from "@/lib/tests/answers";
 import { validateTestDefinition } from "@/lib/tests/validation";
 import type { TestDefinition, TestQuestionScore } from "@/types/tests";
@@ -23,7 +22,7 @@ function objectValue<T>(value: unknown, fallback: T): T {
 export async function GET(request: Request) {
   const user = await getServerSessionUser();
   if (!user) return NextResponse.json({ error: "Sign in to view test results." }, { status: 401 });
-  if (user.role !== "student" || !isTestStudentEmail(user.email)) {
+  if (user.role !== "student") {
     return NextResponse.json({ error: "Test results are not available for this account." }, { status: 403 });
   }
   const attemptId = new URL(request.url).searchParams.get("attemptId")?.trim() || "";

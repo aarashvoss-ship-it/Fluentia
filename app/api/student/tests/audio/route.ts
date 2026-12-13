@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { isSameOriginRequestBehindProxy } from "@/lib/auth";
-import { isTestStudentEmail } from "@/lib/tests/access";
+import { getPostgresPool, initializeDatabase } from "@/lib/db";
 import { getServerSessionUser } from "@/lib/server/session";
 import { uploadToS3 } from "@/lib/s3-storage";
 
 export const runtime = "nodejs";
 
 const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const AUDIO_EXTENSIONS: Record<string, string> = {
   "audio/webm": "webm",
   "audio/ogg": "ogg",
@@ -50,8 +51,29 @@ export async function POST(request: Request) {
   if (!user) {
     return NextResponse.json({ error: "Sign in before uploading a speaking response." }, { status: 401 });
   }
-  if (user.role !== "student" || !isTestStudentEmail(user.email)) {
+  if (user.role !== "student") {
     return NextResponse.json({ error: "Test audio uploads are not available for this account." }, { status: 403 });
+  }
+
+  const testId = new URL(request.url).searchParams.get("testId")?.trim() || "";
+  if (!UUID_PATTERN.test(testId)) {
+    return NextResponse.json({ error: "Provide a valid assigned test." }, { status: 400 });
+  }
+  try {
+    await initializeDatabase();
+    const assignment = await getPostgresPool().query(
+      `SELECT 1
+       FROM public.instructor_test_assignments
+       WHERE test_id = $1::uuid AND student_id = $2::uuid
+       LIMIT 1`,
+      [testId, user.id],
+    );
+    if (!assignment.rowCount) {
+      return NextResponse.json({ error: "This test is not assigned to your account." }, { status: 404 });
+    }
+  } catch (error) {
+    console.error("Student test assignment could not be verified for audio upload:", error);
+    return NextResponse.json({ error: "Unable to verify this assigned test." }, { status: 500 });
   }
 
   const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() || "";

@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { getPostgresPool, initializeDatabase, logDatabaseError } from "@/lib/db";
-import { isTestStudentEmail } from "@/lib/tests/access";
 import { parseTestAnswers } from "@/lib/tests/answers";
 import { validateTestDefinition } from "@/lib/tests/validation";
 import { getServerSessionUser } from "@/lib/server/session";
@@ -52,7 +51,7 @@ function validateRunnerState(value: unknown, definition: TestDefinition): TestRu
 export async function POST(request: Request) {
   const user = await getServerSessionUser();
   if (!user) return NextResponse.json({ error: "Sign in to save test attempts." }, { status: 401 });
-  if (user.role !== "student" || !isTestStudentEmail(user.email)) {
+  if (user.role !== "student") {
     return NextResponse.json({ error: "Test attempts are not available for this account." }, { status: 403 });
   }
 

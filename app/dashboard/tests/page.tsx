@@ -3,13 +3,12 @@ import { redirect } from "next/navigation";
 import { ArrowRight, BookOpenCheck, Clock3 } from "lucide-react";
 import { getServerSessionUser } from "@/lib/server/session";
 import { logDatabaseError } from "@/lib/db";
-import { isTestStudentEmail } from "@/lib/tests/access";
 import { getAssignedTestsForStudent } from "@/lib/tests/assignments";
 import type { AssignedTestSummary } from "@/types/tests";
 
 export default async function TestsPage() {
   const user = await getServerSessionUser();
-  if (!user || user.role !== "student" || !isTestStudentEmail(user.email)) {
+  if (!user || user.role !== "student") {
     redirect("/dashboard");
   }
   let assignedTests: AssignedTestSummary[] = [];
