@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Clock3, Flag } from "lucide-react";
+import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
 import type {
   StudentTestAttempt,
   ResumableTestAttempt,
@@ -603,14 +604,12 @@ export function TestRunner({
                   {currentItem.group.audioPrompt.sampleDescription || currentItem.group.audioPrompt.instructions}
                 </p>
                 {audioSource ? (
-                  <audio
-                    controls
-                    preload="metadata"
-                    src={audioSource}
-                    className="mt-3 w-full"
-                  >
-                    Your browser does not support audio playback.
-                  </audio>
+                  <div className="mt-3">
+                    <CustomAudioPlayer
+                      src={audioSource}
+                      label={currentItem.group.audioPrompt.title || "Audio prompt"}
+                    />
+                  </div>
                 ) : (
                   <p className="mt-2 text-[11px] text-amber-300/80">
                     Sample prompt only — an audio recording can be added to this test data.

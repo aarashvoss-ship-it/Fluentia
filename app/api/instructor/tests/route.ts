@@ -230,3 +230,30 @@ export async function PUT(request: Request) {
     client.release();
   }
 }
+
+export async function DELETE(request: Request) {
+  const context = await getInstructorTestsContext();
+  if (!context.ok) {
+    return NextResponse.json({ error: context.message }, { status: context.status });
+  }
+
+  const id = new URL(request.url).searchParams.get("id")?.trim() || "";
+  if (!UUID_PATTERN.test(id)) {
+    return NextResponse.json({ error: "The test ID is invalid." }, { status: 400 });
+  }
+
+  try {
+    const deleted = await context.pool.query(
+      `DELETE FROM public.instructor_tests
+       WHERE id = $1::uuid AND created_by = $2::uuid`,
+      [id, context.userId],
+    );
+    if (deleted.rowCount === 0) {
+      return NextResponse.json({ error: "Test not found or you do not have permission to delete it." }, { status: 404 });
+    }
+    return NextResponse.json({ deleted: true });
+  } catch (error) {
+    logDatabaseError("Instructor test deletion failed:", error);
+    return NextResponse.json({ error: "Unable to delete the test and its related records. Please try again." }, { status: 500 });
+  }
+}

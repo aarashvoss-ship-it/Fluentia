@@ -13,10 +13,13 @@ import {
   Plus,
   Save,
   Sparkles,
+  Trash2,
   UsersRound,
   UploadCloud,
   X,
 } from "lucide-react";
+import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
+import { DeleteConfirmationDialog, type DeleteConfirmationRequest } from "@/components/shared/delete-confirmation-dialog";
 import { validateTestDefinition } from "@/lib/tests/validation";
 import type {
   InstructorTestRecord,
@@ -186,6 +189,7 @@ export function InstructorTestsPanel({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [deleteConfirmation, setDeleteConfirmation] = useState<DeleteConfirmationRequest | null>(null);
 
   const loadTests = useCallback(async (signal?: AbortSignal): Promise<boolean> => {
     setLoading(true);
@@ -210,6 +214,20 @@ export function InstructorTestsPanel({
       if (!signal?.aborted) setLoading(false);
     }
   }, []);
+
+  async function deleteTest(test: InstructorTestRecord) {
+    const response = await fetch(`/api/instructor/tests?id=${encodeURIComponent(test.id)}`, {
+      method: "DELETE",
+    });
+    const result = await response.json() as { error?: string };
+    if (!response.ok) {
+      throw new Error(result.error || "Unable to delete the test.");
+    }
+
+    setTests((current) => current.filter((item) => item.id !== test.id));
+    setNotice(`"${test.title}" was permanently deleted.`);
+    setError(null);
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -920,9 +938,10 @@ export function InstructorTestsPanel({
                               {audioUploadErrors[group.id] && <span role="alert" className="mt-1 block text-[11px] text-rose-300">{audioUploadErrors[group.id]}</span>}
                             </label>
                             {group.audioPrompt.audioUrl?.trim() && (
-                              <audio controls preload="metadata" src={group.audioPrompt.audioUrl.trim()} className="w-full">
-                                Your browser does not support audio playback.
-                              </audio>
+                              <CustomAudioPlayer
+                                src={group.audioPrompt.audioUrl.trim()}
+                                label={group.audioPrompt.title || "Audio prompt"}
+                              />
                             )}
                             <input aria-label="Audio description" value={group.audioPrompt.sampleDescription || ""} onChange={(event) => updateGroup(section.id, group.id, { audioPrompt: { ...group.audioPrompt!, sampleDescription: event.target.value } })} placeholder="Prompt description (optional)" className={FIELD_CLASS} />
                             <label className="block text-xs text-stone-400">
@@ -1270,9 +1289,12 @@ export function InstructorTestsPanel({
                             {group.audioPrompt.audioUrl ? ` · ${group.audioPrompt.audioUrl}` : ""}
                           </p>
                           {group.audioPrompt.audioUrl && (
-                            <audio controls preload="metadata" src={group.audioPrompt.audioUrl} className="mt-2 w-full">
-                              Your browser does not support audio playback.
-                            </audio>
+                            <div className="mt-2">
+                              <CustomAudioPlayer
+                                src={group.audioPrompt.audioUrl}
+                                label={group.audioPrompt.title || "Audio prompt"}
+                              />
+                            </div>
                           )}
                         </div>
                       )}
@@ -1597,6 +1619,19 @@ export function InstructorTestsPanel({
                       <UsersRound className="h-3.5 w-3.5" aria-hidden="true" />
                       Assign
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteConfirmation({
+                        title: "Delete test permanently?",
+                        description: `Permanently delete "${test.title}" and all assignments, attempts, and evaluations associated with it? This action cannot be undone.`,
+                        confirmLabel: "Delete test",
+                        onConfirm: () => deleteTest(test),
+                      })}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-red-500/30 px-3 py-2 text-xs text-red-300 transition hover:border-red-500/60 hover:bg-red-500/10"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Delete
+                    </button>
                   </div>
                 </div>
               </li>
@@ -1605,6 +1640,10 @@ export function InstructorTestsPanel({
         </ul>
       )}
 
+      <DeleteConfirmationDialog
+        request={deleteConfirmation}
+        onCancel={() => setDeleteConfirmation(null)}
+      />
     </section>
   );
 }
