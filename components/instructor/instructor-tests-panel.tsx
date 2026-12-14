@@ -28,7 +28,6 @@ import {
   ListOrdered,
   Minus,
   Palette,
-  Pilcrow,
   Plus,
   Save,
   Sparkles,
@@ -477,12 +476,38 @@ export function InstructorTestsPanel({
     });
   }
 
+  function applyPlainTextParagraphStyle(variant: "lead" | "sub") {
+    updateActiveText((value, start, end) => {
+      const hasSelection = start !== end;
+      const selectedText = hasSelection ? value.slice(start, end) : value;
+      const unstyled = selectedText.replace(
+        /<span style="font-size: (?:1\.125rem|1\.05rem); line-height: 1\.7">([\s\S]*?)<\/span>/g,
+        "$1",
+      );
+      const size = variant === "lead" ? "1.125rem" : "1.05rem";
+      const styled = unstyled.split("\n").map((line) => line
+        ? `<span style="font-size: ${size}; line-height: 1.7">${line}</span>`
+        : line).join("\n");
+      const nextValue = hasSelection
+        ? `${value.slice(0, start)}${styled}${value.slice(end)}`
+        : styled;
+      const selectionStart = hasSelection ? start : 0;
+      return {
+        value: nextValue,
+        selectionStart,
+        selectionEnd: selectionStart + styled.length,
+      };
+    });
+  }
+
   function runFormatting(action: string) {
     const editor = toolbarTarget?.kind === "rich" ? toolbarTarget.editor : null;
     if (editor && !editor.isDestroyed) {
       const chain = editor.chain().focus();
       switch (action) {
         case "paragraph": chain.setParagraph().updateAttributes("paragraph", { textVariant: null }).run(); return;
+        case "paragraph-lead": chain.setParagraph().updateAttributes("paragraph", { textVariant: "lead" }).run(); return;
+        case "paragraph-sub": chain.setParagraph().updateAttributes("paragraph", { textVariant: "sub" }).run(); return;
         case "bold": chain.toggleBold().run(); return;
         case "italic": chain.toggleItalic().run(); return;
         case "underline": chain.toggleUnderline().run(); return;
@@ -516,12 +541,16 @@ export function InstructorTestsPanel({
       case "paragraph":
         updateActiveText((value, start, end) => {
           const selected = value.slice(start, end);
-          const unheaded = (selected || value).replace(/^#{1,4}\s+/gm, "");
+          const unheaded = (selected || value)
+            .replace(/<span style="font-size: (?:1\.125rem|1\.05rem); line-height: 1\.7">([\s\S]*?)<\/span>/g, "$1")
+            .replace(/^#{1,4}\s+/gm, "");
           const nextValue = selected ? `${value.slice(0, start)}${unheaded}${value.slice(end)}` : unheaded;
           const cursorStart = selected ? start : 0;
           return { value: nextValue, selectionStart: cursorStart, selectionEnd: cursorStart + unheaded.length };
         });
         return;
+      case "paragraph-lead": applyPlainTextParagraphStyle("lead"); return;
+      case "paragraph-sub": applyPlainTextParagraphStyle("sub"); return;
       case "bold": toggleActiveTextMark("**", "**"); return;
       case "italic": toggleActiveTextMark("*", "*"); return;
       case "underline": toggleActiveTextMark("<u>", "</u>"); return;
@@ -1083,7 +1112,9 @@ export function InstructorTestsPanel({
       { label: "Muted gray", value: "#94A3B8" },
     ];
     const buttons = [
-      { label: "Normal paragraph", action: "paragraph", active: activeEditor?.isActive("paragraph"), icon: <Pilcrow className="h-4 w-4" /> },
+      { label: "Normal paragraph", action: "paragraph", active: activeEditor?.isActive("paragraph") && !activeEditor?.getAttributes("paragraph").textVariant, icon: <span className="text-sm font-semibold">P</span> },
+      { label: "Lead paragraph", action: "paragraph-lead", active: activeEditor?.isActive("paragraph") && activeEditor?.getAttributes("paragraph").textVariant === "lead", icon: <span className="text-xs font-semibold">P1</span> },
+      { label: "Sub-heading paragraph", action: "paragraph-sub", active: activeEditor?.isActive("paragraph") && activeEditor?.getAttributes("paragraph").textVariant === "sub", icon: <span className="text-xs font-semibold">P2</span> },
       { label: "Heading 1", action: "heading-1", active: activeEditor?.isActive("heading", { level: 1 }), icon: <Heading1 className="h-4 w-4" /> },
       { label: "Heading 2", action: "heading-2", active: activeEditor?.isActive("heading", { level: 2 }), icon: <Heading2 className="h-4 w-4" /> },
       { label: "Heading 3", action: "heading-3", active: activeEditor?.isActive("heading", { level: 3 }), icon: <Heading3 className="h-4 w-4" /> },
