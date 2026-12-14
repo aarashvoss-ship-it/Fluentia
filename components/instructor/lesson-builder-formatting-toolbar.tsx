@@ -114,7 +114,7 @@ export function LessonBuilderFormattingToolbar({
   };
 
   return (
-    <div data-lesson-formatting-toolbar className="sticky top-16 z-30 rounded-lg border border-border bg-surface/95 p-2 shadow-lg backdrop-blur">
+    <div data-lesson-formatting-toolbar className="relative rounded-lg border border-border bg-surface p-2 shadow-lg">
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-2">
         <div className="flex items-center gap-2">
           <Palette className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />

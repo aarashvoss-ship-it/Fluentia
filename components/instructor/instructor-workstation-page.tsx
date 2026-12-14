@@ -5247,14 +5247,22 @@ export default function InstructorWorkstationPage({
           </div>}
         </header>
 
-        <nav className="sticky top-0 z-20 mb-8 border-b border-border bg-background/95 backdrop-blur" aria-label="Instructor workstation views">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-wrap gap-x-1">
-              {([["dashboard", "Dashboard"], ["library", "Lesson Library"], ["builder", "Lesson Builder"], ["tests", "Tests"], ["resource-hub", "Resource Hub"], ["directory", "Directory"], ["membership", "Membership & Wallet"], ["evaluation", "Student Evaluation"]] as const).map(([tab, label]) => <Tooltip key={tab} content={`Open ${label}`}><button type="button" onClick={() => handleWorkspaceTabChange(tab)} className={`whitespace-nowrap border-b-2 px-3 py-3 text-xs  transition sm:px-4 ${activeTab === tab ? "border-amber-500/40 text-amber-400" : "border-transparent text-stone-500 hover:text-stone-200"}`}>{label}</button></Tooltip>)}
+        <div className="sticky top-0 z-30 bg-background">
+          <nav className={`border-b border-border bg-background ${activeTab === "builder" && !isInlineStudentViewOpen ? "" : "mb-8"}`} aria-label="Instructor workstation views">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-wrap gap-x-1">
+                {([["dashboard", "Dashboard"], ["library", "Lesson Library"], ["builder", "Lesson Builder"], ["tests", "Tests"], ["resource-hub", "Resource Hub"], ["directory", "Directory"], ["membership", "Membership & Wallet"], ["evaluation", "Student Evaluation"]] as const).map(([tab, label]) => <Tooltip key={tab} content={`Open ${label}`}><button type="button" onClick={() => handleWorkspaceTabChange(tab)} className={`whitespace-nowrap border-b-2 px-3 py-3 text-xs  transition sm:px-4 ${activeTab === tab ? "border-amber-500/40 text-amber-400" : "border-transparent text-stone-500 hover:text-stone-200"}`}>{label}</button></Tooltip>)}
+              </div>
+              <Tooltip content="Display and appearance"><DisplaySettingsControl /></Tooltip>
             </div>
-            <Tooltip content="Display and appearance"><DisplaySettingsControl /></Tooltip>
-          </div>
-        </nav>
+          </nav>
+          {activeTab === "builder" && !isInlineStudentViewOpen && <LessonBuilderFormattingToolbar
+            editor={lessonToolbarTarget?.editor || null}
+            targetLabel={lessonToolbarTarget?.label || null}
+            iconTarget={activeLessonIconTarget}
+            onIconTargetChange={setActiveLessonIconTarget}
+          />}
+        </div>
 
         {activeTab === "membership" && <MembershipWalletPanel />}
 
@@ -6340,12 +6348,6 @@ export default function InstructorWorkstationPage({
               setLessonToolbarTarget(null);
             }
           }}>
-          {!isInlineStudentViewOpen && <LessonBuilderFormattingToolbar
-            editor={lessonToolbarTarget?.editor || null}
-            targetLabel={lessonToolbarTarget?.label || null}
-            iconTarget={activeLessonIconTarget}
-            onIconTargetChange={setActiveLessonIconTarget}
-          />}
           {!isInlineStudentViewOpen && <section className="mb-6 rounded-xl border border-border bg-surface/60 p-5" aria-labelledby="lesson-details-title">
                 {Object.keys(validationErrors).length > 0 && <div className="mb-4 space-y-1 rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300" role="alert">{Object.entries(validationErrors).map(([field, message]) => <p key={field}>{message}</p>)}</div>}
             <div className="mb-4">
