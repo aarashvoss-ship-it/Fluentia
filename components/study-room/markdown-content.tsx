@@ -72,11 +72,13 @@ export function MarkdownContent({ value, className = "", plainCode = false, data
           h5: ({ children }) => <h5 className="mb-2 mt-3 text-sm font-semibold leading-snug text-stone-200">{children}</h5>,
           h6: ({ children }) => <h6 className="mb-2 mt-3 text-xs font-semibold leading-snug text-stone-300">{children}</h6>,
           strong: ({ children }) => <strong>{children}</strong>,
-          p: ({ children, style, className: paragraphClassName }) => {
+          p: ({ children, style, className: paragraphClassName, ...props }) => {
+            const lineHeight = (props as { "data-line-height"?: string })["data-line-height"];
+            const paragraphLineHeight = lineHeight === "1.6" || lineHeight === "1.85" ? lineHeight : undefined;
             const comparison = renderComparison(children);
-            if (!comparison) return <p style={style} className={`whitespace-pre-wrap last:mb-0 ${paragraphClassName || ""}`}>{children}</p>;
+            if (!comparison) return <p data-line-height={paragraphLineHeight} style={style} className={`whitespace-pre-wrap last:mb-0 ${paragraphClassName || ""}`}>{children}</p>;
             const text = getTextContent(children);
-            return <p style={style} className={`whitespace-pre-wrap last:mb-0 ${paragraphClassName || ""}`}><span className={`mr-2 inline-flex rounded px-2 py-0.5 text-xs font-semibold ${comparison.badgeClass}`}>{comparison.label}</span>{text.slice(comparison.prefixLength)}</p>;
+            return <p data-line-height={paragraphLineHeight} style={style} className={`whitespace-pre-wrap last:mb-0 ${paragraphClassName || ""}`}><span className={`mr-2 inline-flex rounded px-2 py-0.5 text-xs font-semibold ${comparison.badgeClass}`}>{comparison.label}</span>{text.slice(comparison.prefixLength)}</p>;
           },
           ul: ({ children }) => <ul className="mb-4 mt-2 list-disc space-y-1 pl-5 leading-7">{children}</ul>,
           ol: ({ children }) => <ol className="mb-4 mt-2 list-decimal space-y-1 pl-5 leading-7">{children}</ol>,

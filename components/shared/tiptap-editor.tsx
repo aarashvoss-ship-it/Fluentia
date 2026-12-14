@@ -81,6 +81,33 @@ const ParagraphVariant = Extension.create({
   },
 });
 
+const PARAGRAPH_LINE_HEIGHTS = new Set(["1.6", "1.85"]);
+
+function parseParagraphLineHeight(element: HTMLElement): string | null {
+  const value = element.getAttribute("data-line-height") || element.style.lineHeight;
+  return value && PARAGRAPH_LINE_HEIGHTS.has(value) ? value : null;
+}
+
+const ParagraphLineHeight = Extension.create({
+  name: "paragraphLineHeight",
+
+  addGlobalAttributes() {
+    return [{
+      types: ["paragraph"],
+      attributes: {
+        lineHeight: {
+          default: null,
+          parseHTML: parseParagraphLineHeight,
+          renderHTML: (attributes) => typeof attributes.lineHeight === "string"
+            && PARAGRAPH_LINE_HEIGHTS.has(attributes.lineHeight)
+            ? { "data-line-height": attributes.lineHeight }
+            : {},
+        },
+      },
+    }];
+  },
+});
+
 function normalizeEscapedBoldMarkdown(markdown: string) {
   return markdown.replace(/\\\*\s*\\\*\s*(.+?)\s*\\\*\s*\\\*/g, "**$1**");
 }
@@ -368,6 +395,7 @@ export function TiptapEditor({
     TableCell,
     Placeholder.configure({ placeholder }),
     ParagraphVariant,
+    ParagraphLineHeight,
     MarkdownTextStyle,
     Color.configure({ types: ["textStyle"] }),
     InlineLucideIcon,
@@ -439,6 +467,7 @@ export function TiptapEditor({
     selector: ({ editor: currentEditor }) => ({
       paragraph: currentEditor?.isActive("paragraph") ?? false,
       paragraphVariant: currentEditor?.getAttributes("paragraph").textVariant as string | null,
+      paragraphLineHeight: currentEditor?.getAttributes("paragraph").lineHeight as string | null,
       heading1: currentEditor?.isActive("heading", { level: 1 }) ?? false,
       heading2: currentEditor?.isActive("heading", { level: 2 }) ?? false,
       heading3: currentEditor?.isActive("heading", { level: 3 }) ?? false,
@@ -468,6 +497,7 @@ export function TiptapEditor({
   const active = activeStates ?? {
     paragraph: false,
     paragraphVariant: null,
+    paragraphLineHeight: null,
     heading1: false,
     heading2: false,
     heading3: false,

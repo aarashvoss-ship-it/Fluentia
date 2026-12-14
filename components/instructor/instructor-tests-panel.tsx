@@ -1159,6 +1159,20 @@ export function InstructorTestsPanel({
               {icon}
             </TestBuilderToolbarButton>
           ))}
+          <label className="flex items-center gap-1.5 px-1 text-[10px] text-stone-400">
+            Line spacing
+            <select
+              aria-label="Line spacing"
+              value={activeEditor?.getAttributes("paragraph").lineHeight || ""}
+              disabled={disabled || !activeEditor?.isActive("paragraph")}
+              onChange={(event) => activeEditor?.chain().focus().updateAttributes("paragraph", { lineHeight: event.target.value || null }).run()}
+              className="h-8 rounded border border-border bg-background px-2 text-[11px] text-stone-200 outline-none focus:border-amber-500/40 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <option value="">Default</option>
+              <option value="1.6">Comfortable (1.6)</option>
+              <option value="1.85">Relaxed (1.85)</option>
+            </select>
+          </label>
           <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
           {colors.map(({ label, value }) => (
             <TestBuilderToolbarButton

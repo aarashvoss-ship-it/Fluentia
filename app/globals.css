@@ -842,3 +842,15 @@ body {
   font-size: 1.05rem !important;
   line-height: 1.7 !important;
 }
+
+.prose p[data-line-height="1.6"],
+.ProseMirror p[data-line-height="1.6"],
+.resource-rich-text p[data-line-height="1.6"] {
+  line-height: 1.6 !important;
+}
+
+.prose p[data-line-height="1.85"],
+.ProseMirror p[data-line-height="1.85"],
+.resource-rich-text p[data-line-height="1.85"] {
+  line-height: 1.85 !important;
+}

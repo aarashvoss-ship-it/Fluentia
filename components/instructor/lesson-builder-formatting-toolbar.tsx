@@ -129,6 +129,20 @@ export function LessonBuilderFormattingToolbar({
         <ToolbarButton label="Normal paragraph" active={Boolean(editor?.isActive("paragraph") && !editor?.getAttributes("paragraph").textVariant)} onClick={() => run("paragraph")}>P</ToolbarButton>
         <ToolbarButton label="Lead paragraph" active={editor?.getAttributes("paragraph").textVariant === "lead"} onClick={() => run("lead")}>P1</ToolbarButton>
         <ToolbarButton label="Sub-heading paragraph" active={editor?.getAttributes("paragraph").textVariant === "sub"} onClick={() => run("sub")}>P2</ToolbarButton>
+        <label className="flex items-center gap-1.5 px-1 text-[10px] text-stone-400">
+          Line spacing
+          <select
+            aria-label="Line spacing"
+            value={editor?.getAttributes("paragraph").lineHeight || ""}
+            disabled={!editor || editor.isDestroyed || !editor.isActive("paragraph")}
+            onChange={(event) => editor?.chain().focus().updateAttributes("paragraph", { lineHeight: event.target.value || null }).run()}
+            className="h-8 rounded border border-border bg-background px-2 text-[11px] text-stone-200 outline-none focus:border-amber-500/40 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <option value="">Default</option>
+            <option value="1.6">Comfortable (1.6)</option>
+            <option value="1.85">Relaxed (1.85)</option>
+          </select>
+        </label>
         <ToolbarButton label="Heading 1" active={Boolean(editor?.isActive("heading", { level: 1 }))} onClick={() => run("heading-1")}><Heading1 className="h-4 w-4" /></ToolbarButton>
         <ToolbarButton label="Heading 2" active={Boolean(editor?.isActive("heading", { level: 2 }))} onClick={() => run("heading-2")}><Heading2 className="h-4 w-4" /></ToolbarButton>
         <ToolbarButton label="Heading 3" active={Boolean(editor?.isActive("heading", { level: 3 }))} onClick={() => run("heading-3")}><Heading3 className="h-4 w-4" /></ToolbarButton>
