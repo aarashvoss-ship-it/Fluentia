@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Extension, type Editor } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
@@ -46,6 +46,7 @@ import {
 } from "@/components/shared/lucide-icon-picker";
 import { InlineLucideIcon } from "@/components/shared/inline-lucide-icon";
 import { normalizeLegacyAmberMarkup } from "@/lib/brand-colors";
+import { LessonBuilderFormattingContext } from "@/components/shared/lesson-builder-formatting-context";
 
 const MarkdownTextStyle = TextStyle.extend({
   renderMarkdown(node, helpers) {
@@ -331,6 +332,7 @@ export function TiptapEditor({
   onEditorFocus,
   onSelectionUpdate,
 }: TiptapEditorProps) {
+  const lessonBuilderFormatting = useContext(LessonBuilderFormattingContext);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const onHtmlChangeRef = useRef(onHtmlChange);
@@ -339,6 +341,8 @@ export function TiptapEditor({
   onEditorFocusRef.current = onEditorFocus;
   const onSelectionUpdateRef = useRef(onSelectionUpdate);
   onSelectionUpdateRef.current = onSelectionUpdate;
+  const lessonBuilderFormattingRef = useRef(lessonBuilderFormatting);
+  lessonBuilderFormattingRef.current = lessonBuilderFormatting;
   const [isColorPaletteOpen, setIsColorPaletteOpen] = useState(false);
   const colorPaletteRef = useRef<HTMLDivElement | null>(null);
   const [isHighlightPaletteOpen, setIsHighlightPaletteOpen] = useState(false);
@@ -389,8 +393,16 @@ export function TiptapEditor({
       onChangeRef.current(html);
       onHtmlChangeRef.current?.(html);
     },
-    onFocus: ({ editor: focusedEditor }) => onEditorFocusRef.current?.(focusedEditor),
-    onSelectionUpdate: ({ editor: updatedEditor }) => onSelectionUpdateRef.current?.(updatedEditor),
+    onFocus: ({ editor: focusedEditor }) => {
+      const formattingContext = lessonBuilderFormattingRef.current;
+      if (formattingContext) formattingContext.onEditorFocus(focusedEditor, ariaLabel);
+      else onEditorFocusRef.current?.(focusedEditor);
+    },
+    onSelectionUpdate: ({ editor: updatedEditor }) => {
+      const formattingContext = lessonBuilderFormattingRef.current;
+      if (formattingContext) formattingContext.onSelectionUpdate(updatedEditor, ariaLabel);
+      else onSelectionUpdateRef.current?.(updatedEditor);
+    },
   }, [extensions, readOnly]);
 
   useEffect(() => {
@@ -577,7 +589,7 @@ export function TiptapEditor({
   ];
   return (
     <div className="tiptap-editor w-full min-w-0 space-y-2">
-      {!readOnly && !hideToolbar && <div className="w-full min-w-0">
+      {!readOnly && !hideToolbar && !lessonBuilderFormatting && <div className="w-full min-w-0">
         <div className={`box-border flex w-full min-w-0 items-center justify-start rounded border border-border bg-background p-1 ${wrapToolbar ? "flex-wrap" : ""} ${compact ? "gap-0.5" : "gap-1.5"}`} role="toolbar" aria-label="Rich text formatting">
           <ToolbarButton compact={compact} label="Normal paragraph" active={active.paragraph && !active.paragraphVariant} onClick={() => editor?.chain().focus().setParagraph().updateAttributes("paragraph", { textVariant: null }).run()}>P</ToolbarButton>
           <ToolbarButton compact={compact} label="Lead paragraph (18px)" active={active.paragraph && active.paragraphVariant === "lead"} onClick={() => editor?.chain().focus().setParagraph().updateAttributes("paragraph", { textVariant: "lead" }).run()}>P1</ToolbarButton>

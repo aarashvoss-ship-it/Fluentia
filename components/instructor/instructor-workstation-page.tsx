@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import type { Editor } from "@tiptap/core";
 import { Archive, ArchiveRestore, Check, ChevronDown, ChevronRight, Eye, EyeOff, FileJson2, FileText, Folder, Grid3X3, GripVertical, Image, List, MoreVertical, MoveDown, MoveUp, Pencil, Plus, Search, Trash2, X, Lightbulb, UploadCloud } from "lucide-react";
 import { deleteAsset, uploadAsset } from "@/services/asset-service";
 import { LessonBuilderSidebar, LessonTailorEditor } from "@/components/instructor/lesson-tailor-editor";
@@ -41,10 +42,12 @@ import { Tooltip } from "@/components/shared/tooltip";
 import { DeleteConfirmationDialog, type DeleteConfirmationRequest } from "@/components/shared/delete-confirmation-dialog";
 import { DisplaySettingsControl } from "@/components/shared/display-settings";
 import { TiptapEditor } from "@/components/shared/tiptap-editor";
+import { LessonBuilderFormattingContext, type LessonBuilderIconTarget } from "@/components/shared/lesson-builder-formatting-context";
+import { LessonBuilderFormattingToolbar } from "@/components/instructor/lesson-builder-formatting-toolbar";
 import { MembershipWalletPanel } from "@/components/instructor/membership-wallet-panel";
 import { InstructorTestsPanel } from "@/components/instructor/instructor-tests-panel";
 import { TestEvaluationPanel } from "@/components/instructor/test-evaluation-panel";
-import { DynamicLucideIcon, LucideIconPicker } from "@/components/shared/lucide-icon-picker";
+import { DynamicLucideIcon } from "@/components/shared/lucide-icon-picker";
 import { SidebarBlockCard } from "@/components/shared/sidebar-block-card";
 import { ImageBlockRenderer } from "@/components/shared/image-block-renderer";
 import { isFullWidthWhenSidebarEmpty, mapSidebarBlocksToMainBlocks } from "@/lib/sidebar-placement";
@@ -173,6 +176,7 @@ function StepSidebarEditorPanel({
   setSidebarBlocksByStep: React.Dispatch<React.SetStateAction<SidebarBlocksByStep>>;
   mainBlocks: ContentBlock[];
 }) {
+  const lessonBuilderFormatting = useContext(LessonBuilderFormattingContext);
   const [isCollapsed, setIsCollapsed] = useState(true);
   const [imageUploadStatus, setImageUploadStatus] = useState<Record<string, string>>({});
   const [deleteConfirmation, setDeleteConfirmation] = useState<DeleteConfirmationRequest | null>(null);
@@ -268,6 +272,14 @@ function StepSidebarEditorPanel({
         {(sidebarBlocksByStep[sidebarStep] || []).map((block) => (
           <div
             key={block.id}
+            onFocusCapture={() => lessonBuilderFormatting?.onIconTargetChange({
+              kind: "sidebar",
+              step: sidebarStep,
+              blockId: block.id,
+              label: block.title || "Sidebar block",
+              icon: block.icon || "",
+              onChange: (icon) => updateSidebarBlock(block.id, { icon: icon || undefined }),
+            })}
             onDragOver={(event) => {
               if (!draggedSidebarBlockIdRef.current) return;
               event.preventDefault();
@@ -344,17 +356,6 @@ function StepSidebarEditorPanel({
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
               </Tooltip>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-background/60 px-3 py-2">
-              <span className="text-xs font-medium text-stone-300">Block Icon</span>
-              <LucideIconPicker
-                value={block.icon || ""}
-                triggerLabel="Select Icon"
-                onChange={(icon) => setSidebarBlocksByStep((current) => ({
-                  ...current,
-                  [sidebarStep]: (current[sidebarStep] || []).map((item) => item.id === block.id ? { ...item, icon } : item),
-                }))}
-              />
             </div>
             <div className="space-y-3 rounded-md border border-border bg-background/40 p-3">
               <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-stone-300">
@@ -1134,6 +1135,19 @@ export default function InstructorWorkstationPage({
   const [lessonJsonInput, setLessonJsonInput] = useState("");
   const [lessonJsonErrors, setLessonJsonErrors] = useState<string[]>([]);
   const [lessonJsonStatus, setLessonJsonStatus] = useState<string | null>(null);
+  const [lessonToolbarTarget, setLessonToolbarTarget] = useState<{ editor: Editor; label: string } | null>(null);
+  const [activeLessonIconTarget, setActiveLessonIconTarget] = useState<LessonBuilderIconTarget | null>(null);
+  const handleLessonEditorFocus = useCallback((editor: Editor, label: string) => {
+    setLessonToolbarTarget({ editor, label });
+  }, []);
+  const handleLessonEditorSelectionUpdate = useCallback((editor: Editor, label: string) => {
+    setLessonToolbarTarget((current) => current?.editor === editor ? { editor, label } : current);
+  }, []);
+  const lessonBuilderFormattingContext = useMemo(() => ({
+    onEditorFocus: handleLessonEditorFocus,
+    onSelectionUpdate: handleLessonEditorSelectionUpdate,
+    onIconTargetChange: setActiveLessonIconTarget,
+  }), [handleLessonEditorFocus, handleLessonEditorSelectionUpdate]);
 
   const [databaseLessonId, setDatabaseLessonId] = useState<string | null>(null);
   const [reviewSubmissionId, setReviewSubmissionId] = useState<string | null>(null);
@@ -6317,6 +6331,21 @@ export default function InstructorWorkstationPage({
         {activeTab === "resource-hub" && <ResourceHubPage instructorId={instructorId} />}
 
         {activeTab === "builder" && <>
+          <LessonBuilderFormattingContext.Provider value={lessonBuilderFormattingContext}>
+          <div onFocusCapture={(event) => {
+            const target = event.target;
+            if (target instanceof HTMLElement
+              && !target.closest(".tiptap-editor")
+              && !target.closest("[data-lesson-formatting-toolbar]")) {
+              setLessonToolbarTarget(null);
+            }
+          }}>
+          {!isInlineStudentViewOpen && <LessonBuilderFormattingToolbar
+            editor={lessonToolbarTarget?.editor || null}
+            targetLabel={lessonToolbarTarget?.label || null}
+            iconTarget={activeLessonIconTarget}
+            onIconTargetChange={setActiveLessonIconTarget}
+          />}
           {!isInlineStudentViewOpen && <section className="mb-6 rounded-xl border border-border bg-surface/60 p-5" aria-labelledby="lesson-details-title">
                 {Object.keys(validationErrors).length > 0 && <div className="mb-4 space-y-1 rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300" role="alert">{Object.entries(validationErrors).map(([field, message]) => <p key={field}>{message}</p>)}</div>}
             <div className="mb-4">
@@ -7154,6 +7183,8 @@ export default function InstructorWorkstationPage({
             onSaveNote={() => undefined}
             onRemoveWord={() => undefined}
           />
+          </div>
+          </LessonBuilderFormattingContext.Provider>
         </>}
 
         {activeTab === "evaluation" && (

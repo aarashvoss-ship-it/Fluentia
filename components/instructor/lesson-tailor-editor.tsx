@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useContext, useEffect, useId, useRef, useState } from "react";
 import { CaptionBackground, CaptionDisplayMode, CaptionFontWeight, CaptionMaxWidth, CaptionStyleOptions, ContentBlock, ContentBlockType, ExerciseQuestionType, OptionIndexingStyle, QuizQuestion, STUDY_STEPS, StudyStepId, StrictStepContent } from "@/types/lesson";
 import { useLessonEditorStore } from "@/lib/lesson-editor-store";
 import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
@@ -10,7 +10,8 @@ import { FillInBlanksMarkdown } from "@/components/study-room/fill-in-blanks-mar
 import { WritingBlockEditor } from "@/components/shared/writing-block";
 import { getQuizQuestionPrompt, parseFillInBlanks } from "@/lib/fill-in-blanks";
 import { uploadLessonAsset, uploadLessonMedia } from "@/services/storage-service";
-import { DynamicLucideIcon, LucideIconPicker } from "@/components/shared/lucide-icon-picker";
+import { DynamicLucideIcon } from "@/components/shared/lucide-icon-picker";
+import { LessonBuilderFormattingContext } from "@/components/shared/lesson-builder-formatting-context";
 import { TiptapEditor } from "@/components/shared/tiptap-editor";
 import { WordCountedTextarea } from "@/components/shared/word-counted-textarea";
 import { parseInteractiveTranscript } from "@/lib/transcripts";
@@ -531,6 +532,7 @@ export function LessonTailorEditor({
   hideStageNavigation = false,
   onAddBlockMenuReady,
 }: LessonTailorEditorProps) {
+  const lessonBuilderFormatting = useContext(LessonBuilderFormattingContext);
   const [localActiveStep, setLocalActiveStep] = useState<StudyStepId>("warm_up");
   const activeStep = activeStepOverride ?? localActiveStep;
   const addBlockButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -1018,6 +1020,17 @@ export function LessonTailorEditor({
           {renderQuickAdd(index)}
           <div
             id={`lesson-builder-block-${block.id}`}
+            onFocusCapture={() => {
+              if (step === "results") return;
+              lessonBuilderFormatting?.onIconTargetChange({
+                kind: "content",
+                step,
+                blockId: block.id,
+                label: block.title || `${block.type} block`,
+                icon: block.icon || "",
+                onChange: (icon) => updateDynamicBlockById(step, block.id, { icon: icon || undefined }),
+              });
+            }}
             onDragOver={(event) => {
               if (!draggedBlockIdRef.current) return;
               event.preventDefault();
@@ -1088,13 +1101,6 @@ export function LessonTailorEditor({
               className={`grid transition-[grid-template-rows,opacity] duration-200 ease-in-out ${expandedBlockOptions[block.id] ? "mb-3 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
             >
             <div className="min-h-0 overflow-hidden">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded border border-border bg-background/60 px-3 py-2">
-              <span className="text-xs font-medium text-stone-300">Block Icon</span>
-              <div className="flex items-center gap-2">
-                <LucideIconPicker value={block.icon || ""} triggerLabel="Select Icon" onChange={(icon) => updateDynamicBlock(step, index, { icon })} />
-                {block.icon && <button type="button" onClick={() => updateDynamicBlock(step, index, { icon: undefined })} className="text-[11px] text-stone-500 underline hover:text-stone-300">Clear</button>}
-              </div>
-            </div>
             <div className="mb-3 grid gap-2 sm:grid-cols-3">
               <label className="text-[11px] text-stone-500">Layout mode
                 <select value={block.layoutMode || "global"} onChange={(event) => updateDynamicBlock(step, index, {
