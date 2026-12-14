@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, ArchiveRestore, Check, ChevronDown, ChevronRight, Eye, EyeOff, FileText, Folder, Grid3X3, GripVertical, Image, List, MoreVertical, MoveDown, MoveUp, Pencil, Plus, Search, Trash2, X, Lightbulb, UploadCloud } from "lucide-react";
+import { Archive, ArchiveRestore, Check, ChevronDown, ChevronRight, Eye, EyeOff, FileJson2, FileText, Folder, Grid3X3, GripVertical, Image, List, MoreVertical, MoveDown, MoveUp, Pencil, Plus, Search, Trash2, X, Lightbulb, UploadCloud } from "lucide-react";
 import { deleteAsset, uploadAsset } from "@/services/asset-service";
 import { LessonBuilderSidebar, LessonTailorEditor } from "@/components/instructor/lesson-tailor-editor";
 import { InstructorBannerManager, type BannerPosition } from "@/components/instructor/banner-manager";
@@ -1131,6 +1131,9 @@ export default function InstructorWorkstationPage({
   const [publishStatus, setPublishStatus] = useState<string | null>(null);
   const [isImportingRichDraft, setIsImportingRichDraft] = useState(false);
   const [richDraftError, setRichDraftError] = useState<string | null>(null);
+  const [lessonJsonInput, setLessonJsonInput] = useState("");
+  const [lessonJsonErrors, setLessonJsonErrors] = useState<string[]>([]);
+  const [lessonJsonStatus, setLessonJsonStatus] = useState<string | null>(null);
 
   const [databaseLessonId, setDatabaseLessonId] = useState<string | null>(null);
   const [reviewSubmissionId, setReviewSubmissionId] = useState<string | null>(null);
@@ -1302,6 +1305,7 @@ export default function InstructorWorkstationPage({
   const pendingRecoveryKeyRef = useRef<string | null>(null);
   const recoveryCheckedKeyRef = useRef<string | null>(null);
   const activeLessonIdRef = useRef<string | null>(null);
+  const jsonImportPendingSaveRef = useRef(false);
   const lastEditQueryRef = useRef<string | null>(null);
   const workstationMountedRef = useRef(false);
   const saveInFlight = useRef(false);
@@ -1464,6 +1468,7 @@ export default function InstructorWorkstationPage({
   };
 
   const resetBuilderState = (studentId = "") => {
+    jsonImportPendingSaveRef.current = false;
     saveRequestId.current += 1;
     if (autoSaveTimer.current !== null) window.clearTimeout(autoSaveTimer.current);
     autoSaveTimer.current = null;
@@ -2053,6 +2058,7 @@ export default function InstructorWorkstationPage({
   };
 
   const activateLesson = (lesson: LessonWithVersion) => {
+    jsonImportPendingSaveRef.current = false;
     saveRequestId.current += 1;
     if (autoSaveTimer.current !== null) window.clearTimeout(autoSaveTimer.current);
     autoSaveTimer.current = null;
@@ -2117,6 +2123,238 @@ export default function InstructorWorkstationPage({
     writeEditLessonQuery(lesson.id);
     activateLesson(lesson);
     setActiveTab("builder");
+  };
+
+  const loadLessonBuilderJson = () => {
+    setLessonJsonErrors([]);
+    setLessonJsonStatus(null);
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(lessonJsonInput);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "The JSON could not be parsed.";
+      setLessonJsonErrors([`Invalid JSON: ${message}`]);
+      return;
+    }
+
+    const errors: string[] = [];
+    if (!isRecordValue(parsed)) {
+      setLessonJsonErrors(["The JSON must be an object containing lesson details and content."]);
+      return;
+    }
+
+    const root = parsed;
+    const source = isRecordValue(root.lesson) ? root.lesson : root;
+    const details = isRecordValue(root.lesson_details)
+      ? root.lesson_details
+      : isRecordValue(source.lesson_details)
+        ? source.lesson_details
+        : {};
+    const titleCandidate = details.lesson_title ?? source.title ?? source.lesson_title ?? root.title;
+    const title = typeof titleCandidate === "string" ? titleCandidate.trim() : "";
+    if (!title) errors.push("Enter a lesson title using title or lesson_details.lesson_title.");
+
+    const rawContent = source.content ?? root.content ?? details.content;
+    if (!isRecordValue(rawContent)) {
+      errors.push("Lesson content is required and must be an object.");
+    }
+
+    const stepAliases: Record<string, keyof SidebarBlocksByStep> = {
+      warm_up: "warm_up",
+      warmup: "warm_up",
+      intro: "warm_up",
+      introduction: "warm_up",
+      stage_1: "warm_up",
+      step_0: "warm_up",
+      lesson: "lesson",
+      core_lesson: "lesson",
+      stage_2: "lesson",
+      step_1: "lesson",
+      listening: "listening",
+      stage_3: "listening",
+      step_2: "listening",
+      reading: "reading",
+      stage_4: "reading",
+      step_3: "reading",
+      writing: "writing",
+      stage_5: "writing",
+      step_4: "writing",
+      speaking: "speaking",
+      stage_6: "speaking",
+      step_5: "speaking",
+    };
+    const supportedBlockTypes = new Set([
+      "text",
+      "audio",
+      "video",
+      "image",
+      "resource",
+      "question",
+      "quiz",
+      "fill-in-the-blanks",
+      "writing",
+    ]);
+    const importedStages: Partial<Record<keyof SidebarBlocksByStep, Record<string, unknown>>> = {};
+    let importedBlockCount = 0;
+    const contentSource = isRecordValue(rawContent) ? rawContent : {};
+    const stageContainers = [contentSource, contentSource.steps, contentSource.stages];
+
+    for (const container of stageContainers) {
+      const entries: Array<[string, unknown]> = Array.isArray(container)
+        ? container
+          .filter(isRecordValue)
+          .map((stage, index) => [
+            String(stage.id ?? stage.stage_id ?? stage.stageId ?? stage.title ?? stage.step_id ?? stage.stepId ?? index),
+            stage,
+          ])
+        : isRecordValue(container)
+          ? Object.entries(container)
+          : [];
+
+      for (const [rawStep, rawStage] of entries) {
+        const normalizedStep = rawStep.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+        const step = stepAliases[normalizedStep];
+        if (!step || importedStages[step]) continue;
+
+        const stage = Array.isArray(rawStage)
+          ? { blocks: rawStage }
+          : isRecordValue(rawStage)
+            ? rawStage
+            : null;
+        if (!stage) {
+          errors.push(`content.${rawStep} must contain a blocks array.`);
+          continue;
+        }
+        const nestedStageContent = isRecordValue(stage.content) ? stage.content : null;
+        const blocks = stage.blocks ?? nestedStageContent?.blocks;
+        if (!Array.isArray(blocks)) {
+          errors.push(`content.${rawStep}.blocks must be an array.`);
+          continue;
+        }
+        blocks.forEach((block, index) => {
+          if (!isRecordValue(block) || typeof block.type !== "string" || !supportedBlockTypes.has(block.type)) {
+            errors.push(`content.${rawStep}.blocks[${index}] must have a supported content block type.`);
+          }
+        });
+        importedBlockCount += blocks.length;
+        importedStages[step] = { ...stage, blocks };
+      }
+    }
+
+    if (Object.keys(importedStages).length === 0) {
+      errors.push("Add at least one lesson stage with a blocks array to content.");
+    } else if (importedBlockCount === 0) {
+      errors.push("Add at least one content block to a lesson stage.");
+    }
+    if (errors.length > 0) {
+      setLessonJsonErrors(errors);
+      return;
+    }
+
+    const content = {
+      ...contentSource,
+      ...importedStages,
+    } as Record<string, unknown>;
+    const sidebarCandidate = content.sidebarBlocks
+      ?? content.sidebar_blocks
+      ?? content.sidebarBlocksByStep
+      ?? content.sidebar_blocks_by_step
+      ?? root.sidebarBlocks
+      ?? root.sidebar_blocks
+      ?? root.sidebarBlocksByStep
+      ?? root.sidebar_blocks_by_step;
+    const nextSidebarBlocks = normalizeSidebarBlocksByStep(sidebarCandidate);
+    const nextContent = {
+      ...content,
+      sidebarBlocks: nextSidebarBlocks,
+    } as unknown as StrictStepContent;
+    const importedTags = normalizeLessonTags(
+      {
+        ...(isRecordValue(source.tags) ? source.tags : {}),
+        domain: details.domain ?? source.domain ?? (isRecordValue(source.tags) ? source.tags.domain : undefined),
+        skill_focus: details.skill_focus ?? source.skill_focus ?? source.skillFocus ?? (isRecordValue(source.tags) ? source.tags.skill_focus : undefined),
+        practice_type: details.practice_type ?? source.practice_type ?? source.practiceType ?? (isRecordValue(source.tags) ? source.tags.practice_type : undefined),
+        custom: details.custom_tags ?? source.custom_tags ?? (isRecordValue(source.tags) ? source.tags.custom : undefined),
+      },
+      content,
+    );
+    const moduleCandidate = details.module_number ?? source.module_number ?? source.moduleNumber ?? content.moduleNumber;
+    const moduleNumber = typeof moduleCandidate === "number" && Number.isFinite(moduleCandidate)
+      ? String(moduleCandidate)
+      : typeof moduleCandidate === "string"
+        ? moduleCandidate
+        : newLesson.moduleNumber;
+    const levelCandidate = details.cefr_level ?? source.level ?? source.cefrLevel ?? content.level;
+    const importedStudentReference = details.student_id
+      ?? details.studentId
+      ?? details.student_token
+      ?? details.studentToken
+      ?? details.student_email
+      ?? source.student_id
+      ?? source.studentId
+      ?? source.student_token
+      ?? source.studentToken
+      ?? source.student_email;
+    const importedStudent = typeof importedStudentReference === "string"
+      ? students.find((student) =>
+        student.id === importedStudentReference
+        || student.token === importedStudentReference
+        || student.email?.trim().toLowerCase() === importedStudentReference.trim().toLowerCase(),
+      )
+      : undefined;
+    const resources = Array.isArray(content.lessonResources)
+      ? content.lessonResources.filter((resource): resource is LessonResource =>
+        isRecordValue(resource) && typeof resource.id === "string" && typeof resource.url === "string",
+      )
+      : [];
+    const bannerUrl = typeof content.coverImage === "string"
+      ? content.coverImage
+      : typeof content.bannerUrl === "string"
+        ? content.bannerUrl
+        : typeof source.banner_url === "string"
+          ? source.banner_url
+          : "";
+
+    if (autoSaveTimer.current !== null) window.clearTimeout(autoSaveTimer.current);
+    autoSaveTimer.current = null;
+    jsonImportPendingSaveRef.current = true;
+    if (importedStudent) setSelectedStudentId(importedStudent.id);
+    setNewLesson((previous) => ({
+      ...previous,
+      ...(importedStudent ? { studentId: importedStudent.id } : {}),
+      title,
+      slug: typeof content.slug === "string" ? content.slug : typeof source.slug === "string" ? source.slug : previous.slug,
+      subtitle: typeof details.subtitle === "string"
+        ? details.subtitle
+        : typeof source.subtitle === "string"
+          ? source.subtitle
+          : previous.subtitle,
+      instructorGuidance: typeof details.lesson_specific_guidance === "string"
+        ? details.lesson_specific_guidance
+        : typeof source.instructorGuidance === "string"
+          ? source.instructorGuidance
+          : previous.instructorGuidance,
+      moduleNumber,
+      level: normalizeCefrLevel(levelCandidate ?? previous.level),
+      tags: importedTags,
+      customTagsText: importedTags.custom.join(", "),
+      status: lessonStatus,
+    }));
+    setWorkstationState((previous) => ({
+      ...previous,
+      content: nextContent,
+      bannerUrl,
+      bannerPosition: normalizeBannerPosition(content.bannerPosition ?? content.banner_position),
+      bannerDimness: normalizeBannerDimness(content.bannerDimness ?? content.banner_dimness),
+      customBannerUrl: "",
+    }));
+    setSidebarBlocksByStep(nextSidebarBlocks);
+    setLessonResources(resources);
+    setLessonStatus(lessonStatus);
+    setPublishStatus(null);
+    setValidationErrors({});
+    setLessonJsonStatus("JSON validated and loaded. Review the lesson before saving or publishing.");
   };
 
   const handleImportRichModuleDraft = async () => {
@@ -3408,7 +3646,7 @@ export default function InstructorWorkstationPage({
   ]);
 
   useEffect(() => {
-    if (!databaseLessonId || !hasLoadedLesson.current) return;
+    if (!databaseLessonId || !hasLoadedLesson.current || jsonImportPendingSaveRef.current) return;
     const draftSignature = currentDraftSignature;
     if (lastSavedDraftSignature.current === null) {
       lastSavedDraftSignature.current = draftSignature;
@@ -3706,6 +3944,7 @@ export default function InstructorWorkstationPage({
 
   const saveLessonChanges = async (status: "draft" | "published", isAutoSave = false, isPublishAction = false) => {
     const selectedLessonId = databaseLessonId;
+    if (isAutoSave && jsonImportPendingSaveRef.current) return false;
     if (selectedLessonId && activeLessonIdRef.current !== selectedLessonId) return false;
     if (isAutoSave && saveInFlight.current) {
       pendingAutoSave.current = true;
@@ -3802,6 +4041,7 @@ export default function InstructorWorkstationPage({
       const savedSlug = typeof lesson.content?.slug === "string" ? lesson.content.slug : slug;
       if (requestId !== saveRequestId.current || activeLessonIdRef.current !== selectedLessonId) return false;
       saveSucceeded = true;
+      if (!isAutoSave) jsonImportPendingSaveRef.current = false;
       const savedDraftSignature = getDraftSignature(
         workstationState.content,
         newLesson.title,
@@ -6083,6 +6323,48 @@ export default function InstructorWorkstationPage({
 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-400">Lesson Builder</p>
 <h2 id="lesson-details-title" className="mt-1 font-sans text-xl font-semibold text-stone-100">Lesson Details</h2>
 </div>
+            <details open className="mb-4 rounded-lg border border-border bg-background/60 p-4">
+              <summary className="cursor-pointer list-none text-sm font-semibold text-stone-100">
+                <span className="inline-flex items-center gap-2">
+                  <FileJson2 className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                  Load from JSON
+                </span>
+              </summary>
+              <p className="mt-2 text-xs leading-5 text-stone-400">
+                Load lesson details, stage content, and sidebar blocks into this editor. Review the draft before saving or publishing.
+              </p>
+              <textarea
+                rows={7}
+                value={lessonJsonInput}
+                onChange={(event) => {
+                  setLessonJsonInput(event.target.value);
+                  setLessonJsonErrors([]);
+                  setLessonJsonStatus(null);
+                }}
+                placeholder={'{\n  "title": "Sample lesson",\n  "subtitle": "A short lesson summary",\n  "moduleNumber": 1,\n  "level": "B1",\n  "content": {\n    "lesson": {\n      "blocks": [{ "id": "lesson-text-1", "type": "text", "title": "Introduction", "body": "Lesson content" }]\n    }\n  },\n  "sidebarBlocks": { "lesson": [] }\n}'}
+                aria-label="Lesson JSON input"
+                className="mt-3 w-full rounded-md border border-border bg-background p-3 font-mono text-xs leading-5 text-stone-200 outline-none focus:border-amber-500/40"
+              />
+              {lessonJsonErrors.length > 0 && (
+                <div role="alert" className="mt-3 rounded-md border border-red-500/30 bg-red-500/[0.05] px-3 py-2 text-xs text-red-300">
+                  <p className="font-medium">JSON validation issues</p>
+                  <ul className="mt-1 space-y-1">
+                    {lessonJsonErrors.map((message, index) => <li key={`${message}-${index}`}>{message}</li>)}
+                  </ul>
+                </div>
+              )}
+              {lessonJsonStatus && (
+                <p role="status" className="mt-3 text-xs text-emerald-300">{lessonJsonStatus}</p>
+              )}
+              <button
+                type="button"
+                onClick={loadLessonBuilderJson}
+                disabled={!lessonJsonInput.trim() || saveIndicator === "saving" || isPublishing}
+                className="mt-3 rounded-md border border-amber-500/30 px-3 py-2 text-xs font-medium text-amber-200 transition hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Validate and load JSON
+              </button>
+            </details>
             <div className="grid gap-3">
               <label className="block text-xs text-stone-400">Lesson Title
                 <textarea
