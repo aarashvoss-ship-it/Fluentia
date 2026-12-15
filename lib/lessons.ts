@@ -98,6 +98,30 @@ export interface LessonTags {
   custom: string[];
 }
 
+export function isShadowingPractice(...metadataValues: unknown[]): boolean {
+  const indicatesShadowing = (value: unknown): boolean => {
+    if (typeof value === "string") {
+      return !/\bnon[-\s]shadowing\b/i.test(value) && /\bshadowing\b/i.test(value);
+    }
+    if (Array.isArray(value)) return value.some(indicatesShadowing);
+    if (!value || typeof value !== "object") return false;
+
+    const metadata = value as Record<string, unknown>;
+    const shadowingFlags = ["shadowing", "isShadowing", "is_shadowing", "shadowingEnabled", "shadowing_enabled", "shadowingMode", "shadowing_mode"];
+    if (shadowingFlags.some((key) => {
+      const flag = metadata[key];
+      return flag === true || (typeof flag === "string" && /^(?:true|enabled|on)$/i.test(flag));
+    })) {
+      return true;
+    }
+
+    const metadataKeys = ["type", "mode", "activityType", "activity_type", "practiceType", "practice_type", "shadowingMode", "shadowing_mode", "title", "tag", "tags", "custom"];
+    return metadataKeys.some((key) => indicatesShadowing(metadata[key]));
+  };
+
+  return metadataValues.some(indicatesShadowing);
+}
+
 export interface LessonWithVersion extends LessonRow {
   current_version?: LessonVersionRow;
   content?: Record<string, any>;
