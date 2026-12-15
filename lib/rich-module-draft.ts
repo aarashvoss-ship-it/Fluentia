@@ -1,6 +1,7 @@
 import richModuleDraftJson from "@/drafts/rich-module-draft.json";
 import type { CreateLessonInput, LessonTags } from "@/lib/lessons";
 import type { ContentBlock } from "@/types/lesson";
+import { getQuizQuestionSectionHeader, normalizeQuizQuestion as normalizeQuestionData, normalizeQuizQuestionType } from "@/lib/fill-in-blanks";
 import { normalizeSubtitlesToVtt } from "@/lib/subtitles";
 
 const STEP_KEYS = ["warm_up", "lesson", "listening", "reading", "writing", "speaking"] as const;
@@ -94,10 +95,13 @@ function validateMediaOptions(record: Record<string, unknown>, context: string):
 function validateQuizQuestion(value: unknown, context: string): void {
   if (!isRecord(value)) throw new Error(`${context} must be an object.`);
   if (value.id !== undefined && typeof value.id !== "string") throw new Error(`${context}.id must be a string.`);
-  const prompt = value.prompt ?? value.text ?? value.question;
-  if (prompt !== undefined && typeof prompt !== "string") throw new Error(`${context}.prompt must be a string.`);
-  const type = typeof value.type === "string" ? value.type : "multiple_choice";
-  if (!QUIZ_TYPES.includes(type as (typeof QUIZ_TYPES)[number])) {
+  for (const field of ["prompt", "text", "question", "textWithBlanks", "text_with_blanks", "sentenceWithBlanks", "sentence_with_blanks", "questionText", "question_text", "instructions", "instruction", "remarks", "sectionHeader", "section_header"]) {
+    optionalString(value, field, context);
+  }
+  const type = value.type === undefined && value.question_type === undefined
+    ? "multiple_choice"
+    : normalizeQuizQuestionType(value.type, value.question_type);
+  if (!type || !QUIZ_TYPES.includes(type)) {
     throw new Error(`${context}.type is not a supported quiz question type.`);
   }
   if (type === "multiple_choice") {
@@ -121,11 +125,10 @@ function validateQuizQuestion(value: unknown, context: string): void {
     });
   }
   if (type === "fill_in_the_blanks") {
-    const blankText = value.text ?? value.prompt ?? value.question;
-    if (blankText !== undefined && typeof blankText !== "string") throw new Error(`${context}.text must be a string.`);
-    const acceptableAnswers = value.acceptableAnswers;
-    if (acceptableAnswers !== undefined && (!Array.isArray(acceptableAnswers) || acceptableAnswers.some((answers) =>
-      !Array.isArray(answers) || answers.some((answer) => typeof answer !== "string")
+    const acceptableAnswers = value.acceptableAnswers ?? value.acceptable_answers;
+    const answers = acceptableAnswers ?? value.answers ?? value.answer;
+    if (answers !== undefined && typeof answers !== "string" && (!Array.isArray(answers) || answers.some((answer) =>
+      typeof answer !== "string" && (!Array.isArray(answer) || answer.some((item) => typeof item !== "string"))
     ))) {
       throw new Error(`${context}.acceptableAnswers must be an array of answer arrays.`);
     }
@@ -139,10 +142,12 @@ function validateQuizQuestion(value: unknown, context: string): void {
   if (value.sample_answer !== undefined && typeof value.sample_answer !== "string") {
     throw new Error(`${context}.sample_answer must be a string.`);
   }
-  if (value.wordBank !== undefined && (!Array.isArray(value.wordBank) || value.wordBank.some((word) => typeof word !== "string"))) {
+  const wordBank = value.wordBank ?? value.word_bank;
+  if (wordBank !== undefined && (!Array.isArray(wordBank) || wordBank.some((word) => typeof word !== "string"))) {
     throw new Error(`${context}.wordBank must be an array of strings.`);
   }
-  if (value.caseSensitive !== undefined && typeof value.caseSensitive !== "boolean") {
+  const caseSensitive = value.caseSensitive ?? value.case_sensitive;
+  if (caseSensitive !== undefined && typeof caseSensitive !== "boolean") {
     throw new Error(`${context}.caseSensitive must be a boolean.`);
   }
 }
@@ -286,39 +291,21 @@ function normalizeSidebarBlocks(raw: unknown): Record<SidebarStep, Record<string
 }
 
 function normalizeQuizQuestion(question: unknown, questionIndex: number, blockId: string): Record<string, unknown> {
-  if (!isRecord(question)) return {};
-  const type = typeof question.type === "string" ? question.type : "multiple_choice";
-  const prompt = typeof question.prompt === "string"
-    ? question.prompt
-    : typeof question.text === "string"
-      ? question.text
-      : typeof question.question === "string"
-        ? question.question
-        : "";
-  const normalized: Record<string, unknown> = {
-    ...question,
-    id: typeof question.id === "string" && question.id.trim() ? question.id : `${blockId}-q${questionIndex + 1}`,
-    type,
-    prompt,
-  };
-  if (type === "multiple_choice" || type === "true_false_not_given") {
-    if (!Array.isArray(normalized.options)) {
-      normalized.options = type === "true_false_not_given" ? ["True", "False", "Not Given"] : [];
-    }
-  }
-  if (type === "matching") {
-    const pairs = question.pairs ?? question.options ?? question.items;
-    if (!Array.isArray(pairs)) {
-      throw new Error(`Quiz question ${questionIndex + 1} must contain matching pairs.`);
-    }
-    normalized.pairs = pairs.map((pair) => {
+  const normalized = normalizeQuestionData(question, `${blockId}-q${questionIndex + 1}`);
+  if (!normalized) return {};
+  if (normalized.type === "matching") {
+    const pairs = normalized.pairs;
+    if (!Array.isArray(pairs)) throw new Error(`Quiz question ${questionIndex + 1} must contain matching pairs.`);
+    pairs.forEach((pair) => {
       if (!isRecord(pair) || typeof pair.left !== "string" || typeof pair.right !== "string") {
         throw new Error(`Quiz question ${questionIndex + 1} contains an invalid matching pair.`);
       }
-      return { ...pair, left: pair.left, right: pair.right };
     });
   }
-  if (typeof normalized.correct_answer !== "string") normalized.correct_answer = "";
+  if (normalized.type === "fill_in_the_blanks") {
+    const sectionHeader = getQuizQuestionSectionHeader(normalized);
+    if (sectionHeader) normalized.sectionHeader = sectionHeader;
+  }
   if (typeof normalized.acceptableAnswers !== "undefined" && !Array.isArray(normalized.acceptableAnswers)) {
     normalized.acceptableAnswers = [];
   }

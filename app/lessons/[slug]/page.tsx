@@ -38,7 +38,7 @@ import { DynamicLucideIcon } from "@/components/shared/lucide-icon-picker";
 import { SidebarBlockCard } from "@/components/shared/sidebar-block-card";
 import { ImageBlockRenderer } from "@/components/shared/image-block-renderer";
 import { isFullWidthWhenSidebarEmpty, mapSidebarBlocksToMainBlocks } from "@/lib/sidebar-placement";
-import { getQuizQuestionPrompt, parseFillInBlanks } from "@/lib/fill-in-blanks";
+import { getQuizQuestionAcceptableAnswers, getQuizQuestionPrompt, normalizeQuizQuestionType, parseFillInBlanks } from "@/lib/fill-in-blanks";
 import { formatMatchingAnswer, formatMatchingSelections } from "@/lib/quiz-matching";
 import { uploadStudentAudio } from "@/services/storage-service";
 import {
@@ -1156,10 +1156,11 @@ export default function LessonPage() {
             || question.correctAnswer
             || lessonContent.results?.answer_keys?.[step]?.[question.id]
             || lessonContent.results?.quiz_breakdown?.find((item: { questionId: string; correctResponse: string }) => item.questionId === question.id)?.correctResponse;
-          if (question.type === "fill_in_the_blanks") {
+          if (normalizeQuizQuestionType(question.type, question.question_type) === "fill_in_the_blanks") {
             const parsedBlanks = parseFillInBlanks(questionPrompt);
-            const acceptableAnswers = question.acceptableAnswers?.length
-              ? question.acceptableAnswers
+            const mappedAcceptableAnswers = getQuizQuestionAcceptableAnswers(question);
+            const acceptableAnswers = mappedAcceptableAnswers.length > 0
+              ? mappedAcceptableAnswers
               : parsedBlanks.map((blank) => [blank.answer]);
             const plainPrompt = questionPrompt.replace(/\[([^\]]+)\]/g, "_____");
             parsedBlanks.forEach((blank, index) => {

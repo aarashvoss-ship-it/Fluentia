@@ -4,7 +4,13 @@ import { useState } from "react";
 import type { ExerciseQuestionType, QuizQuestion } from "@/types/lesson";
 import { FillInBlanksMarkdown } from "@/components/study-room/fill-in-blanks-markdown";
 import { MarkdownContent } from "@/components/study-room/markdown-content";
-import { getQuizQuestionPrompt } from "@/lib/fill-in-blanks";
+import {
+  getQuizQuestionAcceptableAnswers,
+  getQuizQuestionPrompt,
+  getQuizQuestionSectionHeader,
+  getQuizQuestionWordBank,
+  normalizeQuizQuestionType,
+} from "@/lib/fill-in-blanks";
 import { formatMatchingSelections, parseMatchingSelections, serializeMatchingSelections } from "@/lib/quiz-matching";
 
 const TRUE_FALSE_NOT_GIVEN_OPTIONS = ["True", "False", "Not Given"];
@@ -14,7 +20,7 @@ function normalizeAnswer(value: string) {
 }
 
 export function getExerciseQuestionType(question: QuizQuestion): ExerciseQuestionType {
-  return question.type || "multiple_choice";
+  return normalizeQuizQuestionType(question.type, question.question_type) || "multiple_choice";
 }
 
 export function ExerciseQuestions({
@@ -44,6 +50,9 @@ export function ExerciseQuestions({
       {questions.map((question, index) => {
         const type = getExerciseQuestionType(question);
         const questionPrompt = getQuizQuestionPrompt(question);
+        const sectionHeader = type === "fill_in_the_blanks"
+          ? getQuizQuestionSectionHeader(question)
+          : question.sectionHeader || "";
         const options = type === "true_false_not_given"
           ? TRUE_FALSE_NOT_GIVEN_OPTIONS
           : question.options || [];
@@ -55,9 +64,9 @@ export function ExerciseQuestions({
 
         return (
           <section key={question.id} className="h-auto min-h-max space-y-3 overflow-visible border-b border-border pb-6 last:border-0 last:pb-1">
-            {question.sectionHeader?.trim() && (
+            {sectionHeader && (
               <div className="text-sm leading-relaxed text-stone-300 [&_p]:m-0">
-                <MarkdownContent value={question.sectionHeader.trim()} />
+                <MarkdownContent value={sectionHeader.trim()} />
               </div>
             )}
             {type === "fill_in_the_blanks" ? (
@@ -65,8 +74,8 @@ export function ExerciseQuestions({
                 <FillInBlanksMarkdown
                   blockId={question.id}
                   text={questionPrompt}
-                  acceptableAnswers={question.acceptableAnswers || []}
-                  wordBank={question.wordBank}
+                  acceptableAnswers={getQuizQuestionAcceptableAnswers(question)}
+                  wordBank={getQuizQuestionWordBank(question)}
                   caseSensitive={question.caseSensitive}
                   values={textAnswers}
                   onChange={(blankIndex, answer) => onBlankAnswer?.(question.id, blankIndex, answer)}
@@ -117,7 +126,7 @@ export function ExerciseQuestions({
                 aria-label={`Question ${index + 1} response`}
                 className="min-h-[120px] w-full resize-y rounded-lg border border-border bg-background p-3 text-sm text-stone-200 outline-none focus:border-amber-500/40 read-only:cursor-default read-only:text-stone-400"
               />
-            ) : (
+            ) : type === "multiple_choice" || type === "true_false_not_given" ? (
               <div className="grid gap-2 sm:grid-cols-2">
                 {options.filter(Boolean).map((option, optionIndex) => {
                   const isSelected = choiceAnswers[question.id] === option;
@@ -151,7 +160,7 @@ export function ExerciseQuestions({
                   );
                 })}
               </div>
-            )}
+            ) : null}
 
             {!readOnly && type === "short_answer" && question.sample_answer?.trim() && (
               <>

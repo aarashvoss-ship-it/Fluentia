@@ -8,7 +8,13 @@ import { InteractiveVideoBlock } from "@/components/shared/interactive-video-blo
 import { MarkdownContent } from "@/components/study-room/markdown-content";
 import { FillInBlanksMarkdown } from "@/components/study-room/fill-in-blanks-markdown";
 import { WritingBlockEditor } from "@/components/shared/writing-block";
-import { getQuizQuestionPrompt, parseFillInBlanks } from "@/lib/fill-in-blanks";
+import {
+  getQuizQuestionPrompt,
+  getQuizQuestionSectionHeader,
+  getQuizQuestionWordBank,
+  normalizeQuizQuestionType,
+  parseFillInBlanks,
+} from "@/lib/fill-in-blanks";
 import { uploadLessonAsset, uploadLessonMedia } from "@/services/storage-service";
 import { DynamicLucideIcon } from "@/components/shared/lucide-icon-picker";
 import { LessonBuilderFormattingContext } from "@/components/shared/lesson-builder-formatting-context";
@@ -1343,7 +1349,7 @@ export function LessonTailorEditor({
                   </button>
                 </div>
                 {block.questions.map((question, questionIndex) => {
-                  const questionType: ExerciseQuestionType = question.type || "multiple_choice";
+                  const questionType: ExerciseQuestionType = normalizeQuizQuestionType(question.type, question.question_type) || "multiple_choice";
                   const updateQuestion = (patch: Partial<QuizQuestion>) => updateDynamicBlock(step, index, {
                     questions: block.questions.map((item, itemIndex) => itemIndex === questionIndex ? { ...item, ...patch } : item),
                   });
@@ -1369,6 +1375,7 @@ export function LessonTailorEditor({
                             const type = event.target.value as ExerciseQuestionType;
                             updateQuestion({
                               type,
+                              question_type: type,
                               options: type === "true_false_not_given" ? ["True", "False", "Not Given"] : type === "multiple_choice" ? (question.options?.length ? question.options : ["", "", ""]) : [],
                               pairs: type === "matching" ? (question.pairs?.length ? question.pairs : [{ left: "", right: "" }]) : question.pairs,
                               correct_answer: "",
@@ -1389,7 +1396,9 @@ export function LessonTailorEditor({
                       <div className="space-y-1">
                         <p className="text-xs text-stone-500">Section Title / Instructions (Optional)</p>
                         <TiptapEditor
-                          value={question.sectionHeader || ""}
+                          value={questionType === "fill_in_the_blanks"
+                            ? getQuizQuestionSectionHeader(question)
+                            : question.sectionHeader || ""}
                           onChange={(sectionHeader) => updateQuestion({ sectionHeader })}
                           placeholder="Add section remarks or guidelines for this question..."
                           ariaLabel={`Question ${questionIndex + 1} section title or instructions`}
@@ -1405,6 +1414,12 @@ export function LessonTailorEditor({
                               updateQuestion({
                                 text,
                                 prompt: text,
+                                textWithBlanks: undefined,
+                                text_with_blanks: undefined,
+                                sentenceWithBlanks: undefined,
+                                sentence_with_blanks: undefined,
+                                questionText: undefined,
+                                question_text: undefined,
                                 acceptableAnswers: parseFillInBlanks(text).map((blank) => [blank.answer]),
                               });
                             }}
@@ -1493,7 +1508,7 @@ export function LessonTailorEditor({
                       {questionType === "fill_in_the_blanks" && (
                         <div className="space-y-2">
                           <textarea
-                            value={(question.wordBank || []).join("\n")}
+                            value={getQuizQuestionWordBank(question).join("\n")}
                             onChange={(event) => updateQuestion({ wordBank: event.target.value.split(/[\n,]/).map((word) => word.trim()).filter(Boolean) })}
                             placeholder="Optional word bank (one item per line)"
                             rows={2}

@@ -50,8 +50,15 @@ export interface QuizQuestion {
   id: string;
   prompt: string;
   text?: string;
+  textWithBlanks?: string;
+  text_with_blanks?: string;
+  sentenceWithBlanks?: string;
+  sentence_with_blanks?: string;
+  questionText?: string;
+  question_text?: string;
   question?: string;
   sectionHeader?: string;
+  question_type?: string;
   type?: ExerciseQuestionType;
   options?: string[];
   pairs?: MatchingPair[];
@@ -60,9 +67,14 @@ export interface QuizQuestion {
   correct_answer?: string;
   explanation?: string;
   sample_answer?: string;
+  acceptable_answers?: string[][] | string[];
   acceptableAnswers?: string[][];
+  answers?: string[][] | string[] | string;
+  answer?: string;
   wordBank?: string[];
+  word_bank?: string[];
   caseSensitive?: boolean;
+  case_sensitive?: boolean;
 }
 
 export interface FillInTheBlanksContentBlock extends ContentBlockBase {
