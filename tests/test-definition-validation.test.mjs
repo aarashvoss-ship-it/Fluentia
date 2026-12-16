@@ -13,6 +13,7 @@ const validDefinition = {
       id: "reading",
       skill: "reading",
       title: "Reading",
+      timeLimitMinutes: 20,
       groups: [
         {
           id: "group-one",
@@ -58,6 +59,81 @@ test("validates the optional freeze-on-expiry setting", () => {
   assert.equal(invalid.valid, false);
   if (!invalid.valid) {
     assert.ok(invalid.errors.some((message) => message.includes("freezeOnTimeExpiry must be a boolean")));
+  }
+});
+
+test("preserves extra metadata and empty or manual audio URLs", () => {
+  const definition = {
+    ...validDefinition,
+    passingScore: 70,
+    sections: [
+      {
+        ...validDefinition.sections[0],
+        deliveryMode: "timed",
+        groups: [
+          {
+            ...validDefinition.sections[0].groups[0],
+            groupMetadata: "preserved",
+            audioPrompt: {
+              title: "Listening prompt",
+              instructions: "Listen carefully.",
+              audioUrl: "",
+            },
+            questions: [
+              {
+                ...validDefinition.sections[0].groups[0].questions[0],
+                responseMode: "written",
+                audioPrompt: { audioUrl: "https://example.test/question.mp3" },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const result = validateTestDefinition(definition);
+
+  assert.equal(result.valid, true);
+  if (!result.valid) return;
+  assert.equal(result.definition.passingScore, 70);
+  assert.equal(result.definition.sections[0].deliveryMode, "timed");
+  assert.equal(result.definition.sections[0].groups[0].groupMetadata, "preserved");
+  assert.equal(result.definition.sections[0].groups[0].audioPrompt?.audioUrl, "");
+  assert.equal(result.definition.sections[0].groups[0].questions[0].responseMode, "written");
+  assert.deepEqual(
+    result.definition.sections[0].groups[0].questions[0].audioPrompt,
+    { audioUrl: "https://example.test/question.mp3" },
+  );
+});
+
+test("requires a positive integer time limit for every section", () => {
+  const missing = validateTestDefinition({
+    ...validDefinition,
+    sections: [
+      {
+        ...validDefinition.sections[0],
+        timeLimitMinutes: undefined,
+      },
+    ],
+  });
+  assert.equal(missing.valid, false);
+  if (!missing.valid) {
+    assert.ok(missing.errors.some((message) => message.includes("sections[0].timeLimitMinutes")));
+  }
+
+  const invalid = validateTestDefinition({
+    ...validDefinition,
+    sections: [
+      {
+        ...validDefinition.sections[0],
+        timeLimitMinutes: 0,
+      },
+    ],
+  });
+
+  assert.equal(invalid.valid, false);
+  if (!invalid.valid) {
+    assert.ok(invalid.errors.some((message) => message.includes("sections[0].timeLimitMinutes")));
   }
 });
 

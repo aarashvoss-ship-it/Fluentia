@@ -91,11 +91,13 @@ function parseAudioPrompt(
   for (const field of ["audioUrl", "sampleDescription", "transcript"] as const) {
     if (value[field] !== undefined && typeof value[field] !== "string") {
       errors.push(`${path}.${field} must be text.`);
+    } else if (field === "audioUrl" && typeof value[field] === "string") {
+      optionalFields[field] = value[field];
     } else if (typeof value[field] === "string" && value[field].trim()) {
       optionalFields[field] = value[field].trim();
     }
   }
-  return { title, instructions, ...optionalFields };
+  return { ...value, title, instructions, ...optionalFields };
 }
 
 function parseQuestion(
@@ -157,6 +159,7 @@ function parseQuestion(
     errors.push(`${path}.placeholder must be text.`);
   }
   return {
+    ...value,
     id,
     type,
     prompt,
@@ -204,6 +207,7 @@ function parseGroup(
     }
   }
   const audioPrompt = parseAudioPrompt(value.audioPrompt, `${path}.audioPrompt`, errors);
+  const { audioPrompt: _audioPrompt, ...groupFields } = value;
   if (!Array.isArray(value.questions) || value.questions.length === 0) {
     errors.push(`${path}.questions must contain at least one question.`);
   }
@@ -215,6 +219,7 @@ function parseGroup(
       .filter((question): question is TestQuestion => question !== undefined)
     : [];
   return {
+    ...groupFields,
     id,
     ...(icon ? { icon } : {}),
     title,
@@ -252,7 +257,6 @@ function parseSection(
     value.timeLimitMinutes,
     `${path}.timeLimitMinutes`,
     errors,
-    true,
   );
   const timeLimitMinutes = parsedTimeLimitMinutes ?? getDefaultSectionMinutes(track, skill);
   if (!Array.isArray(value.groups) || value.groups.length === 0) {
@@ -266,6 +270,7 @@ function parseSection(
       .filter((group): group is TestQuestionGroup => group !== undefined)
     : [];
   return {
+    ...value,
     id,
     ...(icon ? { icon } : {}),
     skill,
@@ -335,12 +340,14 @@ export function validateTestDefinition(value: unknown): TestDefinitionValidation
   return {
     valid: true,
     definition: {
+      ...value,
       id,
       examFamily,
       track,
       title,
       description,
       timeLimits: {
+        ...timeLimits,
         totalMinutes: calculatedTotalMinutes || totalMinutes || 1,
       },
       freezeOnTimeExpiry: freezeOnTimeExpiry === true,
