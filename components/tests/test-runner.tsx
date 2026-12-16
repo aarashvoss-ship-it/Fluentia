@@ -202,6 +202,7 @@ export function TestRunner({
   const [submissionSaving, setSubmissionSaving] = useState(false);
   const [submissionSaved, setSubmissionSaved] = useState(initialAttempt?.status === "submitted");
   const [submissionRetry, setSubmissionRetry] = useState(0);
+  const [showSpokenQuestionText, setShowSpokenQuestionText] = useState(false);
   const [speakingRecording, setSpeakingRecording] = useState(false);
   const [speakingUploadQuestionId, setSpeakingUploadQuestionId] = useState<string | null>(null);
   const [speakingUploadErrors, setSpeakingUploadErrors] = useState<Record<string, string>>({});
@@ -352,6 +353,13 @@ export function TestRunner({
   const currentSectionFirstQuestion = currentSectionItems[0]?.number;
   const currentSectionLastQuestion = currentSectionItems[currentSectionItems.length - 1]?.number;
   const audioSource = currentItem?.group.audioPrompt?.audioUrl?.trim();
+  const questionAudioSource = currentItem?.question.audioPrompt?.audioUrl?.trim();
+  const isSpokenQuestion = Boolean(
+    currentItem
+    && (currentItem.section.skill === "speaking" || currentItem.question.responseMode === "spoken"),
+  );
+  const showSpokenQuestionTextToggle = Boolean(isSpokenQuestion && currentItem?.question.audioPrompt);
+  const renderQuestionAudioPrompt = Boolean(isSpokenQuestion || currentItem?.question.audioPrompt);
   const currentAnswer = currentItem ? attempt.answers[currentItem.question.id] : undefined;
   const currentAnswerText = getTestAnswerText(currentAnswer);
   const currentAnswerAudio = getTestAnswerAudio(currentAnswer);
@@ -364,6 +372,10 @@ export function TestRunner({
   const sectionNumber = currentItem
     ? test.sections.findIndex((section) => section.id === currentItem.section.id) + 1
     : 1;
+
+  useEffect(() => {
+    setShowSpokenQuestionText(false);
+  }, [currentItem?.question.id]);
 
   function updateAnswer(questionId: string, value: string) {
     if (attempt.submissionState !== "in_progress") return;
@@ -773,8 +785,42 @@ export function TestRunner({
               <p className="text-xs font-medium text-stone-500">
                 Question {attempt.currentQuestionIndex + 1}
               </p>
-              <MarkdownContent value={currentItem.question.prompt} className="mt-2 text-base font-medium leading-7 text-stone-100" />
-              {currentItem.section.skill === "speaking" ? (
+              {renderQuestionAudioPrompt && (
+                <div className="mt-3 rounded-lg border border-border bg-background/70 p-4">
+                  <p className="text-xs font-medium text-stone-200">
+                    {currentItem.question.audioPrompt?.title || "Examiner audio prompt"}
+                  </p>
+                  {questionAudioSource ? (
+                    <div className="mt-3">
+                      <CustomAudioPlayer
+                        src={questionAudioSource}
+                        label={currentItem.question.audioPrompt?.title || "Examiner audio prompt"}
+                      />
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-[11px] text-amber-300/80">
+                      Sample prompt only — an examiner audio recording can be added to this question.
+                    </p>
+                  )}
+                </div>
+              )}
+              {showSpokenQuestionTextToggle && (
+                <button
+                  type="button"
+                  aria-expanded={showSpokenQuestionText}
+                  onClick={() => setShowSpokenQuestionText((visible) => !visible)}
+                  className="mt-3 text-xs text-amber-300 underline underline-offset-2 transition hover:text-amber-200"
+                >
+                  {showSpokenQuestionText ? "Hide question text" : "Show question text"}
+                </button>
+              )}
+              {(!showSpokenQuestionTextToggle || showSpokenQuestionText) && (
+                <MarkdownContent
+                  value={currentItem.question.prompt}
+                  className="mt-2 text-base font-medium leading-7 text-stone-100"
+                />
+              )}
+              {isSpokenQuestion ? (
                 <label className="mt-4 block text-xs text-stone-400">
                   Optional text notes
                   <textarea
@@ -868,7 +914,7 @@ export function TestRunner({
                   className="mt-4 w-full resize-y rounded-lg border border-border bg-background px-4 py-3 text-sm leading-6 text-stone-100 outline-none transition placeholder:text-stone-600 focus:border-amber-500/40"
                 />
               )}
-              {currentItem.section.skill === "speaking" && (
+              {isSpokenQuestion && (
                 <div className="mt-4 space-y-3 rounded-lg border border-border bg-background/50 p-4">
                   <div>
                     <p className="text-xs font-medium text-stone-200">Spoken response</p>
