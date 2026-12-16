@@ -35,6 +35,16 @@ function formatTime(seconds: number) {
   return `${sign}${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
 }
 
+function getFirstAudioUrl(...values: unknown[]) {
+  return values.find(
+    (value): value is string => typeof value === "string" && value.trim().length > 0,
+  )?.trim();
+}
+
+function hasBuilderAudioInstructions(value: string) {
+  return /\btest builder\b|\baudioPrompt\s*(?:\.\s*audioUrl)?\b|(?:upload|add(?:ed|ing)?)\b.{0,100}\b(?:audio|voice|recording|clip)\b|\b(?:audio|voice|recording|clip)\b.{0,100}\b(?:upload|add(?:ed|ing)?)\b/i.test(value);
+}
+
 async function saveAttempt(
   testId: string,
   attemptId: string,
@@ -353,13 +363,37 @@ export function TestRunner({
   const currentSectionFirstQuestion = currentSectionItems[0]?.number;
   const currentSectionLastQuestion = currentSectionItems[currentSectionItems.length - 1]?.number;
   const audioSource = currentItem?.group.audioPrompt?.audioUrl?.trim();
-  const questionAudioSource = currentItem?.question.audioPrompt?.audioUrl?.trim();
+  const questionAudioSource = currentItem
+    ? getFirstAudioUrl(
+      currentItem.question.audioPrompt?.audioUrl,
+      "audioUrl" in currentItem.question ? currentItem.question.audioUrl : undefined,
+      currentItem.question.audioPrompt && "url" in currentItem.question.audioPrompt
+        ? currentItem.question.audioPrompt.url
+        : undefined,
+    )
+    : undefined;
   const isSpokenQuestion = Boolean(
     currentItem
     && (currentItem.section.skill === "speaking" || currentItem.question.responseMode === "spoken"),
   );
   const showSpokenQuestionTextToggle = Boolean(isSpokenQuestion && currentItem?.question.audioPrompt);
   const renderQuestionAudioPrompt = Boolean(isSpokenQuestion || currentItem?.question.audioPrompt);
+  const showGroupAudioPrompt = Boolean(
+    currentItem?.group.audioPrompt
+    && !(isSpokenQuestion && currentItem.question.audioPrompt),
+  );
+  const groupInstructions = currentItem
+    && isSpokenQuestion
+    && hasBuilderAudioInstructions(currentItem.group.instructions)
+    ? ""
+    : currentItem?.group.instructions;
+  const groupAudioDescription = currentItem?.group.audioPrompt?.sampleDescription
+    || currentItem?.group.audioPrompt?.instructions;
+  const studentGroupAudioDescription = groupAudioDescription
+    && isSpokenQuestion
+    && hasBuilderAudioInstructions(groupAudioDescription)
+    ? ""
+    : groupAudioDescription;
   const currentAnswer = currentItem ? attempt.answers[currentItem.question.id] : undefined;
   const currentAnswerText = getTestAnswerText(currentAnswer);
   const currentAnswerAudio = getTestAnswerAudio(currentAnswer);
@@ -744,15 +778,19 @@ export function TestRunner({
                 </span>
               )}
             </div>
-            <MarkdownContent value={currentItem.group.instructions} className="mt-3 text-sm leading-6 text-stone-400" />
+            {groupInstructions?.trim() && (
+              <MarkdownContent value={groupInstructions} className="mt-3 text-sm leading-6 text-stone-400" />
+            )}
 
-            {currentItem.group.audioPrompt && (
+            {showGroupAudioPrompt && currentItem.group.audioPrompt && (
               <div className="mt-5 rounded-lg border border-border bg-background/70 p-4">
                 <p className="text-xs font-medium text-stone-200">{currentItem.group.audioPrompt.title}</p>
-                <MarkdownContent
-                  value={currentItem.group.audioPrompt.sampleDescription || currentItem.group.audioPrompt.instructions}
-                  className="mt-1 text-xs leading-5 text-stone-500"
-                />
+                {studentGroupAudioDescription?.trim() && (
+                  <MarkdownContent
+                    value={studentGroupAudioDescription}
+                    className="mt-1 text-xs leading-5 text-stone-500"
+                  />
+                )}
                 {audioSource ? (
                   <div className="mt-3">
                     <CustomAudioPlayer
@@ -762,7 +800,9 @@ export function TestRunner({
                   </div>
                 ) : (
                   <p className="mt-2 text-[11px] text-amber-300/80">
-                    Sample prompt only — an audio recording can be added to this test data.
+                    {isSpokenQuestion
+                      ? "No examiner audio is available for this section."
+                      : "Sample prompt only — an audio recording can be added to this test data."}
                   </p>
                 )}
                 {isSubmittedReview && currentTranscript?.trim() && (
@@ -799,7 +839,7 @@ export function TestRunner({
                     </div>
                   ) : (
                     <p className="mt-2 text-[11px] text-amber-300/80">
-                      Sample prompt only — an examiner audio recording can be added to this question.
+                      Sample prompt only — no examiner audio is available for this question.
                     </p>
                   )}
                 </div>
