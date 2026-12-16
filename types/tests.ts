@@ -35,9 +35,11 @@ export interface TestQuestion {
   id: string;
   type: TestQuestionType;
   prompt: string;
+  responseMode?: string;
   options?: string[];
   correctAnswer?: string;
   placeholder?: string;
+  audioPrompt?: TestAudioPrompt;
 }
 
 export interface TestQuestionGroup {

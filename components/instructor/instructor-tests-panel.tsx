@@ -740,20 +740,26 @@ export function InstructorTestsPanel({
     );
   }
 
-  async function uploadAudioFile(sectionId: string, group: TestQuestionGroup, file: File) {
+  async function uploadAudioFile(
+    sectionId: string,
+    group: TestQuestionGroup,
+    file: File,
+    questionId?: string,
+  ) {
+    const audioKey = questionId ? `${group.id}:${questionId}` : group.id;
     const extension = file.name.split(".").pop()?.toLowerCase() || "";
     const contentType = TEST_AUDIO_MIME_TYPES[extension];
     if (!contentType) {
-      setAudioUploadErrors((current) => ({ ...current, [group.id]: "Choose an MP3, WAV, OGG, or M4A audio file." }));
+      setAudioUploadErrors((current) => ({ ...current, [audioKey]: "Choose an MP3, WAV, OGG, or M4A audio file." }));
       return;
     }
     if (file.size === 0 || file.size > MAX_TEST_AUDIO_BYTES) {
-      setAudioUploadErrors((current) => ({ ...current, [group.id]: "Choose a non-empty audio file no larger than 20 MB." }));
+      setAudioUploadErrors((current) => ({ ...current, [audioKey]: "Choose a non-empty audio file no larger than 20 MB." }));
       return;
     }
 
-    setAudioUploads((current) => ({ ...current, [group.id]: true }));
-    setAudioUploadErrors((current) => ({ ...current, [group.id]: "" }));
+    setAudioUploads((current) => ({ ...current, [audioKey]: true }));
+    setAudioUploadErrors((current) => ({ ...current, [audioKey]: "" }));
     try {
       const response = await fetch(`/api/instructor/tests/audio?extension=${extension}`, {
         method: "POST",
@@ -773,21 +779,32 @@ export function InstructorTestsPanel({
         sections: current.sections.map((section) => section.id === sectionId
           ? {
               ...section,
-              groups: section.groups.map((currentGroup) => (
-                currentGroup.id === group.id && currentGroup.audioPrompt
+              groups: section.groups.map((currentGroup) => {
+                if (currentGroup.id !== group.id) return currentGroup;
+                if (questionId) {
+                  return {
+                    ...currentGroup,
+                    questions: currentGroup.questions.map((question) => (
+                      question.id === questionId && question.audioPrompt
+                        ? { ...question, audioPrompt: { ...question.audioPrompt, audioUrl: result.url } }
+                        : question
+                    )),
+                  };
+                }
+                return currentGroup.audioPrompt
                   ? { ...currentGroup, audioPrompt: { ...currentGroup.audioPrompt, audioUrl: result.url } }
-                  : currentGroup
-              )),
+                  : currentGroup;
+              }),
             }
           : section),
       } : current);
     } catch (uploadError) {
       setAudioUploadErrors((current) => ({
         ...current,
-        [group.id]: getErrorMessage(uploadError, "Unable to upload the audio file."),
+        [audioKey]: getErrorMessage(uploadError, "Unable to upload the audio file."),
       }));
     } finally {
-      setAudioUploads((current) => ({ ...current, [group.id]: false }));
+      setAudioUploads((current) => ({ ...current, [audioKey]: false }));
     }
   }
 
@@ -1596,6 +1613,114 @@ export function InstructorTestsPanel({
                               Answer key (optional)
                               <input value={question.correctAnswer || ""} onChange={(event) => updateQuestion(section.id, group.id, question.id, { correctAnswer: event.target.value || undefined })} className={FIELD_CLASS} />
                             </label>
+                          )}
+                          {(section.skill === "speaking" || question.responseMode === "spoken") && (
+                            <div className="mt-4 rounded-md border border-border p-3">
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="text-xs font-medium text-stone-300">Examiner audio prompt</p>
+                                {question.audioPrompt ? (
+                                  <button
+                                    type="button"
+                                    disabled={audioUploads[`${group.id}:${question.id}`]}
+                                    onClick={() => updateQuestion(section.id, group.id, question.id, { audioPrompt: undefined })}
+                                    className="text-[11px] text-stone-500 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-50"
+                                  >
+                                    Remove
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => updateQuestion(section.id, group.id, question.id, {
+                                      audioPrompt: { title: "", instructions: "" },
+                                    })}
+                                    className="text-[11px] text-amber-300 hover:text-amber-200"
+                                  >
+                                    Add examiner audio prompt
+                                  </button>
+                                )}
+                              </div>
+                              {question.audioPrompt && (
+                                <div className="mt-3 space-y-2">
+                                  <input
+                                    aria-label={`Examiner audio prompt title for question ${questionIndex + 1}`}
+                                    value={question.audioPrompt.title}
+                                    onChange={(event) => updateQuestion(section.id, group.id, question.id, {
+                                      audioPrompt: { ...question.audioPrompt!, title: event.target.value },
+                                    })}
+                                    placeholder="Prompt title"
+                                    className={FIELD_CLASS}
+                                  />
+                                  <input
+                                    aria-label={`Examiner audio instructions for question ${questionIndex + 1}`}
+                                    value={question.audioPrompt.instructions}
+                                    {...bindTextField(
+                                      question.audioPrompt.instructions,
+                                      (instructions) => updateQuestion(section.id, group.id, question.id, {
+                                        audioPrompt: { ...question.audioPrompt!, instructions },
+                                      }),
+                                      `Question ${questionIndex + 1} examiner audio instructions`,
+                                    )}
+                                    placeholder="Instructions"
+                                    className={FIELD_CLASS}
+                                  />
+                                  <input
+                                    aria-label={`Examiner audio URL for question ${questionIndex + 1}`}
+                                    value={question.audioPrompt.audioUrl || ""}
+                                    onChange={(event) => updateQuestion(section.id, group.id, question.id, {
+                                      audioPrompt: { ...question.audioPrompt!, audioUrl: event.target.value },
+                                    })}
+                                    placeholder="Audio URL (optional)"
+                                    className={FIELD_CLASS}
+                                  />
+                                  <label className="block text-xs text-stone-400">
+                                    Upload audio file (MP3, WAV, OGG, or M4A · up to 20 MB)
+                                    <input
+                                      type="file"
+                                      accept="audio/mpeg,audio/wav,audio/ogg,audio/mp4,.mp3,.wav,.ogg,.m4a"
+                                      aria-label={`Upload examiner audio for question ${questionIndex + 1}`}
+                                      disabled={audioUploads[`${group.id}:${question.id}`]}
+                                      onChange={(event) => {
+                                        const file = event.currentTarget.files?.[0];
+                                        if (file) void uploadAudioFile(section.id, group, file, question.id);
+                                        event.currentTarget.value = "";
+                                      }}
+                                      className="mt-1 block w-full text-xs text-stone-400 file:mr-3 file:rounded file:border-0 file:bg-amber-500/10 file:px-2 file:py-1.5 file:text-xs file:text-amber-200"
+                                    />
+                                    {audioUploads[`${group.id}:${question.id}`] && <span role="status" className="mt-1 block text-[11px] text-amber-300">Uploading audio...</span>}
+                                    {audioUploadErrors[`${group.id}:${question.id}`] && <span role="alert" className="mt-1 block text-[11px] text-rose-300">{audioUploadErrors[`${group.id}:${question.id}`]}</span>}
+                                  </label>
+                                  {question.audioPrompt.audioUrl?.trim() && (
+                                    <CustomAudioPlayer
+                                      src={question.audioPrompt.audioUrl.trim()}
+                                      label={question.audioPrompt.title || "Examiner audio prompt"}
+                                    />
+                                  )}
+                                  <input
+                                    aria-label={`Examiner audio description for question ${questionIndex + 1}`}
+                                    value={question.audioPrompt.sampleDescription || ""}
+                                    onChange={(event) => updateQuestion(section.id, group.id, question.id, {
+                                      audioPrompt: { ...question.audioPrompt!, sampleDescription: event.target.value },
+                                    })}
+                                    placeholder="Prompt description (optional)"
+                                    className={FIELD_CLASS}
+                                  />
+                                  <label className="block text-xs text-stone-400">
+                                    Transcript (optional)
+                                    <TiptapEditor
+                                      value={question.audioPrompt.transcript || ""}
+                                      onChange={(transcript) => updateQuestion(section.id, group.id, question.id, {
+                                        audioPrompt: { ...question.audioPrompt!, transcript },
+                                      })}
+                                      onEditorFocus={(editor) => focusRichField(editor, `Question ${questionIndex + 1} examiner audio transcript`)}
+                                      onSelectionUpdate={(editor) => handleRichSelectionUpdate(editor, `Question ${questionIndex + 1} examiner audio transcript`)}
+                                      hideToolbar
+                                      placeholder="Paste the examiner audio transcript here."
+                                      ariaLabel={`Examiner audio transcript for question ${questionIndex + 1}`}
+                                    />
+                                  </label>
+                                </div>
+                              )}
+                            </div>
                           )}
                         </div>
                       ))}

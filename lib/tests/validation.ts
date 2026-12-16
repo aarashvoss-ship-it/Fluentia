@@ -158,8 +158,10 @@ function parseQuestion(
   if (value.placeholder !== undefined && typeof value.placeholder !== "string") {
     errors.push(`${path}.placeholder must be text.`);
   }
+  const audioPrompt = parseAudioPrompt(value.audioPrompt, `${path}.audioPrompt`, errors);
+  const { audioPrompt: _audioPrompt, ...questionFields } = value;
   return {
-    ...value,
+    ...questionFields,
     id,
     type,
     prompt,
@@ -168,6 +170,7 @@ function parseQuestion(
     ...(typeof value.placeholder === "string" && value.placeholder.trim()
       ? { placeholder: value.placeholder.trim() }
       : {}),
+    ...(audioPrompt ? { audioPrompt } : {}),
   };
 }
 

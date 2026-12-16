@@ -82,8 +82,13 @@ test("preserves extra metadata and empty or manual audio URLs", () => {
             questions: [
               {
                 ...validDefinition.sections[0].groups[0].questions[0],
-                responseMode: "written",
-                audioPrompt: { audioUrl: "https://example.test/question.mp3" },
+                responseMode: "spoken",
+                audioPrompt: {
+                  title: "Examiner prompt",
+                  instructions: "Listen to the examiner.",
+                  audioUrl: "https://example.test/question.mp3",
+                  transcript: "Please describe the photograph.",
+                },
               },
             ],
           },
@@ -99,10 +104,15 @@ test("preserves extra metadata and empty or manual audio URLs", () => {
   assert.equal(result.definition.sections[0].deliveryMode, "timed");
   assert.equal(result.definition.sections[0].groups[0].groupMetadata, "preserved");
   assert.equal(result.definition.sections[0].groups[0].audioPrompt?.audioUrl, "");
-  assert.equal(result.definition.sections[0].groups[0].questions[0].responseMode, "written");
+  assert.equal(result.definition.sections[0].groups[0].questions[0].responseMode, "spoken");
   assert.deepEqual(
     result.definition.sections[0].groups[0].questions[0].audioPrompt,
-    { audioUrl: "https://example.test/question.mp3" },
+    {
+      title: "Examiner prompt",
+      instructions: "Listen to the examiner.",
+      audioUrl: "https://example.test/question.mp3",
+      transcript: "Please describe the photograph.",
+    },
   );
 });
 
