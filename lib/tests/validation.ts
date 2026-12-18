@@ -6,6 +6,8 @@ import type {
   TestQuestionGroup,
   TestSection,
   TestSkill,
+  TestExpiryBehavior,
+  TestTrackingMode,
   TestTrack,
 } from "@/types/tests";
 import { getDefaultSectionMinutes } from "@/types/tests";
@@ -33,6 +35,8 @@ const QUESTION_TYPES = new Set<TestQuestion["type"]>([
   "fill_in_the_blank",
   "matching",
 ]);
+const TRACKING_MODES = new Set<TestTrackingMode>(["active_tab", "wall_clock"]);
+const EXPIRY_BEHAVIORS = new Set<TestExpiryBehavior>(["overtime", "freeze", "auto_submit"]);
 
 const TRUE_FALSE_ANSWERS = new Set(["True", "False", "Not Given"]);
 const YES_NO_ANSWERS = new Set(["Yes", "No", "Not Given"]);
@@ -308,6 +312,37 @@ export function validateTestDefinition(value: unknown): TestDefinitionValidation
   if (typeof freezeOnTimeExpiry !== "boolean") {
     errors.push("freezeOnTimeExpiry must be a boolean.");
   }
+  const trackingMode = value.trackingMode === undefined
+    ? "active_tab"
+    : value.trackingMode;
+  if (!TRACKING_MODES.has(trackingMode as TestTrackingMode)) {
+    errors.push("trackingMode must be active_tab or wall_clock.");
+  }
+  const expiryBehavior = value.expiryBehavior === undefined
+    ? freezeOnTimeExpiry === true ? "freeze" : "overtime"
+    : value.expiryBehavior;
+  if (!EXPIRY_BEHAVIORS.has(expiryBehavior as TestExpiryBehavior)) {
+    errors.push("expiryBehavior must be overtime, freeze, or auto_submit.");
+  }
+  const overtimeCapRatio = value.overtimeCapRatio === undefined
+    ? 1 / 3
+    : value.overtimeCapRatio;
+  if (typeof overtimeCapRatio !== "number" || !Number.isFinite(overtimeCapRatio)
+    || overtimeCapRatio <= 0 || overtimeCapRatio > 1) {
+    errors.push("overtimeCapRatio must be a number greater than 0 and at most 1.");
+  }
+  const clampOvertimeAtCap = value.clampOvertimeAtCap === undefined
+    ? true
+    : value.clampOvertimeAtCap;
+  if (typeof clampOvertimeAtCap !== "boolean") {
+    errors.push("clampOvertimeAtCap must be a boolean.");
+  }
+  const softExpiryMessage = value.softExpiryMessage === undefined
+    ? "Time has expired. You can continue working during overtime."
+    : value.softExpiryMessage;
+  if (typeof softExpiryMessage !== "string" || softExpiryMessage.length > 500) {
+    errors.push("softExpiryMessage must be text no longer than 500 characters.");
+  }
   if (!isRecord(value.timeLimits)) {
     errors.push("timeLimits must be an object.");
   }
@@ -353,7 +388,12 @@ export function validateTestDefinition(value: unknown): TestDefinitionValidation
         ...timeLimits,
         totalMinutes: calculatedTotalMinutes || totalMinutes || 1,
       },
-      freezeOnTimeExpiry: freezeOnTimeExpiry === true,
+      freezeOnTimeExpiry: expiryBehavior === "freeze",
+      trackingMode: trackingMode as TestTrackingMode,
+      expiryBehavior: expiryBehavior as TestExpiryBehavior,
+      overtimeCapRatio: overtimeCapRatio as number,
+      clampOvertimeAtCap: clampOvertimeAtCap as boolean,
+      softExpiryMessage: softExpiryMessage as string,
       sections,
     },
   };

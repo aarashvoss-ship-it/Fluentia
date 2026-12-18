@@ -35,6 +35,32 @@ function formatTime(seconds: number) {
   return `${sign}${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
 }
 
+function getExpiryBehavior(test: TestDefinition) {
+  return test.expiryBehavior ?? (test.freezeOnTimeExpiry === true ? "freeze" : "overtime");
+}
+
+function getOvertimeCapSeconds(test: TestDefinition, section: TestSection) {
+  return Math.max(1, Math.ceil(section.timeLimitMinutes * 60 * (test.overtimeCapRatio ?? 1 / 3)));
+}
+
+function getDisplayedRemainingSeconds(test: TestDefinition, section: TestSection, remaining: number) {
+  if (
+    getExpiryBehavior(test) === "overtime"
+    && test.clampOvertimeAtCap === false
+    && remaining <= -getOvertimeCapSeconds(test, section)
+  ) return 0;
+  return remaining;
+}
+
+function getSafeResumeTimestamp(value: string | undefined, startedAt: string, now: number) {
+  if (!value) return null;
+  const timestamp = Date.parse(value);
+  const start = Date.parse(startedAt);
+  if (!Number.isFinite(timestamp) || !Number.isFinite(start)
+    || timestamp < start - 60_000 || timestamp > now + 30_000) return null;
+  return timestamp;
+}
+
 function getFirstAudioUrl(...values: unknown[]) {
   return values.find(
     (value): value is string => typeof value === "string" && value.trim().length > 0,
@@ -101,6 +127,8 @@ function makeInitialAttempt(test: TestDefinition, resume?: ResumableTestAttempt 
       ),
       submissionState: "in_progress",
       startedAt: new Date().toISOString(),
+      lastActiveAt: new Date().toISOString(),
+      accumulatedActiveSeconds: 0,
     };
   }
 
@@ -115,6 +143,8 @@ function makeInitialAttempt(test: TestDefinition, resume?: ResumableTestAttempt 
       sectionRemainingSeconds: resume.runnerState.sectionRemainingSeconds,
       submissionState: "submitted",
       startedAt: resume.startedAt,
+      lastActiveAt: resume.runnerState.lastActiveAt,
+      accumulatedActiveSeconds: resume.runnerState.accumulatedActiveSeconds ?? 0,
       submittedAt: resume.submittedAt,
     };
   }
@@ -122,13 +152,29 @@ function makeInitialAttempt(test: TestDefinition, resume?: ResumableTestAttempt 
   const sectionRemainingSeconds = { ...resume.runnerState.sectionRemainingSeconds };
   let currentSectionIndex = resume.runnerState.currentSectionIndex;
   let currentQuestionIndex = resume.runnerState.currentQuestionIndex;
-  let elapsedSeconds = Math.max(0, Math.floor((Date.now() - new Date(resume.updatedAt).getTime()) / 1000));
+  const now = Date.now();
+  const validLastActiveAt = getSafeResumeTimestamp(resume.runnerState.lastActiveAt, resume.startedAt, now);
+  const validUpdatedAt = getSafeResumeTimestamp(resume.updatedAt, resume.startedAt, now);
+  const timestamp = validLastActiveAt ?? validUpdatedAt;
+  let elapsedSeconds = test.trackingMode === "wall_clock" && timestamp !== null
+    ? Math.max(0, Math.floor((now - timestamp) / 1000))
+    : 0;
+  const elapsedTotalSeconds = elapsedSeconds;
+  const accumulatedActiveSeconds = Number.isSafeInteger(resume.runnerState.accumulatedActiveSeconds)
+    && (resume.runnerState.accumulatedActiveSeconds ?? -1) >= 0
+    ? resume.runnerState.accumulatedActiveSeconds as number
+    : 0;
   let submissionState: StudentTestAttempt["submissionState"] = "in_progress";
+  const expiryBehavior = getExpiryBehavior(test);
 
-  if (test.freezeOnTimeExpiry !== true) {
+  if (expiryBehavior === "overtime") {
     const activeSection = sections[currentSectionIndex];
+    if (!activeSection) return makeInitialAttempt(test);
     const remaining = sectionRemainingSeconds[activeSection.id] ?? activeSection.timeLimitMinutes * 60;
-    sectionRemainingSeconds[activeSection.id] = remaining - elapsedSeconds;
+    sectionRemainingSeconds[activeSection.id] = Math.max(
+      -getOvertimeCapSeconds(test, activeSection),
+      remaining - elapsedSeconds,
+    );
     return {
       id: resume.id,
       testId: test.id,
@@ -139,6 +185,35 @@ function makeInitialAttempt(test: TestDefinition, resume?: ResumableTestAttempt 
       sectionRemainingSeconds,
       submissionState,
       startedAt: resume.startedAt,
+      lastActiveAt: new Date(now).toISOString(),
+      accumulatedActiveSeconds: accumulatedActiveSeconds + elapsedTotalSeconds,
+    };
+  }
+
+  if (expiryBehavior === "auto_submit") {
+    const activeSection = sections[currentSectionIndex];
+    if (!activeSection) return makeInitialAttempt(test);
+    const remaining = sectionRemainingSeconds[activeSection.id] ?? activeSection.timeLimitMinutes * 60;
+    const nextRemaining = remaining - elapsedSeconds;
+    if (nextRemaining <= 0) {
+      sectionRemainingSeconds[activeSection.id] = 0;
+      submissionState = "submitted";
+    } else {
+      sectionRemainingSeconds[activeSection.id] = nextRemaining;
+    }
+    return {
+      id: resume.id,
+      testId: test.id,
+      answers: resume.answers,
+      currentSectionIndex,
+      currentQuestionIndex,
+      remainingSeconds: sectionRemainingSeconds[activeSection.id],
+      sectionRemainingSeconds,
+      submissionState,
+      startedAt: resume.startedAt,
+      lastActiveAt: new Date(now).toISOString(),
+      accumulatedActiveSeconds: accumulatedActiveSeconds + elapsedTotalSeconds,
+      ...(submissionState === "submitted" ? { submittedAt: new Date(now).toISOString() } : {}),
     };
   }
 
@@ -171,6 +246,8 @@ function makeInitialAttempt(test: TestDefinition, resume?: ResumableTestAttempt 
     sectionRemainingSeconds,
     submissionState,
     startedAt: resume.startedAt,
+    lastActiveAt: new Date(now).toISOString(),
+    accumulatedActiveSeconds: accumulatedActiveSeconds + elapsedTotalSeconds,
     ...(submissionState === "submitted" ? { submittedAt: new Date().toISOString() } : {}),
   };
 }
@@ -180,6 +257,8 @@ function runnerProgress(attempt: StudentTestAttempt): TestRunnerProgress {
     currentSectionIndex: attempt.currentSectionIndex,
     currentQuestionIndex: attempt.currentQuestionIndex,
     sectionRemainingSeconds: attempt.sectionRemainingSeconds,
+    lastActiveAt: attempt.lastActiveAt,
+    accumulatedActiveSeconds: attempt.accumulatedActiveSeconds,
   };
 }
 
@@ -219,6 +298,7 @@ export function TestRunner({
   const progressSaveQueue = useRef(Promise.resolve());
   const submissionCompleted = useRef(initialAttempt?.status === "submitted");
   const savedExpiredSections = useRef(new Set<string>());
+  const lastTimerTickAt = useRef(Date.now());
 
   useEffect(() => {
     if (!persistAttempts || attempt.submissionState !== "in_progress") return;
@@ -239,7 +319,7 @@ export function TestRunner({
         });
     }, 500);
     return () => window.clearTimeout(timeoutId);
-  }, [attempt.answers, attempt.currentQuestionIndex, attempt.currentSectionIndex, attempt.id, attempt.submissionState, persistAttempts, progressRetry, test.id]);
+  }, [attempt.answers, attempt.currentQuestionIndex, attempt.currentSectionIndex, attempt.id, attempt.lastActiveAt, attempt.sectionRemainingSeconds, attempt.submissionState, persistAttempts, progressRetry, test.id]);
 
   useEffect(() => {
     if (!persistAttempts || attempt.submissionState !== "in_progress") return;
@@ -297,63 +377,167 @@ export function TestRunner({
 
   useEffect(() => {
     if (attempt.submissionState !== "in_progress") return;
-    const timerId = window.setInterval(() => {
+    lastTimerTickAt.current = Date.now();
+    const trackingMode = test.trackingMode ?? "active_tab";
+    const expiryBehavior = getExpiryBehavior(test);
+
+    const tick = () => {
+      const now = Date.now();
+      const previousTickAt = lastTimerTickAt.current;
+      const elapsedSeconds = Math.floor((now - previousTickAt) / 1000);
+      if (trackingMode === "active_tab" && (document.hidden || !document.hasFocus())) {
+        lastTimerTickAt.current = now;
+        return;
+      }
+      if (elapsedSeconds < 1) return;
+      lastTimerTickAt.current = previousTickAt + elapsedSeconds * 1000;
+      const lastActiveAt = new Date(now).toISOString();
+
       setAttempt((current) => {
         if (current.submissionState !== "in_progress") {
           return current;
         }
-        const activeSection = test.sections[current.currentSectionIndex];
-        if (!activeSection) return current;
-        const remaining = current.sectionRemainingSeconds[activeSection.id] ?? activeSection.timeLimitMinutes * 60;
-        if (test.freezeOnTimeExpiry !== true) {
-          const nextRemaining = remaining - 1;
-          const sectionRemainingSeconds = {
-            ...current.sectionRemainingSeconds,
-            [activeSection.id]: nextRemaining,
+        let currentSectionIndex = current.currentSectionIndex;
+        let currentQuestionIndex = current.currentQuestionIndex;
+        let secondsToApply = elapsedSeconds;
+        let sectionRemainingSeconds = { ...current.sectionRemainingSeconds };
+        const accumulatedActiveSeconds = (current.accumulatedActiveSeconds ?? 0) + elapsedSeconds;
+
+        if (expiryBehavior === "overtime") {
+          const activeSection = test.sections[currentSectionIndex];
+          if (!activeSection) return current;
+          const remaining = sectionRemainingSeconds[activeSection.id] ?? activeSection.timeLimitMinutes * 60;
+          const nextRemaining = Math.max(
+            -getOvertimeCapSeconds(test, activeSection),
+            remaining - elapsedSeconds,
+          );
+          sectionRemainingSeconds[activeSection.id] = nextRemaining;
+          return {
+            ...current,
+            remainingSeconds: nextRemaining,
+            sectionRemainingSeconds,
+            lastActiveAt,
+            accumulatedActiveSeconds,
           };
-          return { ...current, remainingSeconds: nextRemaining, sectionRemainingSeconds };
         }
-        if (remaining <= 1) {
-          const sectionRemainingSeconds = {
-            ...current.sectionRemainingSeconds,
-            [activeSection.id]: 0,
-          };
-          if (speakingRecording || speakingUploadQuestionId !== null) {
-            return { ...current, remainingSeconds: 0, sectionRemainingSeconds };
-          }
-          const nextSection = test.sections[current.currentSectionIndex + 1];
-          const nextQuestionIndex = nextSection
-            ? items.findIndex((item) => item.section.id === nextSection.id)
-            : -1;
-          if (nextSection && nextQuestionIndex >= 0) {
-            const nextRemaining = sectionRemainingSeconds[nextSection.id] ?? nextSection.timeLimitMinutes * 60;
+
+        if (expiryBehavior === "auto_submit") {
+          const activeSection = test.sections[currentSectionIndex];
+          if (!activeSection) return current;
+          const remaining = sectionRemainingSeconds[activeSection.id] ?? activeSection.timeLimitMinutes * 60;
+          const nextRemaining = Math.max(0, remaining - elapsedSeconds);
+          sectionRemainingSeconds[activeSection.id] = nextRemaining;
+          if (nextRemaining === 0 && !speakingRecording && speakingUploadQuestionId === null) {
             return {
               ...current,
-              currentSectionIndex: current.currentSectionIndex + 1,
-              currentQuestionIndex: nextQuestionIndex,
+              remainingSeconds: 0,
+              sectionRemainingSeconds,
+              lastActiveAt,
+              accumulatedActiveSeconds,
+              submissionState: "submitted",
+              submittedAt: lastActiveAt,
+            };
+          }
+          return {
+            ...current,
+            remainingSeconds: nextRemaining,
+            sectionRemainingSeconds,
+            lastActiveAt,
+            accumulatedActiveSeconds,
+          };
+        }
+
+        while (currentSectionIndex < test.sections.length) {
+          const activeSection = test.sections[currentSectionIndex];
+          const remaining = sectionRemainingSeconds[activeSection.id] ?? activeSection.timeLimitMinutes * 60;
+          if (secondsToApply < remaining) {
+            const nextRemaining = remaining - secondsToApply;
+            sectionRemainingSeconds[activeSection.id] = nextRemaining;
+            return {
+              ...current,
+              currentSectionIndex,
+              currentQuestionIndex,
               sectionRemainingSeconds,
               remainingSeconds: nextRemaining,
+              lastActiveAt,
+              accumulatedActiveSeconds,
             };
+          }
+          sectionRemainingSeconds[activeSection.id] = 0;
+          secondsToApply -= remaining;
+          if (speakingRecording || speakingUploadQuestionId !== null) {
+            return {
+              ...current,
+              currentSectionIndex,
+              currentQuestionIndex,
+              sectionRemainingSeconds,
+              remainingSeconds: 0,
+              lastActiveAt,
+              accumulatedActiveSeconds,
+            };
+          }
+          const nextSection = test.sections[currentSectionIndex + 1];
+          if (nextSection) {
+            currentSectionIndex += 1;
+            const nextQuestionIndex = items.findIndex((item) => item.section.id === nextSection.id);
+            if (nextQuestionIndex >= 0) currentQuestionIndex = nextQuestionIndex;
+            if (secondsToApply === 0) {
+              return {
+                ...current,
+                currentSectionIndex,
+                currentQuestionIndex,
+                sectionRemainingSeconds,
+                remainingSeconds: sectionRemainingSeconds[nextSection.id] ?? nextSection.timeLimitMinutes * 60,
+                lastActiveAt,
+                accumulatedActiveSeconds,
+              };
+            }
+            continue;
           }
           return {
             ...current,
             remainingSeconds: 0,
             sectionRemainingSeconds,
+            lastActiveAt,
+            accumulatedActiveSeconds,
             submissionState: "submitted",
-            submittedAt: new Date().toISOString(),
+            submittedAt: lastActiveAt,
           };
         }
-        const sectionRemainingSeconds = {
-          ...current.sectionRemainingSeconds,
-          [activeSection.id]: remaining - 1,
-        };
-        return { ...current, sectionRemainingSeconds, remainingSeconds: remaining - 1 };
+        return current;
       });
-    }, 1000);
-    return () => window.clearInterval(timerId);
-  }, [attempt.submissionState, items, speakingRecording, speakingUploadQuestionId, test.freezeOnTimeExpiry, test.sections]);
+    };
+
+    const onVisibilityChange = () => {
+      const now = Date.now();
+      if (trackingMode === "active_tab") {
+        lastTimerTickAt.current = now;
+        const lastActiveAt = new Date(now).toISOString();
+        setAttempt((current) => current.submissionState === "in_progress"
+          ? { ...current, lastActiveAt }
+          : current);
+      } else if (!document.hidden) {
+        tick();
+      }
+    };
+
+    const timerId = window.setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("blur", onVisibilityChange);
+    window.addEventListener("focus", onVisibilityChange);
+    return () => {
+      window.clearInterval(timerId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("blur", onVisibilityChange);
+      window.removeEventListener("focus", onVisibilityChange);
+    };
+  }, [attempt.submissionState, items, speakingRecording, speakingUploadQuestionId, test, test.sections]);
 
   const currentItem = items[attempt.currentQuestionIndex];
+  const timerDisplaySeconds = currentItem
+    ? getDisplayedRemainingSeconds(test, currentItem.section, attempt.remainingSeconds)
+    : attempt.remainingSeconds;
+  const showSoftExpiryNotice = getExpiryBehavior(test) === "overtime" && attempt.remainingSeconds <= 0;
   const answeredCount = items.filter(({ question }) =>
     hasTestAnswer(attempt.answers[question.id]),
   ).length;
@@ -663,12 +847,16 @@ export function TestRunner({
           <div
             className={`inline-flex items-center gap-2 rounded-full border bg-surface px-3 py-2 text-xs tabular-nums ${attempt.remainingSeconds <= 0 ? "border-rose-500/30 text-rose-300" : "border-border text-stone-300"}`}
             role="timer"
-            aria-label={`${attempt.remainingSeconds <= 0 ? "Section overtime" : "Section time remaining"} ${formatTime(attempt.remainingSeconds)}`}
+            aria-label={`${attempt.remainingSeconds <= 0 ? "Section overtime" : "Section time remaining"} ${formatTime(timerDisplaySeconds)}`}
           >
             <Clock3 className={`h-3.5 w-3.5 ${attempt.remainingSeconds <= 0 ? "text-rose-300" : "text-stone-500"}`} aria-hidden="true" />
-            {formatTime(attempt.remainingSeconds)}
+            {formatTime(timerDisplaySeconds)}
           </div>
         </header>
+
+        {showSoftExpiryNotice && <p role="status" aria-live="polite" className="mt-3 rounded-md border border-amber-500/25 bg-amber-500/[0.05] px-3 py-2 text-xs leading-5 text-amber-200">
+          {test.softExpiryMessage || "Time has expired. You can continue working during overtime."}
+        </p>}
 
         {persistAttempts && <div className="mt-3 min-h-5" aria-live="polite">
           {saveError ? (
@@ -707,7 +895,11 @@ export function TestRunner({
                       <span className="flex shrink-0 flex-col items-end gap-0.5 text-[10px] text-stone-500">
                         <span>{questionCount} {questionCount === 1 ? "question" : "questions"}</span>
                         <span className={(attempt.sectionRemainingSeconds[section.id] ?? section.timeLimitMinutes * 60) <= 0 ? "text-rose-300" : ""}>
-                          {formatTime(attempt.sectionRemainingSeconds[section.id] ?? section.timeLimitMinutes * 60)}
+                          {formatTime(getDisplayedRemainingSeconds(
+                            test,
+                            section,
+                            attempt.sectionRemainingSeconds[section.id] ?? section.timeLimitMinutes * 60,
+                          ))}
                         </span>
                       </span>
                     </button>

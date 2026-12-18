@@ -111,14 +111,32 @@ function readRunnerProgress(value: unknown, definition: TestDefinition): TestRun
     && !Array.isArray(progress.sectionRemainingSeconds)
     ? progress.sectionRemainingSeconds as Record<string, unknown>
     : {};
+  const expiryBehavior = definition.expiryBehavior
+    ?? (definition.freezeOnTimeExpiry === true ? "freeze" : "overtime");
   const sectionRemainingSeconds = Object.fromEntries(definition.sections.map((section) => {
     const valueForSection = remaining[section.id];
+    const minimumRemaining = expiryBehavior === "overtime"
+      ? -Math.max(1, Math.ceil(section.timeLimitMinutes * 60 * (definition.overtimeCapRatio ?? 1 / 3)))
+      : 0;
     const valid = Number.isSafeInteger(valueForSection)
-      && (definition.freezeOnTimeExpiry !== true || (valueForSection as number) >= 0)
+      && (valueForSection as number) >= minimumRemaining
       && (valueForSection as number) <= section.timeLimitMinutes * 60;
     return [section.id, valid ? valueForSection as number : section.timeLimitMinutes * 60];
   }));
-  return { currentSectionIndex, currentQuestionIndex, sectionRemainingSeconds };
+  const lastActiveAt = progress.lastActiveAt;
+  const validLastActiveAt = typeof lastActiveAt === "string"
+    && Number.isFinite(Date.parse(lastActiveAt))
+    && Date.parse(lastActiveAt) <= Date.now() + 30_000;
+  const accumulatedActiveSeconds = progress.accumulatedActiveSeconds;
+  const validAccumulatedActiveSeconds = Number.isSafeInteger(accumulatedActiveSeconds)
+    && (accumulatedActiveSeconds as number) >= 0;
+  return {
+    currentSectionIndex,
+    currentQuestionIndex,
+    sectionRemainingSeconds,
+    ...(validLastActiveAt ? { lastActiveAt: lastActiveAt as string } : {}),
+    ...(validAccumulatedActiveSeconds ? { accumulatedActiveSeconds: accumulatedActiveSeconds as number } : {}),
+  };
 }
 
 export async function getAssignedTestWithResumeForStudent(

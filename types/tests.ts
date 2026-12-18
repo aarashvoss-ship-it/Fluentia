@@ -18,6 +18,8 @@ export type TestQuestionType =
   | "fill_in_the_blank"
   | "matching";
 export type TestSubmissionState = "not_started" | "in_progress" | "submitted";
+export type TestTrackingMode = "active_tab" | "wall_clock";
+export type TestExpiryBehavior = "overtime" | "freeze" | "auto_submit";
 
 export interface TestTimeLimits {
   totalMinutes: number;
@@ -73,6 +75,11 @@ export interface TestDefinition {
   description: string;
   timeLimits: TestTimeLimits;
   freezeOnTimeExpiry?: boolean;
+  trackingMode?: TestTrackingMode;
+  expiryBehavior?: TestExpiryBehavior;
+  overtimeCapRatio?: number;
+  clampOvertimeAtCap?: boolean;
+  softExpiryMessage?: string;
   sections: TestSection[];
 }
 
@@ -80,6 +87,8 @@ export interface TestRunnerProgress {
   currentSectionIndex: number;
   currentQuestionIndex: number;
   sectionRemainingSeconds: Record<string, number>;
+  lastActiveAt?: string;
+  accumulatedActiveSeconds?: number;
 }
 
 export interface TestAnswerAudio {
@@ -102,6 +111,8 @@ export interface ResumableTestAttempt {
   runnerState: TestRunnerProgress;
   status: "in_progress" | "submitted";
   startedAt: string;
+  lastActiveAt?: string;
+  accumulatedActiveSeconds?: number;
   submittedAt?: string;
   updatedAt: string;
 }
@@ -157,6 +168,8 @@ export interface StudentTestAttempt {
   sectionRemainingSeconds: Record<string, number>;
   submissionState: TestSubmissionState;
   startedAt?: string;
+  lastActiveAt?: string;
+  accumulatedActiveSeconds?: number;
   submittedAt?: string;
 }
 

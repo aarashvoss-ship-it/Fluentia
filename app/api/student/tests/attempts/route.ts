@@ -36,15 +36,31 @@ function validateRunnerState(value: unknown, definition: TestDefinition): TestRu
   const sectionRemainingSeconds: Record<string, number> = {};
   for (const section of definition.sections) {
     const remaining = value.sectionRemainingSeconds[section.id];
+    const expiryBehavior = definition.expiryBehavior
+      ?? (definition.freezeOnTimeExpiry === true ? "freeze" : "overtime");
+    const minimumRemaining = expiryBehavior === "overtime"
+      ? -Math.max(1, Math.ceil(section.timeLimitMinutes * 60 * (definition.overtimeCapRatio ?? 1 / 3)))
+      : 0;
     if (!Number.isSafeInteger(remaining)
-      || (definition.freezeOnTimeExpiry === true && (remaining as number) < 0)
+      || (remaining as number) < minimumRemaining
       || (remaining as number) > section.timeLimitMinutes * 60) return null;
     sectionRemainingSeconds[section.id] = remaining as number;
   }
+  const lastActiveAt = value.lastActiveAt;
+  if (lastActiveAt !== undefined
+    && (typeof lastActiveAt !== "string"
+      || !Number.isFinite(Date.parse(lastActiveAt))
+      || Date.parse(lastActiveAt) > Date.now() + 30_000)) return null;
+  const accumulatedActiveSeconds = value.accumulatedActiveSeconds;
+  if (accumulatedActiveSeconds !== undefined
+    && (!Number.isSafeInteger(accumulatedActiveSeconds)
+      || (accumulatedActiveSeconds as number) < 0)) return null;
   return {
     currentSectionIndex: sectionIndex as number,
     currentQuestionIndex: questionIndex as number,
     sectionRemainingSeconds,
+    ...(typeof lastActiveAt === "string" ? { lastActiveAt } : {}),
+    ...(typeof accumulatedActiveSeconds === "number" ? { accumulatedActiveSeconds } : {}),
   };
 }
 

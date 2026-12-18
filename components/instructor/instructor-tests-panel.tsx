@@ -21,6 +21,7 @@ import {
   Heading3,
   Heading4,
   Highlighter,
+  Info,
   Italic,
   Lightbulb,
   Link2,
@@ -165,6 +166,11 @@ function createBlankTest(): TestDefinition {
     description: "",
     timeLimits: { totalMinutes: getTestTotalMinutes(sections) },
     freezeOnTimeExpiry: false,
+    trackingMode: "active_tab",
+    expiryBehavior: "overtime",
+    overtimeCapRatio: 1 / 3,
+    clampOvertimeAtCap: true,
+    softExpiryMessage: "Time has expired. You can continue working during overtime.",
     sections,
   };
 }
@@ -179,7 +185,18 @@ function questionCount(test: TestDefinition) {
 
 function getTestDefinition(test: InstructorTestRecord): TestDefinition {
   const { assignedStudentIds: _assigned, createdAt: _createdAt, updatedAt: _updatedAt, ...definition } = test;
-  return { ...definition, freezeOnTimeExpiry: definition.freezeOnTimeExpiry === true };
+  const expiryBehavior = definition.expiryBehavior
+    ?? (definition.freezeOnTimeExpiry === true ? "freeze" : "overtime");
+  return {
+    ...definition,
+    freezeOnTimeExpiry: expiryBehavior === "freeze",
+    trackingMode: definition.trackingMode ?? "active_tab",
+    expiryBehavior,
+    overtimeCapRatio: definition.overtimeCapRatio ?? 1 / 3,
+    clampOvertimeAtCap: definition.clampOvertimeAtCap ?? true,
+    softExpiryMessage: definition.softExpiryMessage
+      ?? "Time has expired. You can continue working during overtime.",
+  };
 }
 
 function downloadJsonFile(title: string, json: string) {
@@ -1209,6 +1226,10 @@ export function InstructorTestsPanel({
 
   function renderDefinitionEditor() {
     if (!draft) return null;
+    const timerExpiryBehavior = draft.expiryBehavior
+      ?? (draft.freezeOnTimeExpiry === true ? "freeze" : "overtime");
+    const capExampleSection = draft.sections[0];
+    const capRatio = draft.overtimeCapRatio ?? 1 / 3;
     return (
       <>
         <section className="rounded-lg border border-border bg-surface p-4 sm:p-5" aria-labelledby="test-details-title">
@@ -1271,22 +1292,116 @@ export function InstructorTestsPanel({
                 className={FIELD_CLASS}
               />
             </label>
-            <label className="flex items-start gap-3 rounded-md border border-border bg-background/60 p-3 text-xs sm:col-span-2">
-              <input
-                type="checkbox"
-                checked={draft.freezeOnTimeExpiry === true}
-                onChange={(event) => setDraft((current) => current
-                  ? { ...current, freezeOnTimeExpiry: event.target.checked }
-                  : current)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-amber-500"
-              />
-              <span>
-                <span className="block font-medium text-stone-200">Freeze test when time expires</span>
-                <span className="mt-1 block leading-5 text-stone-400">
-                  When off, students can continue answering with a red timer counting into overtime.
-                </span>
-              </span>
-            </label>
+            <div className="space-y-3 rounded-md border border-border bg-background/60 p-3 sm:col-span-2">
+              <h4 className="text-xs font-semibold text-stone-200">Timer behavior</h4>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="text-xs text-stone-400">
+                  <span className="flex items-center gap-1.5">
+                    Tracking mode
+                    <span title="Active tab only pauses while this tab or app is hidden. Wall-clock time keeps running while the student is away." aria-label="Tracking mode information" className="inline-flex text-stone-500">
+                      <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  </span>
+                  <select
+                    value={draft.trackingMode ?? "active_tab"}
+                    onChange={(event) => setDraft((current) => current
+                      ? { ...current, trackingMode: event.target.value as TestDefinition["trackingMode"] }
+                      : current)}
+                    className={FIELD_CLASS}
+                  >
+                    <option value="active_tab">Active tab only</option>
+                    <option value="wall_clock">Wall-clock</option>
+                  </select>
+                </label>
+                <label className="text-xs text-stone-400">
+                  <span className="flex items-center gap-1.5">
+                    Expiry behavior
+                    <span title="Overtime keeps the student working with a red negative timer. Freeze preserves the existing section-expiry behavior. Auto-submit submits when the active section expires." aria-label="Expiry behavior information" className="inline-flex text-stone-500">
+                      <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  </span>
+                  <select
+                    value={timerExpiryBehavior}
+                    onChange={(event) => {
+                      const expiryBehavior = event.target.value as NonNullable<TestDefinition["expiryBehavior"]>;
+                      setDraft((current) => current ? {
+                        ...current,
+                        expiryBehavior,
+                        freezeOnTimeExpiry: expiryBehavior === "freeze",
+                      } : current);
+                    }}
+                    className={FIELD_CLASS}
+                  >
+                    <option value="overtime">Overtime (red negative)</option>
+                    <option value="freeze">Freeze on expiry</option>
+                    <option value="auto_submit">Auto-submit</option>
+                  </select>
+                </label>
+              </div>
+              {timerExpiryBehavior === "overtime" && <div className="space-y-3 border-t border-border pt-3">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-xs text-stone-400">
+                    <span className="flex items-center gap-1.5">
+                      Overtime cap (%)
+                      <span title="The cap is applied to each section. The default is one-third of its duration, such as 5 minutes for a 15-minute section." aria-label="Overtime cap information" className="inline-flex text-stone-500">
+                        <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                    </span>
+                    <input
+                      type="number"
+                      min="0.1"
+                      max="100"
+                      step="0.1"
+                      value={capRatio * 100}
+                      onChange={(event) => {
+                        const nextRatio = Number(event.target.value) / 100;
+                        if (!Number.isFinite(nextRatio) || nextRatio <= 0 || nextRatio > 1) return;
+                        setDraft((current) => current ? { ...current, overtimeCapRatio: nextRatio } : current);
+                      }}
+                      className={FIELD_CLASS}
+                    />
+                    {capExampleSection && <span className="mt-1 block text-[11px] text-stone-500">
+                      {Math.max(1, Math.ceil(capExampleSection.timeLimitMinutes * capRatio))} min for a {capExampleSection.timeLimitMinutes} min section
+                    </span>}
+                  </label>
+                  <label className="flex items-start gap-2.5 rounded-md border border-border px-3 py-2.5 text-xs text-stone-300">
+                    <input
+                      type="checkbox"
+                      checked={draft.clampOvertimeAtCap !== false}
+                      onChange={(event) => setDraft((current) => current
+                        ? { ...current, clampOvertimeAtCap: event.target.checked }
+                        : current)}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-amber-500"
+                    />
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-1.5 font-medium">
+                        Clamp display at cap
+                        <span title="When on, the display stays at the negative cap. When off, it returns to 00:00 and shows the soft notice after reaching the cap." aria-label="Timer display cap information" className="inline-flex text-stone-500">
+                          <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                      </span>
+                      <span className="mt-1 block leading-4 text-stone-500">Turn off to reset to 00:00 at the cap.</span>
+                    </span>
+                  </label>
+                </div>
+                <label className="block text-xs text-stone-400">
+                  <span className="flex items-center gap-1.5">
+                    Soft expiry/cap message
+                    <span title="Shown as a non-blocking notice in Overtime mode. It never locks the test or submits it." aria-label="Soft expiry message information" className="inline-flex text-stone-500">
+                      <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  </span>
+                  <input
+                    value={draft.softExpiryMessage ?? ""}
+                    maxLength={500}
+                    onChange={(event) => setDraft((current) => current
+                      ? { ...current, softExpiryMessage: event.target.value }
+                      : current)}
+                    className={FIELD_CLASS}
+                  />
+                </label>
+              </div>}
+            </div>
           </div>
         </section>
 
