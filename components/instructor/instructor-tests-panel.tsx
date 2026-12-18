@@ -262,6 +262,8 @@ export function InstructorTestsPanel({
   const [archiveNotice, setArchiveNotice] = useState<string | null>(null);
   const [jsonInput, setJsonInput] = useState("");
   const [jsonErrors, setJsonErrors] = useState<string[]>([]);
+  const [jsonImportOpen, setJsonImportOpen] = useState(false);
+  const [timerBehaviorOpen, setTimerBehaviorOpen] = useState(false);
   const [generationTrack, setGenerationTrack] = useState<TestTrack>("full");
   const [generationPanelOpen, setGenerationPanelOpen] = useState(false);
   const [generationFocusNotes, setGenerationFocusNotes] = useState("");
@@ -1293,8 +1295,18 @@ export function InstructorTestsPanel({
               />
             </label>
             <div className="space-y-3 rounded-md border border-border bg-background/60 p-3 sm:col-span-2">
-              <h4 className="text-xs font-semibold text-stone-200">Timer behavior</h4>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                aria-expanded={timerBehaviorOpen}
+                aria-controls="test-timer-behavior-fields"
+                onClick={() => setTimerBehaviorOpen((open) => !open)}
+                className="flex w-full items-center justify-between gap-3 text-left text-xs font-semibold text-stone-200"
+              >
+                Timer behavior
+                <ChevronDown className={`h-4 w-4 shrink-0 text-stone-500 transition-transform duration-200 ${timerBehaviorOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+              </button>
+              <div id="test-timer-behavior-fields" hidden={!timerBehaviorOpen} className="space-y-3">
+                <div className="grid gap-3 sm:grid-cols-2">
                 <label className="text-xs text-stone-400">
                   <span className="flex items-center gap-1.5">
                     Tracking mode
@@ -1338,7 +1350,7 @@ export function InstructorTestsPanel({
                   </select>
                 </label>
               </div>
-              {timerExpiryBehavior === "overtime" && <div className="space-y-3 border-t border-border pt-3">
+                {timerExpiryBehavior === "overtime" && <div className="space-y-3 border-t border-border pt-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="text-xs text-stone-400">
                     <span className="flex items-center gap-1.5">
@@ -1400,7 +1412,8 @@ export function InstructorTestsPanel({
                     className={FIELD_CLASS}
                   />
                 </label>
-              </div>}
+                </div>}
+              </div>
             </div>
           </div>
         </section>
@@ -2298,14 +2311,24 @@ export function InstructorTestsPanel({
               </details>
             )}
             <section className="rounded-lg border border-border bg-surface p-4 sm:p-5" aria-labelledby="json-import-title">
-              <div className="flex items-center gap-2">
-                <FileJson2 className="h-4 w-4 text-amber-300" aria-hidden="true" />
-                <h3 id="json-import-title" className="text-sm font-semibold text-stone-100">Load from JSON</h3>
-              </div>
-              <p className="mt-1 text-xs leading-5 text-stone-500">
+              <button
+                type="button"
+                aria-expanded={jsonImportOpen}
+                aria-controls="json-import-fields"
+                onClick={() => setJsonImportOpen((open) => !open)}
+                className="flex w-full items-center justify-between gap-3 text-left"
+              >
+                <span className="flex items-center gap-2">
+                  <FileJson2 className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                  <span id="json-import-title" className="text-sm font-semibold text-stone-100">Load from JSON</span>
+                </span>
+                <ChevronDown className={`h-4 w-4 shrink-0 text-stone-500 transition-transform duration-200 ${jsonImportOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+              </button>
+              <div id="json-import-fields" hidden={!jsonImportOpen}>
+                <p className="mt-1 text-xs leading-5 text-stone-500">
                 Add a timeLimitMinutes value to each section. The total is calculated from those section limits.
-              </p>
-              <textarea
+                </p>
+                <textarea
                 rows={7}
                 value={jsonInput}
                 onChange={(event) => {
@@ -2314,18 +2337,19 @@ export function InstructorTestsPanel({
                 }}
                 placeholder={'{\n  "examFamily": "ielts",\n  "track": "full",\n  "title": "Sample test",\n  "description": "A complete practice test",\n  "timeLimits": { "totalMinutes": 60 },\n  "sections": [{\n    "id": "reading",\n    "skill": "reading",\n    "title": "Reading",\n    "timeLimitMinutes": 60,\n    "groups": [{\n      "id": "reading-group-1",\n      "title": "Short passage",\n      "instructions": "Read the passage and answer the questions.",\n      "passage": { "title": "A short text", "body": "Passage text goes here." },\n      "matchingOptions": ["Heading A", "Heading B"],\n      "questions": [\n        { "id": "reading-q1", "type": "true_false_not_given", "prompt": "The text supports this statement.", "correctAnswer": "True" },\n        { "id": "reading-q2", "type": "fill_in_the_blank", "prompt": "The main idea is ____.", "correctAnswer": "shared access" },\n        { "id": "reading-q3", "type": "matching", "prompt": "Match this heading.", "correctAnswer": "Heading A" }\n      ]\n    }]\n  }]\n}'}
                 className={`${FIELD_CLASS} mt-3 font-mono text-xs`}
-              />
-              {jsonErrors.length > 0 && (
+                />
+                {jsonErrors.length > 0 && (
                 <div role="alert" className="mt-3 text-xs text-rose-300">
                   <p className="font-medium">{jsonInput.trim() ? "JSON validation feedback" : "Test definition issues"}</p>
                   <ul className="mt-1 space-y-1">
                     {jsonErrors.map((message, index) => <li key={`${message}-${index}`}>{message}</li>)}
                   </ul>
                 </div>
-              )}
-              <button type="button" onClick={loadJsonDefinition} disabled={!jsonInput.trim()} className="mt-3 rounded-md border border-amber-500/30 px-3 py-2 text-xs font-medium text-amber-200 transition hover:bg-amber-500/10 disabled:opacity-50">
-                Validate and load JSON
-              </button>
+                )}
+                <button type="button" onClick={loadJsonDefinition} disabled={!jsonInput.trim()} className="mt-3 rounded-md border border-amber-500/30 px-3 py-2 text-xs font-medium text-amber-200 transition hover:bg-amber-500/10 disabled:opacity-50">
+                  Validate and load JSON
+                </button>
+              </div>
             </section>
             {renderDefinitionEditor()}
           </>
