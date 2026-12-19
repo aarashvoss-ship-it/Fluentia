@@ -56,6 +56,7 @@ import type {
 } from "@/types/tests";
 import { getDefaultSectionMinutes, getTestTotalMinutes } from "@/types/tests";
 import type { StudentUser } from "@/lib/users";
+import { downloadBuilderJson, formatBuilderJson, serializeTestDefinition } from "@/lib/builder-json-export";
 
 interface InstructorTestsPanelProps {
   students: StudentUser[];
@@ -263,6 +264,7 @@ export function InstructorTestsPanel({
   const [jsonInput, setJsonInput] = useState("");
   const [jsonErrors, setJsonErrors] = useState<string[]>([]);
   const [jsonImportOpen, setJsonImportOpen] = useState(false);
+  const [testJsonCopied, setTestJsonCopied] = useState(false);
   const [timerBehaviorOpen, setTimerBehaviorOpen] = useState(false);
   const [generationTrack, setGenerationTrack] = useState<TestTrack>("full");
   const [generationPanelOpen, setGenerationPanelOpen] = useState(false);
@@ -884,6 +886,29 @@ export function InstructorTestsPanel({
     }));
     setJsonInput("");
     setNotice("JSON definition validated and loaded. Review it in the editor before saving.");
+  }
+
+  async function copyTestJson() {
+    if (!draft) return;
+    try {
+      await navigator.clipboard.writeText(formatBuilderJson(serializeTestDefinition(draft)));
+      setTestJsonCopied(true);
+      setError(null);
+      window.setTimeout(() => setTestJsonCopied(false), 1800);
+    } catch (copyError) {
+      setTestJsonCopied(false);
+      setError(getErrorMessage(copyError, "Unable to copy the test JSON."));
+    }
+  }
+
+  function downloadTestJson() {
+    if (!draft) return;
+    try {
+      downloadBuilderJson(draft.title, serializeTestDefinition(draft));
+      setError(null);
+    } catch (downloadError) {
+      setError(getErrorMessage(downloadError, "Unable to download the test JSON."));
+    }
   }
 
   async function saveTest() {
@@ -2349,6 +2374,27 @@ export function InstructorTestsPanel({
                 <button type="button" onClick={loadJsonDefinition} disabled={!jsonInput.trim()} className="mt-3 rounded-md border border-amber-500/30 px-3 py-2 text-xs font-medium text-amber-200 transition hover:bg-amber-500/10 disabled:opacity-50">
                   Validate and load JSON
                 </button>
+                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
+                  <button
+                    type="button"
+                    onClick={downloadTestJson}
+                    disabled={!draft || saving || Object.values(audioUploads).some(Boolean)}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-medium text-stone-200 transition hover:bg-border/60 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    Export JSON
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void copyTestJson()}
+                    disabled={!draft || saving || Object.values(audioUploads).some(Boolean)}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-medium text-stone-200 transition hover:bg-border/60 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    Copy JSON
+                  </button>
+                  {testJsonCopied && <span role="status" className="text-xs text-emerald-300">Copied!</span>}
+                </div>
               </div>
             </section>
             {renderDefinitionEditor()}

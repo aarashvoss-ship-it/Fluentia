@@ -3,7 +3,7 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Editor } from "@tiptap/core";
-import { Archive, ArchiveRestore, Check, ChevronDown, ChevronRight, Eye, EyeOff, FileJson2, FileText, Folder, Grid3X3, GripVertical, Image, List, MoreVertical, MoveDown, MoveUp, Pencil, Plus, Search, Trash2, X, Lightbulb, UploadCloud } from "lucide-react";
+import { Archive, ArchiveRestore, Check, ChevronDown, ChevronRight, Copy, Download, Eye, EyeOff, FileJson2, FileText, Folder, Grid3X3, GripVertical, Image, List, MoreVertical, MoveDown, MoveUp, Pencil, Plus, Search, Trash2, X, Lightbulb, UploadCloud } from "lucide-react";
 import { deleteAsset, uploadAsset } from "@/services/asset-service";
 import { LessonBuilderSidebar, LessonTailorEditor } from "@/components/instructor/lesson-tailor-editor";
 import { InstructorBannerManager, type BannerPosition } from "@/components/instructor/banner-manager";
@@ -61,6 +61,7 @@ import { LessonAssignmentResourceDialog, type LessonAssignmentCustomResourceDraf
 import type { MainCategory, ResourceAsset, ResourceAssetInput, SubCategory } from "@/types/resource-hub";
 import { createLessonTrack, getLessonTracks, updateLessonTrack, type LessonTrack } from "@/lib/lesson-tracks";
 import { buildRichModuleLessonInput, getRichModuleDraft } from "@/lib/rich-module-draft";
+import { downloadBuilderJson, formatBuilderJson, serializeLessonDefinition } from "@/lib/builder-json-export";
 
 interface InstructorWorkstationProps {
   instructorId: string;
@@ -1135,6 +1136,8 @@ export default function InstructorWorkstationPage({
   const [lessonJsonInput, setLessonJsonInput] = useState("");
   const [lessonJsonErrors, setLessonJsonErrors] = useState<string[]>([]);
   const [lessonJsonStatus, setLessonJsonStatus] = useState<string | null>(null);
+  const [lessonExportError, setLessonExportError] = useState<string | null>(null);
+  const [lessonJsonCopied, setLessonJsonCopied] = useState(false);
   const [lessonToolbarTarget, setLessonToolbarTarget] = useState<{ editor: Editor; label: string } | null>(null);
   const [activeLessonIconTarget, setActiveLessonIconTarget] = useState<LessonBuilderIconTarget | null>(null);
   const handleLessonEditorFocus = useCallback((editor: Editor, label: string) => {
@@ -2379,6 +2382,64 @@ export default function InstructorWorkstationPage({
     setPublishStatus(null);
     setValidationErrors({});
     setLessonJsonStatus("JSON validated and loaded. Review the lesson before saving or publishing.");
+  };
+
+  const buildLessonExportPayload = () => {
+    const title = newLesson.title.trim() || "Untitled Lesson";
+    const slug = newLesson.slug.trim().toLowerCase() || createSlug(title);
+    const moduleNumber = Number(newLesson.moduleNumber) || 1;
+    const tags = { ...newLesson.tags, custom: parseCustomLessonTags(newLesson.customTagsText) };
+    const content = serializeLessonDefinition({
+      ...workstationState.content,
+      slug,
+      title,
+      subtitle: newLesson.subtitle,
+      moduleNumber,
+      level: normalizeCefrLevel(newLesson.level),
+      tags,
+      domain: tags.domain,
+      skill_focus: tags.skill_focus,
+      practice_type: tags.practice_type,
+      coverImage: workstationState.bannerUrl,
+      bannerUrl: workstationState.bannerUrl,
+      bannerPosition: workstationState.bannerPosition,
+      bannerDimness: workstationState.bannerDimness,
+      sidebarBlocks: sidebarBlocksByStep,
+      instructorGuidance: newLesson.instructorGuidance,
+      lessonResources,
+    });
+
+    return {
+      title,
+      slug,
+      subtitle: newLesson.subtitle,
+      instructorGuidance: newLesson.instructorGuidance,
+      moduleNumber,
+      level: normalizeCefrLevel(newLesson.level),
+      tags,
+      content,
+    };
+  };
+
+  const copyLessonJson = async () => {
+    try {
+      await navigator.clipboard.writeText(formatBuilderJson(buildLessonExportPayload()));
+      setLessonJsonCopied(true);
+      setLessonExportError(null);
+      window.setTimeout(() => setLessonJsonCopied(false), 1800);
+    } catch (error) {
+      setLessonJsonCopied(false);
+      setLessonExportError(error instanceof Error ? error.message : "Unable to copy the lesson JSON.");
+    }
+  };
+
+  const downloadLessonJson = () => {
+    try {
+      downloadBuilderJson(newLesson.title, buildLessonExportPayload());
+      setLessonExportError(null);
+    } catch (error) {
+      setLessonExportError(error instanceof Error ? error.message : "Unable to download the lesson JSON.");
+    }
   };
 
   const handleImportRichModuleDraft = async () => {
@@ -6406,6 +6467,28 @@ export default function InstructorWorkstationPage({
               >
                 Validate and load JSON
               </button>
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
+                <button
+                  type="button"
+                  onClick={downloadLessonJson}
+                  disabled={!newLesson.title.trim() || saveIndicator === "saving" || isPublishing}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-medium text-stone-200 transition hover:bg-border/60 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  Export JSON
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void copyLessonJson()}
+                  disabled={!newLesson.title.trim() || saveIndicator === "saving" || isPublishing}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-medium text-stone-200 transition hover:bg-border/60 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  Copy JSON
+                </button>
+                {lessonJsonCopied && <span role="status" className="text-xs text-emerald-300">Copied!</span>}
+              </div>
+              {lessonExportError && <p role="alert" className="mt-2 text-xs text-red-300">{lessonExportError}</p>}
             </details>
             <div className="grid gap-3">
               <label className="block text-xs text-stone-400">Lesson Title

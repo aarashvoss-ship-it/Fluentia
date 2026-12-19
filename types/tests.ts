@@ -38,6 +38,9 @@ export interface TestQuestion {
   type: TestQuestionType;
   prompt: string;
   responseMode?: string;
+  deliveryMode?: string;
+  audioUrl?: string;
+  transcript?: string;
   options?: string[];
   correctAnswer?: string;
   placeholder?: string;
@@ -49,6 +52,10 @@ export interface TestQuestionGroup {
   icon?: string;
   title: string;
   instructions: string;
+  responseMode?: string;
+  deliveryMode?: string;
+  audioUrl?: string;
+  transcript?: string;
   matchingOptions?: string[];
   passage?: {
     title: string;
