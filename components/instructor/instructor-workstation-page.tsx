@@ -62,6 +62,7 @@ import type { MainCategory, ResourceAsset, ResourceAssetInput, SubCategory } fro
 import { createLessonTrack, getLessonTracks, updateLessonTrack, type LessonTrack } from "@/lib/lesson-tracks";
 import { buildRichModuleLessonInput, getRichModuleDraft } from "@/lib/rich-module-draft";
 import { downloadBuilderJson, formatBuilderJson, serializeLessonDefinition } from "@/lib/builder-json-export";
+import { formatJsonFileSize, readBuilderJsonFile } from "@/lib/json-file-import";
 
 interface InstructorWorkstationProps {
   instructorId: string;
@@ -1136,6 +1137,9 @@ export default function InstructorWorkstationPage({
   const [lessonJsonInput, setLessonJsonInput] = useState("");
   const [lessonJsonErrors, setLessonJsonErrors] = useState<string[]>([]);
   const [lessonJsonStatus, setLessonJsonStatus] = useState<string | null>(null);
+  const lessonJsonFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [selectedLessonJsonFile, setSelectedLessonJsonFile] = useState<{ name: string; size: number } | null>(null);
+  const [isReadingLessonJson, setIsReadingLessonJson] = useState(false);
   const [lessonExportError, setLessonExportError] = useState<string | null>(null);
   const [lessonJsonCopied, setLessonJsonCopied] = useState(false);
   const [lessonToolbarTarget, setLessonToolbarTarget] = useState<{ editor: Editor; label: string } | null>(null);
@@ -2142,13 +2146,13 @@ export default function InstructorWorkstationPage({
     setActiveTab("builder");
   };
 
-  const loadLessonBuilderJson = () => {
+  const loadLessonBuilderJson = (jsonText = lessonJsonInput, validateOnly = false) => {
     setLessonJsonErrors([]);
     setLessonJsonStatus(null);
 
     let parsed: unknown;
     try {
-      parsed = JSON.parse(lessonJsonInput);
+      parsed = JSON.parse(jsonText);
     } catch (error) {
       const message = error instanceof Error ? error.message : "The JSON could not be parsed.";
       setLessonJsonErrors([`Invalid JSON: ${message}`]);
@@ -2278,6 +2282,10 @@ export default function InstructorWorkstationPage({
       setLessonJsonErrors(errors);
       return;
     }
+    if (validateOnly) {
+      setLessonJsonStatus("File validated. Review the JSON, then choose Validate and load JSON.");
+      return;
+    }
 
     const content = {
       ...contentSource,
@@ -2382,6 +2390,27 @@ export default function InstructorWorkstationPage({
     setPublishStatus(null);
     setValidationErrors({});
     setLessonJsonStatus("JSON validated and loaded. Review the lesson before saving or publishing.");
+  };
+
+  const handleLessonJsonFileUpload = async (file: File) => {
+    setSelectedLessonJsonFile({ name: file.name, size: file.size });
+    setLessonJsonInput("");
+    setLessonJsonErrors([]);
+    setLessonJsonStatus(null);
+    setIsReadingLessonJson(true);
+    try {
+      const { text, error } = await readBuilderJsonFile(file);
+      setLessonJsonInput(text);
+      if (error) {
+        setLessonJsonErrors([error]);
+        return;
+      }
+      loadLessonBuilderJson(text, true);
+    } catch (error) {
+      setLessonJsonErrors([error instanceof Error ? error.message : "Unable to read the selected JSON file."]);
+    } finally {
+      setIsReadingLessonJson(false);
+    }
   };
 
   const buildLessonExportPayload = () => {
@@ -6436,6 +6465,43 @@ export default function InstructorWorkstationPage({
               <p className="mt-2 text-xs leading-5 text-stone-400">
                 Load lesson details, stage content, and sidebar blocks into this editor. Review the draft before saving or publishing.
               </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <input
+                  ref={lessonJsonFileInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  className="hidden"
+                  aria-label="Upload lesson JSON file"
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+                    if (file) void handleLessonJsonFileUpload(file);
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => lessonJsonFileInputRef.current?.click()}
+                  disabled={isReadingLessonJson || saveIndicator === "saving" || isPublishing}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-medium text-stone-200 transition hover:bg-border/60 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />
+                  {isReadingLessonJson ? "Reading JSON..." : "Upload JSON"}
+                </button>
+                {selectedLessonJsonFile && (
+                  <span className="inline-flex items-center gap-1.5 text-xs text-stone-400">
+                    <span>{selectedLessonJsonFile.name} ({formatJsonFileSize(selectedLessonJsonFile.size)})</span>
+                    <button
+                      type="button"
+                      aria-label="Clear selected lesson JSON file"
+                      disabled={isReadingLessonJson}
+                      onClick={() => setSelectedLessonJsonFile(null)}
+                      className="rounded p-0.5 text-stone-500 transition hover:text-stone-100 disabled:opacity-50"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </span>
+                )}
+              </div>
               <textarea
                 rows={7}
                 value={lessonJsonInput}
@@ -6461,7 +6527,7 @@ export default function InstructorWorkstationPage({
               )}
               <button
                 type="button"
-                onClick={loadLessonBuilderJson}
+                onClick={() => loadLessonBuilderJson()}
                 disabled={!lessonJsonInput.trim() || saveIndicator === "saving" || isPublishing}
                 className="mt-3 rounded-md border border-amber-500/30 px-3 py-2 text-xs font-medium text-amber-200 transition hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-50"
               >

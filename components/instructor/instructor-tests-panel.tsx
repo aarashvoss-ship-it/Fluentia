@@ -57,6 +57,7 @@ import type {
 import { getDefaultSectionMinutes, getTestTotalMinutes } from "@/types/tests";
 import type { StudentUser } from "@/lib/users";
 import { downloadBuilderJson, formatBuilderJson, serializeTestDefinition } from "@/lib/builder-json-export";
+import { formatJsonFileSize, readBuilderJsonFile } from "@/lib/json-file-import";
 
 interface InstructorTestsPanelProps {
   students: StudentUser[];
@@ -264,6 +265,9 @@ export function InstructorTestsPanel({
   const [jsonInput, setJsonInput] = useState("");
   const [jsonErrors, setJsonErrors] = useState<string[]>([]);
   const [jsonImportOpen, setJsonImportOpen] = useState(false);
+  const testJsonFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [selectedTestJsonFile, setSelectedTestJsonFile] = useState<{ name: string; size: number } | null>(null);
+  const [isReadingTestJson, setIsReadingTestJson] = useState(false);
   const [testJsonCopied, setTestJsonCopied] = useState(false);
   const [timerBehaviorOpen, setTimerBehaviorOpen] = useState(false);
   const [generationTrack, setGenerationTrack] = useState<TestTrack>("full");
@@ -886,6 +890,42 @@ export function InstructorTestsPanel({
     }));
     setJsonInput("");
     setNotice("JSON definition validated and loaded. Review it in the editor before saving.");
+  }
+
+  async function handleTestJsonFileUpload(file: File) {
+    setSelectedTestJsonFile({ name: file.name, size: file.size });
+    setJsonInput("");
+    setJsonErrors([]);
+    setNotice(null);
+    setIsReadingTestJson(true);
+    try {
+      const { text, error } = await readBuilderJsonFile(file);
+      setJsonInput(text);
+      if (error) {
+        setJsonErrors([error]);
+        return;
+      }
+      let value: unknown;
+      try {
+        value = JSON.parse(text);
+      } catch (parseError) {
+        setJsonErrors([
+          `JSON syntax error: ${getErrorMessage(parseError, "Check commas, quotes, and brackets.")}`,
+        ]);
+        return;
+      }
+
+      const validation = validateTestDefinition(value);
+      if (!validation.valid) {
+        setJsonErrors(validation.errors);
+        return;
+      }
+      setNotice("File loaded and validated. Review the JSON, then choose Validate and load JSON.");
+    } catch (readError) {
+      setJsonErrors([getErrorMessage(readError, "Unable to read the selected JSON file.")]);
+    } finally {
+      setIsReadingTestJson(false);
+    }
   }
 
   async function copyTestJson() {
@@ -2353,6 +2393,43 @@ export function InstructorTestsPanel({
                 <p className="mt-1 text-xs leading-5 text-stone-500">
                 Add a timeLimitMinutes value to each section. The total is calculated from those section limits.
                 </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <input
+                    ref={testJsonFileInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    className="hidden"
+                    aria-label="Upload test JSON file"
+                    onChange={(event) => {
+                      const file = event.currentTarget.files?.[0];
+                      event.currentTarget.value = "";
+                      if (file) void handleTestJsonFileUpload(file);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => testJsonFileInputRef.current?.click()}
+                    disabled={isReadingTestJson || saving}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-medium text-stone-200 transition hover:bg-border/60 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />
+                    {isReadingTestJson ? "Reading JSON..." : "Upload JSON"}
+                  </button>
+                  {selectedTestJsonFile && (
+                    <span className="inline-flex items-center gap-1.5 text-xs text-stone-400">
+                      <span>{selectedTestJsonFile.name} ({formatJsonFileSize(selectedTestJsonFile.size)})</span>
+                      <button
+                        type="button"
+                        aria-label="Clear selected test JSON file"
+                        disabled={isReadingTestJson}
+                        onClick={() => setSelectedTestJsonFile(null)}
+                        className="rounded p-0.5 text-stone-500 transition hover:text-stone-100 disabled:opacity-50"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </span>
+                  )}
+                </div>
                 <textarea
                 rows={7}
                 value={jsonInput}
