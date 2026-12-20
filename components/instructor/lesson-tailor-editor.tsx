@@ -1167,7 +1167,7 @@ export function LessonTailorEditor({
                               kind="audio"
                               value={block.modelAudioUrl || ""}
                               onChange={(modelAudioUrl) => updateDynamicBlockById(step, block.id, { modelAudioUrl, modelAudioEnabled: true })}
-                              label="Model audio"
+                              label="Question audio"
                               urlLabel="Model Audio"
                             />
                           </div>
