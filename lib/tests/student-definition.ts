@@ -1,3 +1,57 @@
+import type { TestAudioPrompt, TestDefinition } from "@/types/tests";
+
+function mergeAudioPrompt(
+  snapshot: TestAudioPrompt | undefined,
+  latest: TestAudioPrompt | undefined,
+): TestAudioPrompt | undefined {
+  const latestAudioUrl = latest?.audioUrl?.trim();
+  if (!latestAudioUrl) return snapshot;
+  if (!latest) return snapshot;
+  if (!snapshot) return { ...latest, audioUrl: latestAudioUrl };
+  if (snapshot.audioUrl?.trim()) return snapshot;
+  return { ...snapshot, audioUrl: latestAudioUrl };
+}
+
+export function mergeMissingTestAudioUrls(
+  snapshot: TestDefinition,
+  latest: TestDefinition,
+): TestDefinition {
+  return {
+    ...snapshot,
+    sections: snapshot.sections.map((section) => {
+      const latestSection = latest.sections.find((candidate) => candidate.id === section.id);
+      if (!latestSection) return section;
+      return {
+        ...section,
+        groups: section.groups.map((group) => {
+          const latestGroup = latestSection.groups.find((candidate) => candidate.id === group.id);
+          if (!latestGroup) return group;
+          const audioPrompt = mergeAudioPrompt(group.audioPrompt, latestGroup.audioPrompt);
+          return {
+            ...group,
+            ...(audioPrompt ? { audioPrompt } : {}),
+            questions: group.questions.map((question) => {
+              const latestQuestion = latestGroup.questions.find((candidate) => candidate.id === question.id);
+              if (!latestQuestion) return question;
+              const questionAudioPrompt = mergeAudioPrompt(
+                question.audioPrompt,
+                latestQuestion.audioPrompt,
+              );
+              return {
+                ...question,
+                ...(questionAudioPrompt ? { audioPrompt: questionAudioPrompt } : {}),
+                ...(!question.audioUrl?.trim() && latestQuestion.audioUrl?.trim()
+                  ? { audioUrl: latestQuestion.audioUrl.trim() }
+                  : {}),
+              };
+            }),
+          };
+        }),
+      };
+    }),
+  };
+}
+
 export function stripTestDefinitionForStudent(value: unknown, revealTranscript = false): unknown {
   if (Array.isArray(value)) return value.map((item) => stripTestDefinitionForStudent(item, revealTranscript));
   if (!value || typeof value !== "object") return value;

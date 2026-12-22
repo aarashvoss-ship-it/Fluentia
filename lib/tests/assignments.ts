@@ -1,7 +1,7 @@
 import { getPostgresPool, initializeDatabase } from "@/lib/db";
 import { parseTestAnswers } from "@/lib/tests/answers";
 import { validateTestDefinition } from "@/lib/tests/validation";
-import { stripTestDefinitionForStudent } from "@/lib/tests/student-definition";
+import { mergeMissingTestAudioUrls, stripTestDefinitionForStudent } from "@/lib/tests/student-definition";
 import type { AssignedTestSummary, ResumableTestAttempt, TestDefinition, TestRunnerProgress } from "@/types/tests";
 
 interface AssignedTestRow {
@@ -171,7 +171,11 @@ export async function getAssignedTestWithResumeForStudent(
   const row = result.rows[0];
   if (!row) return null;
   const isSubmitted = row.latest_attempt_status === "submitted";
-  const test = getStudentSafeTestDefinition(row.attempt_definition_snapshot ?? row.definition, isSubmitted);
+  const snapshot = row.attempt_definition_snapshot ?? row.definition;
+  const definition = !isSubmitted
+    ? mergeMissingTestAudioUrls(readDefinition(snapshot), readDefinition(row.definition))
+    : snapshot;
+  const test = getStudentSafeTestDefinition(definition, isSubmitted);
   if (!row.latest_attempt_id || (row.latest_attempt_status !== "in_progress" && !isSubmitted)) {
     return { test, attempt: null };
   }
