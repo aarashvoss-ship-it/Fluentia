@@ -51,6 +51,9 @@ function serializeAudioPrompt(value: TestQuestion["audioPrompt"] | TestQuestionG
     ...(value.audioUrl !== undefined ? { audioUrl: value.audioUrl } : {}),
     ...(value.sampleDescription !== undefined ? { sampleDescription: value.sampleDescription } : {}),
     ...(value.transcript !== undefined ? { transcript: value.transcript } : {}),
+    ...(value.allowStudentTranscript !== undefined
+      ? { allowStudentTranscript: value.allowStudentTranscript }
+      : {}),
   };
 }
 

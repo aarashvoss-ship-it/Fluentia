@@ -31,6 +31,7 @@ export interface TestAudioPrompt {
   audioUrl?: string;
   sampleDescription?: string;
   transcript?: string;
+  allowStudentTranscript?: boolean;
 }
 
 export interface TestQuestion {

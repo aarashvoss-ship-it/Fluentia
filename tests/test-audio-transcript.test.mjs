@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { serializeTestDefinition } from "../lib/builder-json-export.ts";
 import { mergeMissingTestAudioUrls, stripTestDefinitionForStudent } from "../lib/tests/student-definition.ts";
 import { IELTS_TESTS } from "../types/tests.ts";
 
@@ -29,6 +30,39 @@ test("student definitions expose examiner transcripts while withholding listenin
   const submitted = stripTestDefinitionForStudent(definition, true);
   assert.equal(submitted.sections[0].groups[0].audioPrompt?.transcript, "  The caller books a tour.  ");
   assert.equal(submitted.sections[0].groups[0].questions[0].correctAnswer, undefined);
+
+  const lockedDefinition = structuredClone(definition);
+  lockedDefinition.sections[0].groups[0].questions[0].audioPrompt.allowStudentTranscript = false;
+  for (const studentDefinition of [
+    stripTestDefinitionForStudent(lockedDefinition),
+    stripTestDefinitionForStudent(lockedDefinition, true),
+  ]) {
+    assert.equal(
+      studentDefinition.sections[0].groups[0].questions[0].audioPrompt.transcript,
+      undefined,
+    );
+    assert.equal(
+      studentDefinition.sections[0].groups[0].questions[0].audioPrompt.allowStudentTranscript,
+      false,
+    );
+  }
+});
+
+test("test JSON export retains the transcript permission setting", () => {
+  const definition = structuredClone(IELTS_TESTS[0]);
+  const question = definition.sections[0].groups[0].questions[0];
+  question.audioPrompt = {
+    title: "Examiner prompt",
+    instructions: "Listen, then answer.",
+    transcript: "Describe a memorable journey.",
+    allowStudentTranscript: false,
+  };
+
+  const exported = serializeTestDefinition(definition);
+  assert.equal(
+    exported.sections[0].groups[0].questions[0].audioPrompt.allowStudentTranscript,
+    false,
+  );
 });
 
 test("resumed student definitions receive newly added audio URLs without replacing their snapshot content", () => {

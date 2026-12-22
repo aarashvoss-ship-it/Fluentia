@@ -91,6 +91,9 @@ function parseAudioPrompt(
   }
   const title = requiredText(value.title, `${path}.title`, errors);
   const instructions = requiredText(value.instructions, `${path}.instructions`, errors);
+  if (value.allowStudentTranscript !== undefined && typeof value.allowStudentTranscript !== "boolean") {
+    errors.push(`${path}.allowStudentTranscript must be a boolean.`);
+  }
   const optionalFields: Partial<TestAudioPrompt> = {};
   for (const field of ["audioUrl", "sampleDescription", "transcript"] as const) {
     if (value[field] !== undefined && typeof value[field] !== "string") {

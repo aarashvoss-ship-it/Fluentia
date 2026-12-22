@@ -1034,7 +1034,8 @@ export function TestRunner({
                       Sample prompt only — no examiner audio is available for this question.
                     </p>
                   )}
-                  {currentItem.question.audioPrompt?.transcript?.trim() && (
+                  {currentItem.question.audioPrompt?.allowStudentTranscript !== false
+                    && currentItem.question.audioPrompt?.transcript?.trim() && (
                     <details className="mt-3 border-t border-border pt-3">
                       <summary className="cursor-pointer text-xs text-amber-300 transition hover:text-amber-200">
                         Show transcript

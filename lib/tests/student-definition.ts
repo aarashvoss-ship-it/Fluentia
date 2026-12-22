@@ -55,11 +55,11 @@ export function mergeMissingTestAudioUrls(
 function stripTestDefinitionValue(
   value: unknown,
   revealTranscript: boolean,
-  allowAudioPromptTranscript: boolean,
+  audioPromptTranscriptPolicy: "allow" | "lock" | undefined,
 ): unknown {
   if (Array.isArray(value)) {
     return value.map((item) =>
-      stripTestDefinitionValue(item, revealTranscript, allowAudioPromptTranscript),
+      stripTestDefinitionValue(item, revealTranscript, audioPromptTranscriptPolicy),
     );
   }
   if (!value || typeof value !== "object") return value;
@@ -70,7 +70,18 @@ function stripTestDefinitionValue(
   return Object.fromEntries(
     Object.entries(record).flatMap(([key, child]) => {
       const normalizedKey = key.toLowerCase().replace(/[_-]/g, "");
-      if (!revealTranscript && !allowAudioPromptTranscript && normalizedKey === "transcript") return [];
+      const questionAudioPrompt = isQuestion
+        && normalizedKey === "audioprompt"
+        && child !== null
+        && typeof child === "object"
+        && !Array.isArray(child)
+        ? child as Record<string, unknown>
+        : undefined;
+      if (
+        normalizedKey === "transcript"
+        && (audioPromptTranscriptPolicy === "lock"
+          || (!revealTranscript && audioPromptTranscriptPolicy !== "allow"))
+      ) return [];
       if ([
         "answer",
         "answerkey",
@@ -90,7 +101,11 @@ function stripTestDefinitionValue(
         stripTestDefinitionValue(
           child,
           revealTranscript,
-          isQuestion && normalizedKey === "audioprompt",
+          questionAudioPrompt
+            ? questionAudioPrompt.allowStudentTranscript === false
+              ? "lock"
+              : "allow"
+            : undefined,
         ),
       ]];
     }),
@@ -98,5 +113,5 @@ function stripTestDefinitionValue(
 }
 
 export function stripTestDefinitionForStudent(value: unknown, revealTranscript = false): unknown {
-  return stripTestDefinitionValue(value, revealTranscript, false);
+  return stripTestDefinitionValue(value, revealTranscript, undefined);
 }

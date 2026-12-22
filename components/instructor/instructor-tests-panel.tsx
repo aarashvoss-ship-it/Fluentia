@@ -1911,6 +1911,20 @@ export function InstructorTestsPanel({
                                       ariaLabel={`Examiner audio transcript for question ${questionIndex + 1}`}
                                     />
                                   </label>
+                                  <label className="flex items-center gap-2 text-xs text-stone-400">
+                                    <input
+                                      type="checkbox"
+                                      checked={question.audioPrompt.allowStudentTranscript !== false}
+                                      onChange={(event) => updateQuestion(section.id, group.id, question.id, {
+                                        audioPrompt: {
+                                          ...question.audioPrompt!,
+                                          allowStudentTranscript: event.target.checked,
+                                        },
+                                      })}
+                                      className="accent-amber-400"
+                                    />
+                                    Allow student transcript
+                                  </label>
                                 </div>
                               )}
                             </div>

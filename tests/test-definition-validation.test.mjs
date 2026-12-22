@@ -123,6 +123,7 @@ test("preserves extra metadata and empty or manual audio URLs", () => {
                   instructions: "Listen to the examiner.",
                   audioUrl: "https://example.test/question.mp3",
                   transcript: "Please describe the photograph.",
+                  allowStudentTranscript: false,
                 },
               },
             ],
@@ -147,8 +148,19 @@ test("preserves extra metadata and empty or manual audio URLs", () => {
       instructions: "Listen to the examiner.",
       audioUrl: "https://example.test/question.mp3",
       transcript: "Please describe the photograph.",
+      allowStudentTranscript: false,
     },
   );
+
+  const invalidTranscriptSetting = structuredClone(definition);
+  invalidTranscriptSetting.sections[0].groups[0].questions[0].audioPrompt.allowStudentTranscript = "false";
+  const invalidResult = validateTestDefinition(invalidTranscriptSetting);
+  assert.equal(invalidResult.valid, false);
+  if (!invalidResult.valid) {
+    assert.ok(invalidResult.errors.some((message) =>
+      message.includes("audioPrompt.allowStudentTranscript must be a boolean"),
+    ));
+  }
 });
 
 test("requires a positive integer time limit for every section", () => {
