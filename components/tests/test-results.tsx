@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Check, Clock3 } from "lucide-react";
 import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
 import { MarkdownContent } from "@/components/study-room/markdown-content";
+import { formatFillInBlankResponses, parseFillInBlanks } from "@/lib/fill-in-blanks";
 import { getTestAnswerAudio, getTestAnswerText } from "@/lib/tests/answers";
 import type { TestAnswers, TestDefinition, TestQuestionScore } from "@/types/tests";
 
@@ -103,6 +104,16 @@ export function TestResults({ attemptId }: { attemptId: string }) {
                       const scoreItem = result.questionScores[question.id];
                       const answer = result.answers[question.id];
                       const responseAudio = section.skill === "speaking" ? getTestAnswerAudio(answer) : null;
+                      const answerText = getTestAnswerText(answer);
+                      const fillBlankCount = question.type === "fill_in_the_blank"
+                        ? parseFillInBlanks(
+                          question.prompt,
+                          question.correctAnswer ? [question.correctAnswer] : [],
+                        ).length
+                        : 0;
+                      const displayedAnswer = fillBlankCount > 1
+                        ? formatFillInBlankResponses(answerText, fillBlankCount)
+                        : answerText;
                       return <article key={question.id} className="rounded-lg border border-border bg-surface/40 p-4">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="min-w-0 flex-1">
@@ -117,12 +128,12 @@ export function TestResults({ attemptId }: { attemptId: string }) {
                         <div className="mt-3 grid gap-3 md:grid-cols-2">
                           <div>
                             <p className="text-[10px] uppercase tracking-wide text-stone-500">Your answer</p>
-                            <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-stone-300">{getTestAnswerText(answer) || (responseAudio ? "Audio response submitted." : "No answer")}</p>
+                            <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-stone-300">{displayedAnswer || (responseAudio ? "Audio response submitted." : "No answer")}</p>
                             {responseAudio && <div className="mt-2"><CustomAudioPlayer src={responseAudio.url} label={`Question ${index + 1} speaking response`} /></div>}
                           </div>
-                          {question.correctAnswer && <div>
+                          {(scoreItem?.correctAnswer || question.correctAnswer) && <div>
                             <p className="text-[10px] uppercase tracking-wide text-stone-500">Answer key</p>
-                            <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-emerald-200">{question.correctAnswer}</p>
+                            <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-emerald-200">{scoreItem?.correctAnswer || question.correctAnswer}</p>
                           </div>}
                         </div>
                         {scoreItem?.feedback && <p className="mt-3 border-t border-border pt-3 text-sm leading-6 text-amber-100/90">{scoreItem.feedback}</p>}

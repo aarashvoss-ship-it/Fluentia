@@ -4,10 +4,17 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Clock3, Flag } from "lucide-react";
 import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
+import { FillInBlanksMarkdown } from "@/components/study-room/fill-in-blanks-markdown";
 import { MarkdownContent } from "@/components/study-room/markdown-content";
 import { DynamicLucideIcon } from "@/components/shared/lucide-icon-picker";
 import { TestSpeakingRecorder } from "@/components/tests/test-speaking-recorder";
 import { getTestAnswerAudio, getTestAnswerText, hasTestAnswer, withTestAnswerText } from "@/lib/tests/answers";
+import {
+  formatFillInBlankResponses,
+  parseFillInBlankResponses,
+  parseFillInBlanks,
+  serializeFillInBlankResponses,
+} from "@/lib/fill-in-blanks";
 import type {
   StudentTestAttempt,
   ResumableTestAttempt,
@@ -580,6 +587,16 @@ export function TestRunner({
     : groupAudioDescription;
   const currentAnswer = currentItem ? attempt.answers[currentItem.question.id] : undefined;
   const currentAnswerText = getTestAnswerText(currentAnswer);
+  const currentFillInBlanks = currentItem?.question.type === "fill_in_the_blank"
+    ? parseFillInBlanks(
+      currentItem.question.prompt,
+      currentItem.question.correctAnswer ? [currentItem.question.correctAnswer] : [],
+    )
+    : [];
+  const currentFillBlankValues = parseFillInBlankResponses(
+    currentAnswerText,
+    currentFillInBlanks.length,
+  );
   const currentAnswerAudio = getTestAnswerAudio(currentAnswer);
   const currentTranscript = currentItem
     ? releasedDefinition?.sections
@@ -788,29 +805,39 @@ export function TestRunner({
             </p>
           </header>
           <ol className="mt-6 space-y-2">
-            {items.map(({ section, question, number }) => (
-              <li key={question.id}>
-                <button
-                  type="button"
-                  onClick={() => goToQuestion(number - 1)}
-                  disabled={speakingRecording || speakingUploadQuestionId !== null}
-                  className="flex w-full items-center justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3 text-left transition hover:border-amber-500/30"
-                >
-                  <span className="min-w-0">
-                    <span className="block text-xs text-stone-500">
-                      Question {number} · {section.title}
+            {items.map(({ section, question, number }) => {
+              const answer = attempt.answers[question.id];
+              const answerText = getTestAnswerText(answer);
+              const blankCount = question.type === "fill_in_the_blank"
+                ? parseFillInBlanks(question.prompt).length
+                : 0;
+              const answerSummary = blankCount > 1
+                ? formatFillInBlankResponses(answerText, blankCount)
+                : answerText;
+              return (
+                <li key={question.id}>
+                  <button
+                    type="button"
+                    onClick={() => goToQuestion(number - 1)}
+                    disabled={speakingRecording || speakingUploadQuestionId !== null}
+                    className="flex w-full items-center justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3 text-left transition hover:border-amber-500/30"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-xs text-stone-500">
+                        Question {number} · {section.title}
+                      </span>
+                      <span className="mt-1 block truncate text-sm text-stone-200">
+                        {answerSummary
+                          || (getTestAnswerAudio(answer) ? "Audio response recorded" : "Not answered")}
+                      </span>
                     </span>
-                    <span className="mt-1 block truncate text-sm text-stone-200">
-                      {getTestAnswerText(attempt.answers[question.id])
-                        || (getTestAnswerAudio(attempt.answers[question.id]) ? "Audio response recorded" : "Not answered")}
+                    <span className={`shrink-0 text-xs ${hasTestAnswer(answer) ? "text-emerald-300" : "text-stone-500"}`}>
+                      {hasTestAnswer(answer) ? "Answered" : "Review"}
                     </span>
-                  </span>
-                  <span className={`shrink-0 text-xs ${hasTestAnswer(attempt.answers[question.id]) ? "text-emerald-300" : "text-stone-500"}`}>
-                    {hasTestAnswer(attempt.answers[question.id]) ? "Answered" : "Review"}
-                  </span>
-                </button>
-              </li>
-            ))}
+                  </button>
+                </li>
+              );
+            })}
           </ol>
           {!isSubmittedReview && <button
             type="button"
@@ -1059,10 +1086,34 @@ export function TestRunner({
                 </button>
               )}
               {(!showSpokenQuestionTextToggle || showSpokenQuestionText) && (
-                <MarkdownContent
-                  value={currentItem.question.prompt}
-                  className="mt-2 text-base font-medium leading-7 text-stone-100"
-                />
+                currentFillInBlanks.length > 0 ? (
+                  <FillInBlanksMarkdown
+                    blockId={currentItem.question.id}
+                    text={currentItem.question.prompt}
+                    acceptableAnswers={currentFillInBlanks.map((blank) =>
+                      blank.answer ? [blank.answer] : [],
+                    )}
+                    values={Object.fromEntries(currentFillBlankValues.map((value, index) => [
+                      `${currentItem.question.id}-blank-${index}`,
+                      value,
+                    ]))}
+                    onChange={(blankIndex, value) => {
+                      const nextValues = [...currentFillBlankValues];
+                      nextValues[blankIndex] = value;
+                      updateAnswer(
+                        currentItem.question.id,
+                        serializeFillInBlankResponses(nextValues),
+                      );
+                    }}
+                    readOnly={isSubmittedReview}
+                    className="mt-2 text-base font-medium leading-7 text-stone-100"
+                  />
+                ) : (
+                  <MarkdownContent
+                    value={currentItem.question.prompt}
+                    className="mt-2 text-base font-medium leading-7 text-stone-100"
+                  />
+                )
               )}
               {isSpokenQuestion ? (
                 <label className="mt-4 block text-xs text-stone-400">
@@ -1136,7 +1187,8 @@ export function TestRunner({
                     </label>
                   ))}
                 </fieldset>
-              ) : currentItem.question.type === "fill_in_the_blank" ? (
+              ) : currentItem.question.type === "fill_in_the_blank" && currentFillInBlanks.length > 0 ? null
+              : currentItem.question.type === "fill_in_the_blank" ? (
                 <label className="mt-4 block text-xs text-stone-400">
                   Your answer
                   <input

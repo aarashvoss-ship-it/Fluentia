@@ -52,6 +52,32 @@ test("auto-grades keyed objective items with exact or normalized matching", () =
   assert.equal(scores.unkeyed.manualRequired, true);
 });
 
+test("auto-grades inline single and multiple fill-in-blank responses", () => {
+  const definitionWithBlanks = structuredClone(definition);
+  definitionWithBlanks.sections[0].groups[0].questions.push(
+    {
+      id: "inline-blank",
+      type: "fill_in_the_blank",
+      prompt: "Keep a [steady] pace and remain [calm].",
+    },
+    {
+      id: "placeholder-blank",
+      type: "fill_in_the_blank",
+      prompt: "Keep a ______ pace.",
+      correctAnswer: "steady",
+    },
+  );
+  const scores = autoGradeTest(definitionWithBlanks, {
+    "inline-blank": '["STEADY","calm"]',
+    "placeholder-blank": "STEADY",
+  });
+
+  assert.equal(scores["inline-blank"].isCorrect, true);
+  assert.equal(scores["inline-blank"].autoGraded, true);
+  assert.equal(scores["inline-blank"].correctAnswer, "steady / calm");
+  assert.equal(scores["placeholder-blank"].isCorrect, true);
+});
+
 test("manual items block completion until scored and contribute to section totals", () => {
   const scores = autoGradeTest(definition, { choice: "A" });
   let totals = calculateTestScores(scores);

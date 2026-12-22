@@ -4,10 +4,15 @@ import React, { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
-import { getFillBlankWidthCh, isFillInBlankAnswerCorrect } from "@/lib/fill-in-blanks";
+import {
+  FILL_IN_BLANKS_PATTERN,
+  getFillBlankWidthCh,
+  isFillInBlankAnswerCorrect,
+  normalizeFillInBlankTokens,
+  parseFillInBlanks,
+} from "@/lib/fill-in-blanks";
 
 const DEFAULT_ANSWER = "";
-const BRACKET_PATTERN = /\[([^\]]+)\]/g;
 
 type FillInBlanksMarkdownProps = {
   blockId: string;
@@ -107,9 +112,9 @@ export function FillInBlanksMarkdown({
   isEvaluationView = false,
   className = "",
 }: FillInBlanksMarkdownProps) {
-  const blankAnswers = Array.from(text.matchAll(BRACKET_PATTERN), (match) =>
-    match[1].trim().replace(/^blank\s*:\s*/i, "").trim(),
-  );
+  const fallbackAnswers = acceptableAnswers.map((answers) => answers[0] || "");
+  const normalizedText = normalizeFillInBlankTokens(text, fallbackAnswers);
+  const blankAnswers = parseFillInBlanks(text, fallbackAnswers).map((blank) => blank.answer);
   const globalBlankIndex = useRef(0);
   const inputState = useRef({
     blankAnswers,
@@ -136,7 +141,7 @@ export function FillInBlanksMarkdown({
     isEvaluationView,
   };
   let replacementIndex = 0;
-  const markdownWithInputs = text.replace(BRACKET_PATTERN, () => {
+  const markdownWithInputs = normalizedText.replace(FILL_IN_BLANKS_PATTERN, () => {
     const index = replacementIndex++;
     return `<input data-fill-blank-index="${index}" />`;
   });

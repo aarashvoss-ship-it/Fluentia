@@ -41,6 +41,7 @@ import {
   X,
 } from "lucide-react";
 import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
+import { FillInBlanksMarkdown } from "@/components/study-room/fill-in-blanks-markdown";
 import { MarkdownContent } from "@/components/study-room/markdown-content";
 import { DeleteConfirmationDialog, type DeleteConfirmationRequest } from "@/components/shared/delete-confirmation-dialog";
 import { DynamicLucideIcon, LucideIconPicker } from "@/components/shared/lucide-icon-picker";
@@ -58,6 +59,7 @@ import { getDefaultSectionMinutes, getTestTotalMinutes } from "@/types/tests";
 import type { StudentUser } from "@/lib/users";
 import { downloadBuilderJson, formatBuilderJson, serializeTestDefinition } from "@/lib/builder-json-export";
 import { formatJsonFileSize, readBuilderJsonFile } from "@/lib/json-file-import";
+import { parseFillInBlanks } from "@/lib/fill-in-blanks";
 
 interface InstructorTestsPanelProps {
   students: StudentUser[];
@@ -257,6 +259,7 @@ export function InstructorTestsPanel({
   const [assignedStudentIds, setAssignedStudentIds] = useState<string[]>([]);
   const [assignmentOnly, setAssignmentOnly] = useState(false);
   const [previewTest, setPreviewTest] = useState<InstructorTestRecord | null>(null);
+  const [previewFillBlankValues, setPreviewFillBlankValues] = useState<Record<string, string>>({});
   const [archiveTab, setArchiveTab] = useState<ArchiveTab>("lessons");
   const [archiveJson, setArchiveJson] = useState<ArchiveJson | null>(null);
   const [archiveLoadingId, setArchiveLoadingId] = useState<string | null>(null);
@@ -1760,6 +1763,11 @@ export function InstructorTestsPanel({
                               </select>
                             </label>
                           </div>
+                          {question.type === "fill_in_the_blank" && (
+                            <p className="mt-2 text-[11px] leading-relaxed text-stone-500">
+                              Supported blanks: [answer] or [blank], ___, and repeated em/en dashes (——). Use [answer] in JSON imports.
+                            </p>
+                          )}
                           {question.type === "multiple_choice" && (
                             <label className="mt-3 block text-xs text-stone-400">
                               Choices (one per line)
@@ -2197,18 +2205,47 @@ export function InstructorTestsPanel({
                         </p>
                       )}
                       <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-stone-300">
-                        {group.questions.map((question) => (
-                          <li key={question.id}>
-                            <MarkdownContent value={question.prompt} className="text-sm text-stone-300" />
-                            {question.options && (
-                              <ul className="mt-1 list-disc pl-5 text-xs text-stone-500">
-                                {question.options.map((option) => (
-                                  <li key={option}><MarkdownContent value={option} className="text-xs text-stone-500 [&_p]:my-0" /></li>
-                                ))}
-                              </ul>
-                            )}
-                          </li>
-                        ))}
+                        {group.questions.map((question) => {
+                          const fillBlanks = question.type === "fill_in_the_blank"
+                            ? parseFillInBlanks(
+                              question.prompt,
+                              question.correctAnswer ? [question.correctAnswer] : [],
+                            )
+                            : [];
+                          return (
+                            <li key={question.id}>
+                              {fillBlanks.length > 0 ? (
+                                <FillInBlanksMarkdown
+                                  blockId={question.id}
+                                  text={question.prompt}
+                                  acceptableAnswers={fillBlanks.map((blank) =>
+                                    blank.answer ? [blank.answer] : [],
+                                  )}
+                                  values={Object.fromEntries(fillBlanks.map((_, blankIndex) => [
+                                    `${question.id}-blank-${blankIndex}`,
+                                    previewFillBlankValues[`${question.id}-blank-${blankIndex}`] || "",
+                                  ]))}
+                                  onChange={(blankIndex, value) =>
+                                    setPreviewFillBlankValues((current) => ({
+                                      ...current,
+                                      [`${question.id}-blank-${blankIndex}`]: value,
+                                    }))
+                                  }
+                                  className="text-sm text-stone-300"
+                                />
+                              ) : (
+                                <MarkdownContent value={question.prompt} className="text-sm text-stone-300" />
+                              )}
+                              {question.options && (
+                                <ul className="mt-1 list-disc pl-5 text-xs text-stone-500">
+                                  {question.options.map((option) => (
+                                    <li key={option}><MarkdownContent value={option} className="text-xs text-stone-500 [&_p]:my-0" /></li>
+                                  ))}
+                                </ul>
+                              )}
+                            </li>
+                          );
+                        })}
                       </ol>
                     </div>
                   ))}
@@ -2451,7 +2488,7 @@ export function InstructorTestsPanel({
                   setJsonInput(event.target.value);
                   setJsonErrors([]);
                 }}
-                placeholder={'{\n  "examFamily": "ielts",\n  "track": "full",\n  "title": "Sample test",\n  "description": "A complete practice test",\n  "timeLimits": { "totalMinutes": 60 },\n  "sections": [{\n    "id": "reading",\n    "skill": "reading",\n    "title": "Reading",\n    "timeLimitMinutes": 60,\n    "groups": [{\n      "id": "reading-group-1",\n      "title": "Short passage",\n      "instructions": "Read the passage and answer the questions.",\n      "passage": { "title": "A short text", "body": "Passage text goes here." },\n      "matchingOptions": ["Heading A", "Heading B"],\n      "questions": [\n        { "id": "reading-q1", "type": "true_false_not_given", "prompt": "The text supports this statement.", "correctAnswer": "True" },\n        { "id": "reading-q2", "type": "fill_in_the_blank", "prompt": "The main idea is ____.", "correctAnswer": "shared access" },\n        { "id": "reading-q3", "type": "matching", "prompt": "Match this heading.", "correctAnswer": "Heading A" }\n      ]\n    }]\n  }]\n}'}
+                placeholder={'{\n  "examFamily": "ielts",\n  "track": "full",\n  "title": "Sample test",\n  "description": "A complete practice test",\n  "timeLimits": { "totalMinutes": 60 },\n  "sections": [{\n    "id": "reading",\n    "skill": "reading",\n    "title": "Reading",\n    "timeLimitMinutes": 60,\n    "groups": [{\n      "id": "reading-group-1",\n      "title": "Short passage",\n      "instructions": "Read the passage and answer the questions.",\n      "passage": { "title": "A short text", "body": "Passage text goes here." },\n      "matchingOptions": ["Heading A", "Heading B"],\n      "questions": [\n        { "id": "reading-q1", "type": "true_false_not_given", "prompt": "The text supports this statement.", "correctAnswer": "True" },\n        { "id": "reading-q2", "type": "fill_in_the_blank", "prompt": "The main idea is [shared access]." },\n        { "id": "reading-q3", "type": "matching", "prompt": "Match this heading.", "correctAnswer": "Heading A" }\n      ]\n    }]\n  }]\n}'}
                 className={`${FIELD_CLASS} mt-3 font-mono text-xs`}
                 />
                 {jsonErrors.length > 0 && (

@@ -1,4 +1,5 @@
 import type { TestAudioPrompt, TestDefinition } from "@/types/tests";
+import { normalizeFillInBlankTokens } from "@/lib/fill-in-blanks";
 
 function mergeAudioPrompt(
   snapshot: TestAudioPrompt | undefined,
@@ -67,6 +68,11 @@ function stripTestDefinitionValue(
   const isQuestion = typeof record.id === "string"
     && typeof record.type === "string"
     && typeof record.prompt === "string";
+  const normalizedQuestionType = typeof record.type === "string"
+    ? record.type.toLowerCase().replace(/[-\s]/g, "_")
+    : "";
+  const isFillInBlankQuestion = normalizedQuestionType === "fill_in_the_blank"
+    || normalizedQuestionType === "fill_in_the_blanks";
   return Object.fromEntries(
     Object.entries(record).flatMap(([key, child]) => {
       const normalizedKey = key.toLowerCase().replace(/[_-]/g, "");
@@ -96,10 +102,16 @@ function stripTestDefinitionValue(
         "scoringkey",
         "scoringkeys",
       ].includes(normalizedKey)) return [];
+      const studentChild = isQuestion
+        && isFillInBlankQuestion
+        && normalizedKey === "prompt"
+        && typeof child === "string"
+        ? normalizeFillInBlankTokens(child, [], false)
+        : child;
       return [[
         key,
         stripTestDefinitionValue(
-          child,
+          studentChild,
           revealTranscript,
           questionAudioPrompt
             ? questionAudioPrompt.allowStudentTranscript === false

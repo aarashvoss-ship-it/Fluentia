@@ -30,7 +30,15 @@ import { MediaTranscriptAccordion } from "@/components/study-room/media-transcri
 import { Stepper } from "@/components/study-room/stepper";
 import { StudyRoomStageLayout } from "@/components/study-room/study-room-stage-layout";
 import { parseInteractiveTranscript } from "@/lib/transcripts";
-import { getQuizQuestionAcceptableAnswers, getQuizQuestionPrompt, normalizeQuizQuestion, normalizeQuizQuestionType, parseFillInBlanks } from "@/lib/fill-in-blanks";
+import {
+  FILL_IN_BLANKS_PATTERN,
+  getQuizQuestionAcceptableAnswers,
+  getQuizQuestionPrompt,
+  normalizeFillInBlankTokens,
+  normalizeQuizQuestion,
+  normalizeQuizQuestionType,
+  parseFillInBlanks,
+} from "@/lib/fill-in-blanks";
 import { formatMatchingAnswer, formatMatchingSelections } from "@/lib/quiz-matching";
 import { AmbientMusicPlayer } from "@/components/study-room/ambient-music-player";
 import { getStudentDirectory, getStudentProfile, normalizeStudentLevel, saveStudentProfile, STUDENT_CEFR_LEVELS, updateStudentTargetLevel, type StudentCefrLevel } from "@/lib/student-profiles";
@@ -4684,12 +4692,16 @@ export default function InstructorWorkstationPage({
             return;
           }
           if (normalizeQuizQuestionType(question.type, question.question_type) === "fill_in_the_blanks") {
-            const parsedBlanks = parseFillInBlanks(questionText);
             const mappedAcceptableAnswers = getQuizQuestionAcceptableAnswers(question);
+            const parsedBlanks = parseFillInBlanks(
+              questionText,
+              mappedAcceptableAnswers.map((answers) => answers[0] || ""),
+            );
             const acceptableAnswers = mappedAcceptableAnswers.length > 0
               ? mappedAcceptableAnswers
               : parsedBlanks.map((blank) => [blank.answer]);
-            const plainPrompt = questionText.replace(/\[([^\]]+)\]/g, "_____ ");
+            const plainPrompt = normalizeFillInBlankTokens(questionText, [], false)
+              .replace(FILL_IN_BLANKS_PATTERN, "_____ ");
             parsedBlanks.forEach((blank, index) => addReviewReference(
               step,
               `${question.id}-blank-${index}`,
@@ -4728,7 +4740,8 @@ export default function InstructorWorkstationPage({
         block.acceptableAnswers.forEach((answers, index) => addReviewReference(
           step,
           `${block.id}-blank-${index}`,
-          `${block.textWithBlanks.replace(/\[[^\]]+\]/g, "_____ ")} (Blank ${index + 1})`,
+          `${normalizeFillInBlankTokens(block.textWithBlanks, [], false)
+            .replace(FILL_IN_BLANKS_PATTERN, "_____ ")} (Blank ${index + 1})`,
           answers.join(" / "),
           true,
           taskNumber,

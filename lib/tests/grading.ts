@@ -5,6 +5,7 @@ import type {
   TestAnswers,
 } from "@/types/tests";
 import { getTestAnswerText } from "@/lib/tests/answers";
+import { parseFillInBlankResponses, parseFillInBlanks } from "@/lib/fill-in-blanks";
 
 export interface TestScoreTotals {
   autoScore: number;
@@ -33,11 +34,27 @@ export function autoGradeTest(definition: TestDefinition, answers: TestAnswers) 
       for (const question of group.questions) {
         const studentAnswer = getTestAnswerText(answers[question.id]);
         const correctAnswer = question.correctAnswer?.trim() || null;
+        const fillInBlanks = question.type === "fill_in_the_blank"
+          ? parseFillInBlanks(question.prompt, correctAnswer ? [correctAnswer] : [])
+          : [];
+        const fillInBlankKey = fillInBlanks.map((blank) => blank.answer);
+        const hasCompleteFillInBlankKey = fillInBlankKey.length > 0
+          && fillInBlankKey.every((answer) => answer.length > 0);
+        const resolvedCorrectAnswer = hasCompleteFillInBlankKey
+          ? fillInBlankKey.join(" / ")
+          : correctAnswer;
         const objective = question.type !== "long_answer";
-        const autoGraded = objective && correctAnswer !== null;
-        const isCorrect = autoGraded
-          ? isCorrectAnswerMatch(question.type, studentAnswer, correctAnswer)
-          : null;
+        const autoGraded = objective && (fillInBlanks.length > 0
+          ? hasCompleteFillInBlankKey
+          : correctAnswer !== null);
+        const isCorrect = !autoGraded
+          ? null
+          : hasCompleteFillInBlankKey
+            ? parseFillInBlankResponses(studentAnswer, fillInBlankKey.length)
+              .every((answer, index) =>
+                isCorrectAnswerMatch("fill_in_the_blank", answer, fillInBlankKey[index]),
+              )
+            : isCorrectAnswerMatch(question.type, studentAnswer, correctAnswer || "");
         const autoScore = autoGraded ? (isCorrect ? 100 : 0) : null;
         scores[question.id] = {
           questionId: question.id,
@@ -49,7 +66,7 @@ export function autoGradeTest(definition: TestDefinition, answers: TestAnswers) 
           questionType: question.type,
           prompt: question.prompt,
           studentAnswer,
-          correctAnswer,
+          correctAnswer: resolvedCorrectAnswer,
           autoGraded,
           manualRequired: !autoGraded,
           isCorrect,
