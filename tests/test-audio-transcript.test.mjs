@@ -3,7 +3,7 @@ import test from "node:test";
 import { mergeMissingTestAudioUrls, stripTestDefinitionForStudent } from "../lib/tests/student-definition.ts";
 import { IELTS_TESTS } from "../types/tests.ts";
 
-test("student definitions release transcripts only after submission and never release answer keys", () => {
+test("student definitions expose examiner transcripts while withholding listening transcripts and answer keys", () => {
   const definition = structuredClone(IELTS_TESTS[0]);
   const group = definition.sections[0].groups[0];
   group.audioPrompt = {
@@ -11,10 +11,19 @@ test("student definitions release transcripts only after submission and never re
     instructions: "Listen and answer.",
     transcript: "  The caller books a tour.  ",
   };
+  group.questions[0].audioPrompt = {
+    title: "Examiner prompt",
+    instructions: "Listen, then answer.",
+    transcript: "  Describe a memorable journey.  ",
+  };
   group.questions[0].correctAnswer = "A guided day trip";
 
   const inProgress = stripTestDefinitionForStudent(definition);
   assert.equal(inProgress.sections[0].groups[0].audioPrompt?.transcript, undefined);
+  assert.equal(
+    inProgress.sections[0].groups[0].questions[0].audioPrompt?.transcript,
+    "  Describe a memorable journey.  ",
+  );
   assert.equal(inProgress.sections[0].groups[0].questions[0].correctAnswer, undefined);
 
   const submitted = stripTestDefinitionForStudent(definition, true);

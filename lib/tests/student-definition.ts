@@ -52,13 +52,25 @@ export function mergeMissingTestAudioUrls(
   };
 }
 
-export function stripTestDefinitionForStudent(value: unknown, revealTranscript = false): unknown {
-  if (Array.isArray(value)) return value.map((item) => stripTestDefinitionForStudent(item, revealTranscript));
+function stripTestDefinitionValue(
+  value: unknown,
+  revealTranscript: boolean,
+  allowAudioPromptTranscript: boolean,
+): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) =>
+      stripTestDefinitionValue(item, revealTranscript, allowAudioPromptTranscript),
+    );
+  }
   if (!value || typeof value !== "object") return value;
+  const record = value as Record<string, unknown>;
+  const isQuestion = typeof record.id === "string"
+    && typeof record.type === "string"
+    && typeof record.prompt === "string";
   return Object.fromEntries(
-    Object.entries(value).flatMap(([key, child]) => {
+    Object.entries(record).flatMap(([key, child]) => {
       const normalizedKey = key.toLowerCase().replace(/[_-]/g, "");
-      if (!revealTranscript && normalizedKey === "transcript") return [];
+      if (!revealTranscript && !allowAudioPromptTranscript && normalizedKey === "transcript") return [];
       if ([
         "answer",
         "answerkey",
@@ -73,7 +85,18 @@ export function stripTestDefinitionForStudent(value: unknown, revealTranscript =
         "scoringkey",
         "scoringkeys",
       ].includes(normalizedKey)) return [];
-      return [[key, stripTestDefinitionForStudent(child, revealTranscript)]];
+      return [[
+        key,
+        stripTestDefinitionValue(
+          child,
+          revealTranscript,
+          isQuestion && normalizedKey === "audioprompt",
+        ),
+      ]];
     }),
   );
+}
+
+export function stripTestDefinitionForStudent(value: unknown, revealTranscript = false): unknown {
+  return stripTestDefinitionValue(value, revealTranscript, false);
 }
