@@ -1899,6 +1899,7 @@ export default function LessonPage() {
                 strengths={evaluation?.strengths}
                 areasToImprove={evaluation?.areasToImprove}
                 studyHubPrescription={evaluation?.studyHubPrescription}
+                testSummary={publishedLesson?.testSummaries}
               />
 
               {(lessonContent.warm_up?.lexicon_notes?.text || lessonContent.lesson || lessonContent.reading || lessonContent.writing || lessonContent.speaking) && <div className="rounded-xl border border-border bg-surface p-5 text-left">

@@ -717,6 +717,7 @@ export function SubmissionEvaluator({
   const [isSavingDraft, setIsSavingDraft] = useState<boolean>(false);
   const [draftStatus, setDraftStatus] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [hasUnsavedInstructorChanges, setHasUnsavedInstructorChanges] = useState(false);
   const [publishNotice, setPublishNotice] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [voiceUploadStage, setVoiceUploadStage] = useState<string | null>(null);
   const [voiceUploadError, setVoiceUploadError] = useState<string | null>(null);
@@ -724,6 +725,16 @@ export function SubmissionEvaluator({
   const [submissionLoadState, setSubmissionLoadState] = useState<
     "idle" | "loading" | "loaded" | "missing"
   >(usePostgres ? "idle" : "loaded");
+
+  useEffect(() => {
+    if (!hasUnsavedInstructorChanges) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedInstructorChanges]);
 
   useEffect(() => {
     if (activeStageId === "report-card") return;
@@ -970,6 +981,7 @@ export function SubmissionEvaluator({
   };
 
   const updateEvaluation = (changes: Partial<LessonEvaluation>) => {
+    setHasUnsavedInstructorChanges(true);
     onUpdateEvaluation?.({
       ...evaluation,
       scores,
@@ -1218,6 +1230,7 @@ export function SubmissionEvaluator({
         throw new Error("Draft saving is unavailable for this evaluation.");
       }
       setDraftStatus("Draft saved. It has not been sent to the student.");
+      setHasUnsavedInstructorChanges(false);
       setPendingTaskOverrideIds({});
       return true;
     } catch (error) {
@@ -1285,6 +1298,7 @@ export function SubmissionEvaluator({
       }
 
       setIsSubmitted(true);
+      setHasUnsavedInstructorChanges(false);
       onUpdateEvaluation?.(publishedEvaluation);
       setPublishNotice({ type: "success", message: "Evaluation successfully published and sent to the student." });
     } catch (error) {

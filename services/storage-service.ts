@@ -11,6 +11,7 @@ import {
 } from "@/types/lesson";
 import { PublishedLessonState, getLessonStateKey } from "@/lib/lesson-store";
 import { normalizeSubmissionAnswers } from "@/lib/submission-answers";
+import type { PublishedTestReportSummary } from "@/types/tests";
 
 export type LessonStatus = "draft" | "published";
 export type SubmissionStatus = "not_started" | "in_progress" | "submitted" | "pending_evaluation" | "reviewed" | "evaluated";
@@ -312,6 +313,7 @@ export async function fetchLessonState(
       lesson: ApiRecord;
       submission: ApiRecord | null;
       evaluation: LessonEvaluation | null;
+      testSummaries?: ApiRecord[];
     }>(`/api/student-data?${params.toString()}`);
     const state: PublishedLessonState = {
       content: result.lesson.content as StrictStepContent || defaultContent(),
@@ -321,6 +323,24 @@ export async function fetchLessonState(
       status: result.lesson.status === "draft" ? "draft" : "published",
       submissionId: result.submission?.id,
       submission: result.submission ? mapSubmission(result.submission) : undefined,
+      testSummaries: Array.isArray(result.testSummaries)
+        ? result.testSummaries.flatMap((summary): PublishedTestReportSummary[] => {
+          if (!summary || typeof summary !== "object") return [];
+          const totalScore = Number(summary.total_score);
+          const maxScore = Number(summary.max_score);
+          if (!Number.isFinite(totalScore) || !Number.isFinite(maxScore) || maxScore <= 0) return [];
+          return [{
+            attemptId: typeof summary.attempt_id === "string" ? summary.attempt_id : undefined,
+            title: typeof summary.test_title === "string" ? summary.test_title : "Test Evaluation",
+            totalScore,
+            maxScore,
+            percentage: maxScore > 0 ? Math.round((totalScore / maxScore) * 10000) / 100 : 0,
+            status: "published",
+            publishedAt: typeof summary.published_at === "string" ? summary.published_at : null,
+            overallFeedback: typeof summary.overall_feedback === "string" ? summary.overall_feedback : "",
+          }];
+        })
+        : [],
     };
     writeJson(getLessonStateKey(slug, studentToken), state);
     return getStateForMode(slug, studentToken, mode) || state;

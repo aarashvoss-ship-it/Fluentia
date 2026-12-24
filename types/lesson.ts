@@ -1,6 +1,7 @@
 import type { StudentId } from "@/types/database";
 import type { MembershipTier } from "@/types/membership";
 import type { CEFRLevel, MainCategory, SubCategory } from "@/types/resource-hub";
+import type { PublishedTestReportSummary } from "@/types/tests";
 
 export type StudyStepId =
   | "warm_up"
@@ -371,6 +372,7 @@ export interface PublishedLessonState {
   status: "draft" | "published";
   submissionId?: string;
   submission?: StudentSubmission;
+  testSummaries?: PublishedTestReportSummary[];
 }
 
 export interface InstructorProfile {

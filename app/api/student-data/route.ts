@@ -143,10 +143,28 @@ async function lessonStateGet(request: Request, studentId: string) {
       );
       evaluation = mapEvaluation(feedbackResult.rows[0]);
     }
+    let testSummaries: JsonRecord[] = [];
+    if (params.get("mode") !== "interactive") {
+      const testResult = await getPostgresPool().query<JsonRecord>(
+        `SELECT attempts.id::text AS attempt_id, tests.title AS test_title,
+                evaluations.total_score, evaluations.max_score,
+                evaluations.overall_feedback, evaluations.published_at
+         FROM public.instructor_test_attempts AS attempts
+         JOIN public.instructor_tests AS tests ON tests.id = attempts.test_id
+         JOIN public.instructor_test_evaluations AS evaluations
+           ON evaluations.attempt_id = attempts.id
+          AND evaluations.status = 'published'
+         WHERE attempts.student_id = $1::uuid AND attempts.status = 'submitted'
+         ORDER BY evaluations.published_at DESC NULLS LAST, tests.title`,
+        [studentId],
+      );
+      testSummaries = testResult.rows;
+    }
     return NextResponse.json({
       lesson,
       submission,
       evaluation,
+      testSummaries,
     });
   } catch (error) {
     return databaseFailure(error);

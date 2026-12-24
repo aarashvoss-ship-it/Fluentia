@@ -496,11 +496,11 @@ export function UnifiedReportCard({
         })}
       </div>
     </section>}
-    {normalizedTestSummaries.length > 0 && <section aria-label="Linked test evaluations" className="space-y-3 rounded-xl border border-sky-500/25 bg-sky-950/20 p-4 sm:p-5">
+    {normalizedTestSummaries.length > 0 && <section aria-label="Standalone test evaluations" className="space-y-3 rounded-xl border border-sky-500/25 bg-sky-950/20 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-800/40 pb-3">
         <div>
-          <h3 className="text-lg font-semibold text-white">Linked Test Evaluations</h3>
-          <p className="mt-1 text-xs text-stone-400">Standalone test results shown alongside the lesson report card.</p>
+          <h3 className="text-lg font-semibold text-white">Standalone Test Evaluations</h3>
+          <p className="mt-1 text-xs text-stone-400">Published test results for this student shown alongside the lesson report card.</p>
         </div>
         {testSummaryAggregate && <span className="rounded-lg border border-sky-400/30 bg-sky-500/10 px-3 py-1.5 text-sm font-semibold text-sky-100">
           Test average: {testSummaryAggregate.percentage.toFixed(1)}% · {testSummaryAggregate.publishedCount} published
