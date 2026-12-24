@@ -160,6 +160,18 @@ export interface TestSectionScore {
   percentage: number;
 }
 
+export interface PublishedTestReportSummary {
+  attemptId?: string;
+  title: string;
+  totalScore: number;
+  maxScore: number;
+  percentage?: number;
+  status: "draft" | "published";
+  publishedAt?: string | null;
+  sectionScores?: Record<string, TestSectionScore>;
+  overallFeedback?: string;
+}
+
 export interface InstructorTestRecord extends TestDefinition {
   assignedStudentIds: string[];
   createdAt: string;

@@ -29,6 +29,66 @@ export function normalizeRubricScore(score: number, scaleId?: string) {
   return scale.min === 0 ? ratio * 5 : 1 + ratio * 4;
 }
 
+export function normalizeRubricScoreToPercentage(score: number, scaleId?: string) {
+  const scale = getRubricScale(scaleId);
+  const boundedScore = Math.min(scale.max, Math.max(scale.min, score));
+  const ratio = (boundedScore - scale.min) / (scale.max - scale.min);
+  return Math.round(ratio * 10000) / 100;
+}
+
+export interface ReportCardTestSummary {
+  attemptId?: string;
+  title: string;
+  totalScore: number;
+  maxScore: number;
+  percentage?: number;
+  status: "draft" | "published";
+  publishedAt?: string | null;
+  sectionScores?: Record<string, { score: number; maxScore: number; percentage: number }>;
+  overallFeedback?: string;
+}
+
+export interface NormalizedReportCardTestSummary extends ReportCardTestSummary {
+  percentage: number;
+}
+
+export function normalizeTestScoreToPercentage(totalScore: number, maxScore: number, suppliedPercentage?: number) {
+  if (typeof suppliedPercentage === "number" && Number.isFinite(suppliedPercentage)) {
+    return Math.min(100, Math.max(0, suppliedPercentage));
+  }
+  if (!Number.isFinite(totalScore) || !Number.isFinite(maxScore) || maxScore <= 0) return 0;
+  return Math.round((Math.min(maxScore, Math.max(0, totalScore)) / maxScore) * 10000) / 100;
+}
+
+export function normalizeReportCardTestSummaries(
+  testSummary?: ReportCardTestSummary | ReportCardTestSummary[],
+): NormalizedReportCardTestSummary[] {
+  const summaries = Array.isArray(testSummary)
+    ? testSummary
+    : testSummary
+      ? [testSummary]
+      : [];
+  return summaries.map((summary) => ({
+    ...summary,
+    totalScore: Number.isFinite(summary.totalScore) ? Math.max(0, summary.totalScore) : 0,
+    maxScore: Number.isFinite(summary.maxScore) ? Math.max(0, summary.maxScore) : 0,
+    percentage: normalizeTestScoreToPercentage(summary.totalScore, summary.maxScore, summary.percentage),
+  }));
+}
+
+export function aggregateReportCardTestPercentage(
+  testSummary?: ReportCardTestSummary | ReportCardTestSummary[],
+) {
+  const summaries = normalizeReportCardTestSummaries(testSummary);
+  if (!summaries.length) return null;
+  const percentage = summaries.reduce((total, summary) => total + summary.percentage, 0) / summaries.length;
+  return {
+    percentage: Math.round(percentage * 100) / 100,
+    publishedCount: summaries.filter((summary) => summary.status === "published").length,
+    draftCount: summaries.filter((summary) => summary.status === "draft").length,
+  };
+}
+
 export function displayRubricScore(score: number, scaleId?: string) {
   const scale = getRubricScale(scaleId);
   const normalizedMin = scale.min === 0 ? 0 : 1;

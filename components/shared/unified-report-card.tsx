@@ -14,6 +14,9 @@ import {
   aggregateTaskRubricScoresForStage,
   aggregateOverallRubric,
   calculateStageOverallScore,
+  aggregateReportCardTestPercentage,
+  normalizeReportCardTestSummaries,
+  type ReportCardTestSummary,
   formatOverallRubricTotal,
   formatRubricScore,
   getRubricScale,
@@ -23,7 +26,7 @@ import {
 
 export type { UnifiedReportStage, UnifiedReportTask } from "@/types/lesson";
 
-interface UnifiedReportCardProps {
+export interface UnifiedReportCardProps {
   stages: UnifiedReportStage[];
   moduleId?: string;
   isInstructorView: boolean;
@@ -56,6 +59,7 @@ interface UnifiedReportCardProps {
   isSubmitting?: boolean;
   isSubmitted?: boolean;
   submitError?: string | null;
+  testSummary?: ReportCardTestSummary | ReportCardTestSummary[];
 }
 
 const RUBRIC_CRITERIA = [
@@ -190,6 +194,7 @@ export function UnifiedReportCard({
   isSubmitting = false,
   isSubmitted = false,
   submitError,
+  testSummary,
 }: UnifiedReportCardProps) {
   const [activeStudentTab, setActiveStudentTab] = useState<string>("warm-up");
   const [publishedAcademisReports, setPublishedAcademisReports] = useState<Record<string, unknown>>({});
@@ -270,6 +275,8 @@ export function UnifiedReportCard({
   const overallScale = getRubricScale(overallScaleId);
   const displayScores = overallAggregation.displayCriterionScores;
   const totalScore = overallAggregation.totalScore;
+  const normalizedTestSummaries = normalizeReportCardTestSummaries(testSummary);
+  const testSummaryAggregate = aggregateReportCardTestPercentage(testSummary);
   const studentTabs = [
     ...STUDENT_REPORT_TABS.map((tab) => ({
       id: tab.id,
@@ -487,6 +494,32 @@ export function UnifiedReportCard({
             </article>)}
           </section>;
         })}
+      </div>
+    </section>}
+    {normalizedTestSummaries.length > 0 && <section aria-label="Linked test evaluations" className="space-y-3 rounded-xl border border-sky-500/25 bg-sky-950/20 p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-800/40 pb-3">
+        <div>
+          <h3 className="text-lg font-semibold text-white">Linked Test Evaluations</h3>
+          <p className="mt-1 text-xs text-stone-400">Standalone test results shown alongside the lesson report card.</p>
+        </div>
+        {testSummaryAggregate && <span className="rounded-lg border border-sky-400/30 bg-sky-500/10 px-3 py-1.5 text-sm font-semibold text-sky-100">
+          Test average: {testSummaryAggregate.percentage.toFixed(1)}% · {testSummaryAggregate.publishedCount} published
+        </span>}
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        {normalizedTestSummaries.map((summary, index) => <article key={summary.attemptId || `${summary.title}-${index}`} className="rounded-lg border border-border bg-background p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h4 className="truncate text-sm font-semibold text-stone-100">{summary.title}</h4>
+              <p className="mt-1 text-xs text-stone-500">{summary.totalScore.toFixed(0)} / {summary.maxScore.toFixed(0)} points</p>
+            </div>
+            <span className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-semibold uppercase ${summary.status === "published" ? "border-emerald-500/30 text-emerald-300" : "border-amber-500/30 text-amber-300"}`}>
+              {summary.status}
+            </span>
+          </div>
+          <p className="mt-3 text-2xl font-semibold text-sky-100">{summary.percentage.toFixed(1)}%</p>
+          {summary.overallFeedback?.trim() && <p className="mt-3 border-t border-border pt-3 whitespace-pre-wrap text-sm leading-relaxed text-stone-300">{summary.overallFeedback.trim()}</p>}
+        </article>)}
       </div>
     </section>}
     <section aria-label="Overall Performance Breakdown" className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-4 sm:p-5">
