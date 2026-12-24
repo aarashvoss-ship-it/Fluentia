@@ -197,7 +197,7 @@ export function UnifiedReportCard({
   testSummary,
 }: UnifiedReportCardProps) {
   const [activeStudentTab, setActiveStudentTab] = useState<string>("warm-up");
-  const [publishedAcademisReports, setPublishedAcademisReports] = useState<Record<string, unknown>>({});
+  const [publishedAcademisReports, setPublishedAcademisReports] = useState<Record<string, { publishedContent: unknown; reportData?: Record<string, unknown> }>>({});
   const [isLoadingAcademisReports, setIsLoadingAcademisReports] = useState(false);
   const [academisReportsError, setAcademisReportsError] = useState<string | null>(null);
 
@@ -229,11 +229,14 @@ export function UnifiedReportCard({
         }
         if (!response.ok) throw new Error(payload.error || "Unable to load published Academis feedback.");
         if (!Array.isArray(payload.reports)) throw new Error("The published feedback response was invalid.");
-        const reports: Record<string, unknown> = {};
+        const reports: Record<string, { publishedContent: unknown; reportData?: Record<string, unknown> }> = {};
         for (const report of payload.reports) {
           if (!isRecord(report) || typeof report.stageId !== "string"
             || typeof report.taskId !== "string" || !("publishedContent" in report)) continue;
-          reports[getAcademisReportKey(report.stageId, report.taskId)] = report.publishedContent;
+          reports[getAcademisReportKey(report.stageId, report.taskId)] = {
+            publishedContent: report.publishedContent,
+            reportData: isRecord(report.reportData) ? report.reportData : undefined,
+          };
         }
         setPublishedAcademisReports(reports);
       } catch (error) {
@@ -482,15 +485,35 @@ export function UnifiedReportCard({
       <div className="space-y-4">
         {displayStages.map((stage) => {
           const reports = stage.tasks.flatMap((task) => {
-            const publishedContent = publishedAcademisReports[getAcademisReportKey(stage.id, task.id)];
-            return publishedContent === undefined ? [] : [{ task, publishedContent }];
+            const report = publishedAcademisReports[getAcademisReportKey(stage.id, task.id)];
+            return report === undefined ? [] : [{ task, report }];
           });
           if (!reports.length) return null;
           return <section key={stage.id} className="space-y-3">
             <h4 className="text-xs font-semibold uppercase tracking-[0.12em] text-amber-200">{stage.title}</h4>
-            {reports.map(({ task, publishedContent }) => <article key={task.id} className="rounded-lg border border-border bg-background p-4">
+            {reports.map(({ task, report }) => <article key={task.id} className="rounded-lg border border-border bg-background p-4">
               <h5 className="mb-2 text-sm font-medium text-stone-100">{task.title?.trim() || task.prompt?.trim() || "Task feedback"}</h5>
-              <StudentPublishedContent value={publishedContent} />
+              {(() => {
+                const status = report.reportData?.evaluation_status;
+                const basis = report.reportData?.grading_basis;
+                if (status !== "completed" && status !== "fallback" && status !== "ungraded_missing_audio_transcript") return null;
+                const statusLabel = status === "completed"
+                  ? "Completed"
+                  : status === "fallback"
+                    ? "Fallback"
+                    : "Ungraded · missing audio transcript";
+                const statusClass = status === "completed"
+                  ? "border-emerald-500/30 text-emerald-300"
+                  : status === "fallback"
+                    ? "border-amber-500/30 text-amber-300"
+                    : "border-rose-500/30 text-rose-300";
+                return <div className="mb-3 flex flex-wrap gap-2 text-[10px] font-semibold uppercase">
+                  <span className={`rounded-full border px-2 py-1 ${statusClass}`}>{statusLabel}</span>
+                  {basis === "text_transcript" && <span className="rounded-full border border-sky-500/30 px-2 py-1 text-sky-300">Graded from transcript/text only</span>}
+                  {basis === "text" && status === "completed" && <span className="rounded-full border border-sky-500/30 px-2 py-1 text-sky-300">Graded from text only</span>}
+                </div>;
+              })()}
+              <StudentPublishedContent value={report.publishedContent} />
             </article>)}
           </section>;
         })}

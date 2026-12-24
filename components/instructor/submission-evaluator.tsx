@@ -134,6 +134,8 @@ interface AcademisPromptCategory {
 }
 
 interface AcademisInsight {
+  evaluation_status?: "completed" | "fallback" | "ungraded_missing_audio_transcript";
+  grading_basis?: "text" | "audio_verified" | "text_transcript";
   criteria_scores: Record<string, number | null>;
   overall_band_score: number | null;
   student_summary: string;
@@ -1489,6 +1491,8 @@ export function SubmissionEvaluator({
         report?: unknown;
         errorCode?: string;
         retryAfterText?: string;
+        evaluation_status?: "completed" | "fallback" | "ungraded_missing_audio_transcript";
+        grading_basis?: "text" | "audio_verified" | "text_transcript";
       };
       try {
         payload = await response.json() as {
@@ -1500,6 +1504,8 @@ export function SubmissionEvaluator({
           report?: unknown;
           errorCode?: string;
           retryAfterText?: string;
+          evaluation_status?: "completed" | "fallback" | "ungraded_missing_audio_transcript";
+          grading_basis?: "text" | "audio_verified" | "text_transcript";
         };
       } catch {
         throw new Error("Academis returned an invalid response.");
@@ -1509,7 +1515,14 @@ export function SubmissionEvaluator({
         setAcademisError(null);
         return;
       }
-      if (!response.ok) throw new Error(payload.error || "Academis could not complete the grading request.");
+      if (!response.ok) {
+        const stateLabel = payload.evaluation_status === "ungraded_missing_audio_transcript"
+          ? "Ungraded · missing audio transcript"
+          : payload.evaluation_status === "fallback"
+            ? "Fallback · not a verified result"
+            : null;
+        throw new Error(stateLabel ? `${stateLabel}: ${payload.error || "Academis could not complete the grading request."}` : payload.error || "Academis could not complete the grading request.");
+      }
       if (!isAcademisInsight(payload.insight)) {
         throw new Error("Academis returned an incomplete grading result.");
       }
@@ -3104,6 +3117,26 @@ export function SubmissionEvaluator({
           </div>}
 
           {!isAcademisLoading && academisInsight && <>
+            {(() => {
+              const status = academisInsight.result.evaluation_status;
+              const basis = academisInsight.result.grading_basis;
+              if (!status) return null;
+              const statusLabel = status === "completed"
+                ? "Completed"
+                : status === "fallback"
+                  ? "Fallback · not a verified result"
+                  : "Ungraded · missing audio transcript";
+              const statusClass = status === "completed"
+                ? "border-emerald-500/30 bg-emerald-500/[0.06] text-emerald-300"
+                : status === "fallback"
+                  ? "border-amber-500/30 bg-amber-500/[0.06] text-amber-300"
+                  : "border-rose-500/30 bg-rose-500/[0.06] text-rose-300";
+              return <div className="flex flex-wrap gap-2" aria-label="Academis evaluation state">
+                <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase ${statusClass}`}>{statusLabel}</span>
+                {basis === "text_transcript" && <span className="rounded-full border border-sky-500/30 bg-sky-500/[0.06] px-2.5 py-1 text-[10px] font-semibold uppercase text-sky-300">Graded from transcript/text only</span>}
+                {basis === "text" && status === "completed" && <span className="rounded-full border border-sky-500/30 bg-sky-500/[0.06] px-2.5 py-1 text-[10px] font-semibold uppercase text-sky-300">Graded from text only</span>}
+              </div>;
+            })()}
             <section aria-label="Granular rubric scores">
               <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
                 <div>

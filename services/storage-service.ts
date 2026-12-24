@@ -343,7 +343,13 @@ export async function fetchLessonState(
         : [],
     };
     writeJson(getLessonStateKey(slug, studentToken), state);
-    return getStateForMode(slug, studentToken, mode) || state;
+    const cachedState = getStateForMode(slug, studentToken, mode);
+    if (Array.isArray(result.testSummaries)) {
+      return cachedState
+        ? { ...cachedState, testSummaries: state.testSummaries }
+        : state;
+    }
+    return cachedState || state;
   } catch (error) {
     cacheReadError(error, `Lesson state ${slug}`);
     return getStateForMode(slug, studentToken, mode);

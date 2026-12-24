@@ -54,8 +54,9 @@ export async function GET(request: Request) {
       stage_id: string;
       task_id: string;
       published_content: unknown;
+      report_data: Record<string, unknown>;
     }>(
-      `SELECT DISTINCT ON (stage_id, task_id) stage_id, task_id, published_content
+      `SELECT DISTINCT ON (stage_id, task_id) stage_id, task_id, published_content, report_data
        FROM public.student_task_reports
        WHERE student_id = $1 AND module_id = $2 AND is_published = true
        ORDER BY stage_id, task_id, updated_at DESC, created_at DESC`,
@@ -66,6 +67,7 @@ export async function GET(request: Request) {
         stageId: row.stage_id,
         taskId: row.task_id,
         publishedContent: row.published_content,
+        reportData: row.report_data,
       })),
     });
   } catch (error) {

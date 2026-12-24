@@ -51,7 +51,13 @@ const MAX_STAGE_CONTEXT_TASKS = 8;
 const MAX_AUDIO_BYTES = 12 * 1024 * 1024;
 const MAX_AUDIO_URL_LENGTH = 2048;
 
+type AcademisEvaluationStatus = "completed" | "fallback" | "ungraded_missing_audio_transcript";
+
+type AcademisGradingBasis = "text" | "audio_verified" | "text_transcript";
+
 interface AcademisInsight {
+  evaluation_status?: AcademisEvaluationStatus;
+  grading_basis?: AcademisGradingBasis;
   criteria_scores: Record<string, number | null>;
   overall_band_score: number | null;
   student_summary: string;
@@ -269,12 +275,23 @@ function createEvaluationFallbackInsight(reason: string): AcademisInsight {
   };
 }
 
-function createEvaluationFallbackResponse(error: string, requestId?: string) {
+function createEvaluationFallbackResponse(
+  error: string,
+  requestId?: string,
+  status: AcademisEvaluationStatus = "fallback",
+  gradingBasis: AcademisGradingBasis = "text",
+) {
   return NextResponse.json({
-    insight: createEvaluationFallbackInsight(error),
+    insight: {
+      ...createEvaluationFallbackInsight(error),
+      evaluation_status: status,
+      grading_basis: gradingBasis,
+    },
     reportSaved: false,
     insightSaved: false,
-    fallback: true,
+    evaluation_status: status,
+    grading_basis: gradingBasis,
+    fallback: status === "fallback",
     error,
     ...(requestId ? { requestId } : {}),
   });
@@ -353,7 +370,17 @@ function createFallbackInsight(publishedContent: unknown, reportData: Record<str
     index: row[0],
     status_axis: row[1],
   })));
+  const evaluationStatus = reportData.evaluation_status === "fallback"
+    || reportData.evaluation_status === "ungraded_missing_audio_transcript"
+    ? reportData.evaluation_status
+    : "completed";
+  const gradingBasis = reportData.grading_basis === "text_transcript"
+    || reportData.grading_basis === "audio_verified"
+    ? reportData.grading_basis
+    : "text";
   return {
+    evaluation_status: evaluationStatus,
+    grading_basis: gradingBasis,
     criteria_scores: criteriaScores,
     overall_band_score: calculateAcademisScoreMean(criteriaScores),
     student_summary: getAcademisPublishedPreviewText(publishedContent),
@@ -736,6 +763,14 @@ export async function POST(request: Request) {
     const isSpeakingEvaluation = body.stageId === "speaking"
       || audioResponseSubmitted
       || Boolean(evaluationTranscript || referenceTranscript);
+    const evaluationStatus: AcademisEvaluationStatus = audioResponseSubmitted && !evaluationTranscript
+      ? "ungraded_missing_audio_transcript"
+      : "completed";
+    const gradingBasis: AcademisGradingBasis = evaluationTranscript
+      ? "text_transcript"
+      : audioResponseSubmitted
+        ? "text"
+        : "text";
     const model = profile.model;
     const tier = body.tier as AcademisTier;
     const usesReflectionActionRubric = /\b(?:reflection|actionable tasks?)\b/i.test(
@@ -897,6 +932,8 @@ export async function POST(request: Request) {
           error: process.env.NODE_ENV === "development"
             ? errorMessage
             : "Academis took too long to respond. Try again.",
+          evaluation_status: evaluationStatus,
+          grading_basis: gradingBasis,
           requestId,
         }, { status: 504 });
       }
@@ -904,6 +941,8 @@ export async function POST(request: Request) {
         error: process.env.NODE_ENV === "development"
           ? developmentMessage
           : "Academis could not connect to the grading service. Try again shortly.",
+        evaluation_status: evaluationStatus,
+        grading_basis: gradingBasis,
         requestId,
       }, { status: 502 });
     }
@@ -915,6 +954,8 @@ export async function POST(request: Request) {
       });
       return NextResponse.json({
         error: "The Google AI Studio free-tier quota has been reached.",
+        evaluation_status: evaluationStatus,
+        grading_basis: gradingBasis,
         errorCode: "FREE_QUOTA_EXCEEDED",
         retryAfterText,
         requestId,
@@ -945,6 +986,8 @@ export async function POST(request: Request) {
         error: process.env.NODE_ENV === "development"
           ? errorMessage
           : "Academis could not complete the grading request. Try again shortly.",
+        evaluation_status: evaluationStatus,
+        grading_basis: gradingBasis,
         requestId,
       }, { status: 502 });
     }
@@ -964,7 +1007,7 @@ export async function POST(request: Request) {
         audioFormat: audioPart?.input_audio.format,
         audioBytes: audio?.body.byteLength,
       });
-      return createEvaluationFallbackResponse("Academis returned a response that was not valid JSON.", requestId);
+      return createEvaluationFallbackResponse("Academis returned a response that was not valid JSON.", requestId, evaluationStatus, gradingBasis);
     }
     failureStage = "response_parsing";
     const { text: extractedContent, detail } = standardAiAdapter.extractText(completion);
@@ -991,7 +1034,7 @@ export async function POST(request: Request) {
           responseShape: getAiResponseShape(completion),
         });
       }
-      return createEvaluationFallbackResponse(error, requestId);
+      return createEvaluationFallbackResponse(error, requestId, evaluationStatus, gradingBasis);
     }
 
     failureStage = "report_preparation";
@@ -1005,6 +1048,8 @@ export async function POST(request: Request) {
       submission_id: submission.id,
       stage_title: body.stageTitle,
       task_title: body.taskTitle,
+      evaluation_status: evaluationStatus,
+      grading_basis: gradingBasis,
     };
     let reportId: string;
     try {
@@ -1028,6 +1073,8 @@ export async function POST(request: Request) {
       logDatabaseError("Unable to save the ACADEMIS student-task report:", error);
       return NextResponse.json({
         error: "Academis generated a report, but it could not be saved. Ensure migration 067 is applied to PaasTA PostgreSQL.",
+        evaluation_status: "fallback",
+        grading_basis: gradingBasis,
       }, { status: 500 });
     }
 
@@ -1073,6 +1120,8 @@ export async function POST(request: Request) {
     return NextResponse.json({
       insight: responseInsight,
       insightSaved,
+      evaluation_status: evaluationStatus,
+      grading_basis: gradingBasis,
       reportSaved: true,
       reportId,
       report: {
@@ -1100,6 +1149,8 @@ export async function POST(request: Request) {
     if (error instanceof Error && error.name === "TimeoutError") {
       return NextResponse.json({
         error: "Academis took too long to respond. Try again.",
+        evaluation_status: "fallback",
+        grading_basis: "text",
         requestId,
       }, { status: 504 });
     }
