@@ -43,6 +43,7 @@ export interface ReportCardTestSummary {
   maxScore: number;
   percentage?: number;
   status: "draft" | "published";
+  linkedToLesson?: boolean;
   publishedAt?: string | null;
   sectionScores?: Record<string, { score: number; maxScore: number; percentage: number }>;
   overallFeedback?: string;

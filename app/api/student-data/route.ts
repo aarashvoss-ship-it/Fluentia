@@ -145,19 +145,54 @@ async function lessonStateGet(request: Request, studentId: string) {
     }
     let testSummaries: JsonRecord[] = [];
     if (params.get("mode") !== "interactive") {
-      const testResult = await getPostgresPool().query<JsonRecord>(
-        `SELECT attempts.id::text AS attempt_id, tests.title AS test_title,
-                evaluations.total_score, evaluations.max_score,
-                evaluations.overall_feedback, evaluations.published_at
-         FROM public.instructor_test_attempts AS attempts
-         JOIN public.instructor_tests AS tests ON tests.id = attempts.test_id
-         JOIN public.instructor_test_evaluations AS evaluations
-           ON evaluations.attempt_id = attempts.id
-          AND evaluations.status = 'published'
-         WHERE attempts.student_id = $1::uuid AND attempts.status = 'submitted'
-         ORDER BY evaluations.published_at DESC NULLS LAST, tests.title`,
-        [studentId],
+      const linkTable = await getPostgresPool().query<{ exists: boolean }>(
+        `SELECT to_regclass('public.lesson_test_links') IS NOT NULL AS exists`,
       );
+      let testResult: { rows: JsonRecord[] };
+      if (linkTable.rows[0]?.exists) {
+        testResult = await getPostgresPool().query<JsonRecord>(
+          `SELECT attempts.id::text AS attempt_id, tests.title AS test_title,
+                  evaluations.total_score, evaluations.max_score,
+                  evaluations.overall_feedback, evaluations.published_at,
+                  EXISTS (
+                    SELECT 1 FROM public.lesson_test_links AS link
+                    WHERE link.lesson_id = $2::uuid AND link.test_id = tests.id
+                  ) AS linked_to_lesson
+           FROM public.instructor_test_attempts AS attempts
+           JOIN public.instructor_tests AS tests ON tests.id = attempts.test_id
+           JOIN public.instructor_test_evaluations AS evaluations
+             ON evaluations.attempt_id = attempts.id
+            AND evaluations.status = 'published'
+           WHERE attempts.student_id = $1::uuid AND attempts.status = 'submitted'
+             AND (
+               EXISTS (
+                 SELECT 1 FROM public.lesson_test_links AS lesson_link
+                 WHERE lesson_link.lesson_id = $2::uuid AND lesson_link.test_id = tests.id
+               )
+               OR NOT EXISTS (
+                 SELECT 1 FROM public.lesson_test_links AS lesson_link
+                 WHERE lesson_link.lesson_id = $2::uuid
+               )
+             )
+           ORDER BY linked_to_lesson DESC, evaluations.published_at DESC NULLS LAST, tests.title`,
+          [studentId, lesson.id],
+        );
+      } else {
+        testResult = await getPostgresPool().query<JsonRecord>(
+          `SELECT attempts.id::text AS attempt_id, tests.title AS test_title,
+                  evaluations.total_score, evaluations.max_score,
+                  evaluations.overall_feedback, evaluations.published_at,
+                  false AS linked_to_lesson
+           FROM public.instructor_test_attempts AS attempts
+           JOIN public.instructor_tests AS tests ON tests.id = attempts.test_id
+           JOIN public.instructor_test_evaluations AS evaluations
+             ON evaluations.attempt_id = attempts.id
+            AND evaluations.status = 'published'
+           WHERE attempts.student_id = $1::uuid AND attempts.status = 'submitted'
+           ORDER BY evaluations.published_at DESC NULLS LAST, tests.title`,
+          [studentId],
+        );
+      }
       testSummaries = testResult.rows;
     }
     return NextResponse.json({

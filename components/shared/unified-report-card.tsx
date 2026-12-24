@@ -519,11 +519,11 @@ export function UnifiedReportCard({
         })}
       </div>
     </section>}
-    {normalizedTestSummaries.length > 0 && <section aria-label="Standalone test evaluations" className="space-y-3 rounded-xl border border-sky-500/25 bg-sky-950/20 p-4 sm:p-5">
+    {normalizedTestSummaries.length > 0 && <section aria-label="Lesson test evaluations" className="space-y-3 rounded-xl border border-sky-500/25 bg-sky-950/20 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-800/40 pb-3">
         <div>
-          <h3 className="text-lg font-semibold text-white">Standalone Test Evaluations</h3>
-          <p className="mt-1 text-xs text-stone-400">Published test results for this student shown alongside the lesson report card.</p>
+          <h3 className="text-lg font-semibold text-white">{normalizedTestSummaries.some((summary) => summary.linkedToLesson) ? "Linked Test Evaluations" : "Standalone Published Test Evaluations"}</h3>
+          <p className="mt-1 text-xs text-stone-400">{normalizedTestSummaries.some((summary) => summary.linkedToLesson) ? "Published tests explicitly linked to this lesson." : "No lesson-test links exist yet; showing standalone published tests for this student as a fallback."}</p>
         </div>
         {testSummaryAggregate && <span className="rounded-lg border border-sky-400/30 bg-sky-500/10 px-3 py-1.5 text-sm font-semibold text-sky-100">
           Test average: {testSummaryAggregate.percentage.toFixed(1)}% · {testSummaryAggregate.publishedCount} published

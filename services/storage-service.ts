@@ -336,6 +336,7 @@ export async function fetchLessonState(
             maxScore,
             percentage: maxScore > 0 ? Math.round((totalScore / maxScore) * 10000) / 100 : 0,
             status: "published",
+            linkedToLesson: summary.linked_to_lesson === true,
             publishedAt: typeof summary.published_at === "string" ? summary.published_at : null,
             overallFeedback: typeof summary.overall_feedback === "string" ? summary.overall_feedback : "",
           }];

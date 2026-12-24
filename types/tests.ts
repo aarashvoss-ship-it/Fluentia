@@ -167,6 +167,7 @@ export interface PublishedTestReportSummary {
   maxScore: number;
   percentage?: number;
   status: "draft" | "published";
+  linkedToLesson?: boolean;
   publishedAt?: string | null;
   sectionScores?: Record<string, TestSectionScore>;
   overallFeedback?: string;
