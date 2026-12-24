@@ -55,6 +55,29 @@ type AcademisEvaluationStatus = "completed" | "fallback" | "ungraded_missing_aud
 
 type AcademisGradingBasis = "text" | "audio_verified" | "text_transcript";
 
+interface AcademisLogEvent {
+  requestId: string;
+  provider?: AiModelProfile["provider"];
+  model?: string;
+  status: AcademisEvaluationStatus;
+  gradingBasis: AcademisGradingBasis;
+  latencyMs: number;
+  errorStage: string | null;
+}
+
+function logAcademisEvent(event: AcademisLogEvent) {
+  const method = event.errorStage ? console.error : console.info;
+  method("ACADEMIS_REQUEST", {
+    requestId: event.requestId,
+    provider: event.provider || null,
+    model: event.model || null,
+    status: event.status,
+    grading_basis: event.gradingBasis,
+    latencyMs: event.latencyMs,
+    errorStage: event.errorStage,
+  });
+}
+
 interface AcademisInsight {
   evaluation_status?: AcademisEvaluationStatus;
   grading_basis?: AcademisGradingBasis;
@@ -280,7 +303,21 @@ function createEvaluationFallbackResponse(
   requestId?: string,
   status: AcademisEvaluationStatus = "fallback",
   gradingBasis: AcademisGradingBasis = "text",
+  provider?: AiModelProfile["provider"],
+  model?: string,
+  requestStartedAt?: number,
 ) {
+  if (requestId) {
+    logAcademisEvent({
+      requestId,
+      provider,
+      model,
+      status,
+      gradingBasis,
+      latencyMs: requestStartedAt ? Date.now() - requestStartedAt : 0,
+      errorStage: "response_parsing",
+    });
+  }
   return NextResponse.json({
     insight: {
       ...createEvaluationFallbackInsight(error),
@@ -596,6 +633,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const requestId = randomUUID();
+  const requestStartedAt = Date.now();
   const user = await getServerSessionUser();
   if (!user) return NextResponse.json({ error: "Sign in to use Academis." }, { status: 401 });
   if (user.role !== "instructor" && user.role !== "admin") {
@@ -668,7 +707,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: `Academis is not configured. Set ${keyNames} on the server.` }, { status: 503 });
   }
 
-  const requestId = randomUUID();
   let failureStage = "database_initialization";
   try {
     await initializeDatabase();
@@ -1007,7 +1045,7 @@ export async function POST(request: Request) {
         audioFormat: audioPart?.input_audio.format,
         audioBytes: audio?.body.byteLength,
       });
-      return createEvaluationFallbackResponse("Academis returned a response that was not valid JSON.", requestId, evaluationStatus, gradingBasis);
+      return createEvaluationFallbackResponse("Academis returned a response that was not valid JSON.", requestId, evaluationStatus, gradingBasis, profile.provider, model, requestStartedAt);
     }
     failureStage = "response_parsing";
     const { text: extractedContent, detail } = standardAiAdapter.extractText(completion);
@@ -1034,7 +1072,7 @@ export async function POST(request: Request) {
           responseShape: getAiResponseShape(completion),
         });
       }
-      return createEvaluationFallbackResponse(error, requestId, evaluationStatus, gradingBasis);
+      return createEvaluationFallbackResponse(error, requestId, evaluationStatus, gradingBasis, profile.provider, model, requestStartedAt);
     }
 
     failureStage = "report_preparation";
@@ -1117,6 +1155,15 @@ export async function POST(request: Request) {
       }
     }
 
+    logAcademisEvent({
+      requestId,
+      provider: profile.provider,
+      model,
+      status: evaluationStatus,
+      gradingBasis,
+      latencyMs: Date.now() - requestStartedAt,
+      errorStage: null,
+    });
     return NextResponse.json({
       insight: responseInsight,
       insightSaved,
@@ -1137,6 +1184,15 @@ export async function POST(request: Request) {
     const message = error instanceof Error ? error.message : String(error);
     const code = error !== null && typeof error === "object" && "code" in error
       && typeof error.code === "string" ? error.code : undefined;
+    logAcademisEvent({
+      requestId,
+      provider: profile.provider,
+      model: profile.model,
+      status: "fallback",
+      gradingBasis: "text",
+      latencyMs: Date.now() - requestStartedAt,
+      errorStage: failureStage,
+    });
     console.error("ACADEMIS evaluation request failed:", {
       requestId,
       stage: failureStage,
