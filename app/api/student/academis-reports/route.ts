@@ -5,6 +5,40 @@ import { getServerSessionUser } from "@/lib/server/session";
 export const runtime = "nodejs";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const INSTRUCTOR_ONLY_REPORT_KEYS = new Set([
+  "instructor_only_table",
+  "markdown_table",
+  "raw_output",
+  "parsed_output",
+]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function sanitizeStudentReportData(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sanitizeStudentReportData);
+  if (!isRecord(value)) return value;
+
+  const sanitized: Record<string, unknown> = {};
+  for (const [key, nestedValue] of Object.entries(value)) {
+    if (INSTRUCTOR_ONLY_REPORT_KEYS.has(key)) continue;
+
+    const cleanValue = sanitizeStudentReportData(nestedValue);
+    if (key === "standard_evaluation_report" && isRecord(cleanValue) && Array.isArray(cleanValue.rows)) {
+      cleanValue.rows = cleanValue.rows.map((row) => {
+        if (!isRecord(row)) return row;
+        const studentRow: Record<string, unknown> = {};
+        for (const [field, fieldValue] of Object.entries(row)) {
+          if (field !== "strengths_weaknesses_diagnostics") studentRow[field] = fieldValue;
+        }
+        return studentRow;
+      });
+    }
+    sanitized[key] = cleanValue;
+  }
+  return sanitized;
+}
 
 export async function GET(request: Request) {
   const user = await getServerSessionUser();
@@ -67,7 +101,7 @@ export async function GET(request: Request) {
         stageId: row.stage_id,
         taskId: row.task_id,
         publishedContent: row.published_content,
-        reportData: row.report_data,
+        reportData: sanitizeStudentReportData(row.report_data),
       })),
     });
   } catch (error) {
