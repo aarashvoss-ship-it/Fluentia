@@ -473,6 +473,7 @@ export interface UnifiedReportTask {
   id: string;
   title?: string;
   prompt?: string;
+  promptIsMarkdown?: boolean;
   studentAnswer: string;
   studentTranscript?: string;
   referenceTranscript?: string;

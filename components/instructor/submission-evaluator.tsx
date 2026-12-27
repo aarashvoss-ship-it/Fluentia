@@ -6,6 +6,7 @@ import { LessonEvaluation } from "@/types/lesson";
 import { getInstructorSubmissionData, saveInstructorEvaluation } from "@/lib/evaluations";
 import { uploadVoiceFeedback } from "@/services/storage-service";
 import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
+import { MarkdownContent } from "@/components/study-room/markdown-content";
 import { AudioRecorder } from "@/components/shared/audio-recorder";
 import { TiptapEditor } from "@/components/shared/tiptap-editor";
 import { type UnifiedReportStage } from "@/components/shared/unified-report-card";
@@ -2219,7 +2220,9 @@ export function SubmissionEvaluator({
               >
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-500">Task Prompt {task.taskNumber ?? index + 1}</p>
-                  <h3 className="mt-1 whitespace-pre-wrap break-words text-sm font-medium leading-relaxed text-stone-100">{stripMarkdown(task.prompt || task.title || "Task prompt not available.")}</h3>
+                  {task.promptIsMarkdown
+                    ? <MarkdownContent value={task.prompt || task.title || "Task prompt not available."} className="mt-1 break-words text-sm font-medium leading-relaxed text-stone-100" />
+                    : <h3 className="mt-1 whitespace-pre-wrap break-words text-sm font-medium leading-relaxed text-stone-100">{stripMarkdown(task.prompt || task.title || "Task prompt not available.")}</h3>}
                 </div>
                 <div className={`rounded-lg border p-4 ${responseBoxClass}`}>
                   <p className={`text-[10px] font-semibold uppercase tracking-[0.12em] ${responseLabelClass}`}>{taskEvaluationText?.source === "shadowing_reference" ? "Shadowing transcript" : taskEvaluationText?.source === "student" ? "Student transcript" : "Student response"}</p>
@@ -2661,9 +2664,11 @@ export function SubmissionEvaluator({
                 Task prompt
                 <ChevronDown className="h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
               </summary>
-              <p className="max-h-20 overflow-y-auto whitespace-pre-wrap break-words px-2.5 pb-2.5 text-[10px] leading-relaxed text-stone-300">
-                {stripMarkdown(activeTaskPrompt || "No task prompt is available.")}
-              </p>
+              <div className="max-h-20 overflow-y-auto whitespace-pre-wrap break-words px-2.5 pb-2.5 text-[10px] leading-relaxed text-stone-300">
+                {activeTask.promptIsMarkdown
+                  ? <MarkdownContent value={activeTaskPrompt || "No task prompt is available."} className="text-[10px] leading-relaxed text-stone-300" />
+                  : stripMarkdown(activeTaskPrompt || "No task prompt is available.")}
+              </div>
             </details>
             <details className="group rounded-md border border-border bg-background/60">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-500/60">

@@ -37,6 +37,7 @@ import {
   normalizeFillInBlankTokens,
   normalizeQuizQuestion,
   normalizeQuizQuestionType,
+  parseFillInBlankResponses,
   parseFillInBlanks,
 } from "@/lib/fill-in-blanks";
 import { formatMatchingAnswer, formatMatchingSelections } from "@/lib/quiz-matching";
@@ -4534,6 +4535,7 @@ export default function InstructorWorkstationPage({
     { id: "speaking", title: "Speaking", prompt: speakingContent.scenario?.text, tasks: [] },
   ];
   const reviewQuestionText: Record<string, string> = {};
+  const reviewQuestionMarkdownText: Record<string, string> = {};
   const writingPrompt = getReviewPrompt(writingContent.prompt?.text);
   const speakingPrompt = getReviewPrompt(
     speakingContent.scenario?.text,
@@ -4556,6 +4558,13 @@ export default function InstructorWorkstationPage({
     speaking: 0,
   };
   const reviewStageForKey: Record<string, InstructorReviewStageId> = { warm_up: "warm_up", writingText: "writing", speaking: "speaking" };
+  const reviewFillInBlankGroups: Array<{
+    id: string;
+    stage: InstructorReviewStageId;
+    responseKeys: string[];
+    responses: string[];
+  }> = [];
+  const normalizeReviewResponseKey = (key: string) => key.trim().toLowerCase().replace(/[\s_-]+/g, "");
   const reviewTranscripts: Record<string, string> = {};
   const getReviewTranscript = (value: unknown) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
@@ -4653,6 +4662,38 @@ export default function InstructorWorkstationPage({
       if (shouldAutoCheck) reviewAutoCheckKeys.add(key);
     }
   };
+  const addFillInBlankReference = (
+    stage: InstructorReviewStageId,
+    key: string,
+    text: string,
+    acceptableAnswers: string[][],
+    taskNumber: number,
+  ) => {
+    const parsedBlanks = parseFillInBlanks(text, acceptableAnswers.map((answers) => answers[0] || ""));
+    const blankCount = Math.max(parsedBlanks.length, acceptableAnswers.length);
+    if (!blankCount) return;
+
+    const expectedAnswers = Array.from({ length: blankCount }, (_, index) =>
+      acceptableAnswers[index]?.length
+        ? acceptableAnswers[index]
+        : parsedBlanks[index]?.answer ? [parsedBlanks[index].answer] : [],
+    );
+    const prompt = normalizeFillInBlankTokens(text, [], false).replace(
+      FILL_IN_BLANKS_PATTERN,
+      '<span class="inline-block min-w-[4rem] border-b border-current align-baseline">-----</span>',
+    );
+    const modelAnswer = expectedAnswers.length === 1
+      ? expectedAnswers[0].join(" / ")
+      : expectedAnswers.map((answers, index) => `Blank ${index + 1}: ${answers.join(" / ")}`).join("\n");
+    addReviewReference(stage, key, prompt, modelAnswer || undefined, expectedAnswers.length === 1, taskNumber);
+    reviewQuestionMarkdownText[key] = prompt;
+    reviewFillInBlankGroups.push({
+      id: key,
+      stage,
+      responseKeys: expectedAnswers.map((_, index) => `${key}-blank-${index}`),
+      responses: Array.from({ length: expectedAnswers.length }, () => ""),
+    });
+  };
   if (!(warmUpContent.blocks || []).length) {
     addReviewReference("warm_up", "warm_up", warmUpPrompt || "Warm-up reflection");
   }
@@ -4693,23 +4734,7 @@ export default function InstructorWorkstationPage({
           }
           if (normalizeQuizQuestionType(question.type, question.question_type) === "fill_in_the_blanks") {
             const mappedAcceptableAnswers = getQuizQuestionAcceptableAnswers(question);
-            const parsedBlanks = parseFillInBlanks(
-              questionText,
-              mappedAcceptableAnswers.map((answers) => answers[0] || ""),
-            );
-            const acceptableAnswers = mappedAcceptableAnswers.length > 0
-              ? mappedAcceptableAnswers
-              : parsedBlanks.map((blank) => [blank.answer]);
-            const plainPrompt = normalizeFillInBlankTokens(questionText, [], false)
-              .replace(FILL_IN_BLANKS_PATTERN, "_____ ");
-            parsedBlanks.forEach((blank, index) => addReviewReference(
-              step,
-              `${question.id}-blank-${index}`,
-              `${plainPrompt} (Blank ${index + 1})`,
-              acceptableAnswers[index]?.join(" / ") || blank.answer,
-              true,
-              taskNumber,
-            ));
+            addFillInBlankReference(step, question.id, questionText, mappedAcceptableAnswers, taskNumber);
           } else {
             const answerKey = question.correct_answer
               || question.correctAnswer
@@ -4737,15 +4762,7 @@ export default function InstructorWorkstationPage({
         });
       } else if (block.type === "fill-in-the-blanks") {
         const taskNumber = nextReviewTaskNumber(step);
-        block.acceptableAnswers.forEach((answers, index) => addReviewReference(
-          step,
-          `${block.id}-blank-${index}`,
-          `${normalizeFillInBlankTokens(block.textWithBlanks, [], false)
-            .replace(FILL_IN_BLANKS_PATTERN, "_____ ")} (Blank ${index + 1})`,
-          answers.join(" / "),
-          true,
-          taskNumber,
-        ));
+        addFillInBlankReference(step, block.id, block.textWithBlanks, block.acceptableAnswers, taskNumber);
       } else if (block.type === "video" && block.reflection_prompt_text) {
         addReviewReference(step, `${block.id}-reflection`, block.reflection_prompt_text);
       } else if (block.type === "writing") {
@@ -4762,12 +4779,16 @@ export default function InstructorWorkstationPage({
     });
   });
   const getDisplayQuestion = (key: string, fallbackStage: InstructorReviewStageId) => {
+    const normalizedKey = normalizeReviewResponseKey(key);
+    const matchingMarkdownQuestion = Object.entries(reviewQuestionMarkdownText).find(([questionKey]) => (
+      normalizeReviewResponseKey(questionKey) === normalizedKey
+    ))?.[1];
+    if (matchingMarkdownQuestion) return matchingMarkdownQuestion;
     const exactQuestion = reviewQuestionText[key];
     if (exactQuestion) return stripReviewMarkdown(exactQuestion);
-    const normalizedKey = key.trim().toLowerCase().replace(/[\s_-]+/g, "");
     const matchingQuestion = Object.entries(reviewQuestionText).find(([questionKey, question]) => (
       question.trim()
-      && questionKey.trim().toLowerCase().replace(/[\s_-]+/g, "") === normalizedKey
+      && normalizeReviewResponseKey(questionKey) === normalizedKey
     ))?.[1];
     if (matchingQuestion) return stripReviewMarkdown(matchingQuestion);
     const blankMatch = key.match(/-blank-(\d+)$/i);
@@ -4793,10 +4814,13 @@ export default function InstructorWorkstationPage({
           ? modelAnswer.split(/[\/|]/).some((candidate) => normalizeReviewAnswer(candidate) === normalizedStudentAnswer)
           : undefined
       : undefined;
+    const prompt = getDisplayQuestion(key, stageId);
+    const promptIsMarkdown = Boolean(reviewQuestionMarkdownText[key]);
     const task = {
       id: key,
-      title: getDisplayQuestion(key, stageId),
-      prompt: getDisplayQuestion(key, stageId),
+      title: promptIsMarkdown ? stripReviewMarkdown(prompt) : prompt,
+      prompt,
+      promptIsMarkdown,
       studentAnswer: audioUrl || isUrl ? studentTranscript || "Audio response submitted" : answer,
       studentTranscript,
       referenceTranscript: reviewReferenceTranscripts[key],
@@ -4806,12 +4830,16 @@ export default function InstructorWorkstationPage({
       autoCheck: reviewAutoCheckKeys.has(key),
       audioUrls: audioUrl || isUrl ? [audioUrl || answer] : undefined,
     };
-    const existingTaskIndex = stage.tasks.findIndex((existingTask) => existingTask.id === key);
+    const normalizedKey = normalizeReviewResponseKey(key);
+    const isWritingTextAlias = stageId === "writing" && normalizedKey === "writingtext";
+    const existingTaskIndex = stage.tasks.findIndex((existingTask) => existingTask.id === key
+      || (isWritingTextAlias && normalizeReviewResponseKey(existingTask.id) === normalizedKey));
     if (existingTaskIndex >= 0) {
       const existingTask = stage.tasks[existingTaskIndex];
       stage.tasks[existingTaskIndex] = {
         ...existingTask,
         ...task,
+        id: existingTask.id,
         studentAnswer: studentTranscript || (audioUrl || isUrl ? existingTask.studentAnswer.trim() || "Audio response submitted" : answer),
         studentTranscript: studentTranscript || existingTask.studentTranscript,
         audioUrls: [...new Set([...(existingTask.audioUrls || []), ...(task.audioUrls || [])])],
@@ -4837,6 +4865,27 @@ export default function InstructorWorkstationPage({
             ? String(response)
             : Array.isArray(response) ? response.map(String).join("\n") : transcript;
       if (answer === undefined || !answer.trim()) return;
+      const normalizedResponseKey = normalizeReviewResponseKey(key);
+      const fillInBlankGroup = reviewFillInBlankGroups.find((group) => (
+        normalizeReviewResponseKey(group.id) === normalizedResponseKey
+        || group.responseKeys.some((responseKey) => normalizeReviewResponseKey(responseKey) === normalizedResponseKey)
+      ));
+      if (fillInBlankGroup) {
+        if (normalizeReviewResponseKey(fillInBlankGroup.id) === normalizedResponseKey) {
+          const responses = Array.isArray(response)
+            ? response.map(String)
+            : parseFillInBlankResponses(answer, fillInBlankGroup.responses.length);
+          responses.forEach((value, index) => {
+            if (value?.trim() && index < fillInBlankGroup.responses.length) fillInBlankGroup.responses[index] = value;
+          });
+        } else {
+          const blankIndex = fillInBlankGroup.responseKeys.findIndex(
+            (responseKey) => normalizeReviewResponseKey(responseKey) === normalizedResponseKey,
+          );
+          if (blankIndex >= 0) fillInBlankGroup.responses[blankIndex] = answer;
+        }
+        return;
+      }
       const metadata = response && typeof response === "object" && !Array.isArray(response)
         ? response as Record<string, unknown>
         : undefined;
@@ -4876,6 +4925,15 @@ export default function InstructorWorkstationPage({
   appendAnswers(submittedAnswers?.writing_responses, "writing");
   appendAnswers(submittedAnswers?.blockResponses, "lesson");
   appendAnswers(submittedAnswers?.quizSelections, "lesson");
+  reviewFillInBlankGroups.forEach((group) => {
+    const hasResponses = group.responses.some((response) => response.trim());
+    const studentAnswer = hasResponses
+      ? group.responses.length === 1
+        ? group.responses[0].trim()
+        : group.responses.map((response, index) => `Blank ${index + 1}: ${response.trim() || "(no response)"}`).join("\n")
+      : "";
+    addReviewAnswer(group.stage, group.id, studentAnswer);
+  });
   Object.entries((submittedAnswers?.audioUploads || {}) as Record<string, unknown>).forEach(([key, upload]) => {
     const uploadRecord = upload && typeof upload === "object" && !Array.isArray(upload)
       ? upload as Record<string, unknown>
