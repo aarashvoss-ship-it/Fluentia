@@ -442,7 +442,7 @@ async function getAuthorizedSubmission(submissionId: string, userId: string, rol
     audio_url: string | null;
   }>(
     `SELECT submissions.id::text, submissions.lesson_id::text, submissions.student_id::text,
-            submissions.answers, submissions.audio_url,
+            submissions.answers, to_jsonb(submissions)->>'audio_url' AS audio_url,
             lessons.instructor_id::text
      FROM public.submissions
      JOIN public.lessons ON lessons.id = submissions.lesson_id
