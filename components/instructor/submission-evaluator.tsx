@@ -204,6 +204,8 @@ const DEFAULT_REPORT_STAGES: UnifiedReportStage[] = [
   { id: "speaking", title: "Speaking", tasks: [] },
 ];
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const STAGE_SUMMARY_TASK_ID = "__stage_summary__";
+const MAX_STAGE_SUMMARY_CONTEXT_TASKS = 8;
 const QUICK_EVALUATION_OPTIONS = [
   { id: "incorrect", label: "Incorrect", ratio: 0 },
   { id: "partial", label: "Partial", ratio: 0.5 },
@@ -261,6 +263,43 @@ function getTaskEvaluationText(task: UnifiedReportStage["tasks"][number]) {
     }
   }
   return undefined;
+}
+
+function getAcademisStageSummaryTarget(stage: UnifiedReportStage): {
+  task: UnifiedReportStage["tasks"][number];
+  stageTaskContexts: Array<{ task_id: string; task_title: string; task_prompt: string; student_response: string }>;
+} {
+  const stageTaskContexts = stage.tasks.slice(0, MAX_STAGE_SUMMARY_CONTEXT_TASKS).map((task) => {
+    const evaluationText = getTaskEvaluationText(task);
+    return {
+      task_id: task.id,
+      task_title: (task.title?.trim() || task.prompt?.trim() || "Untitled task").slice(0, MAX_ACADEMIS_TASK_TITLE_LENGTH),
+      task_prompt: (task.prompt?.trim() || task.title?.trim() || "No task prompt provided.").slice(0, 1200),
+      student_response: (evaluationText?.text.trim()
+        || (task.audioUrls?.length ? "Audio response submitted; transcript unavailable for grading." : "No written response submitted."))
+        .slice(0, 2000),
+    };
+  });
+  const taskTitle = `${stage.title} stage summary`;
+  const taskPrompt = `Evaluate the student's overall performance across the ${stage.title} stage. Synthesize evidence across the supplied task prompts and responses, identifying consistent strengths, recurring gaps, and meaningful variation. Do not treat this as a single-task evaluation.`;
+  const studentResponse = stageTaskContexts.map((task, index) => (
+    `${index + 1}. ${task.task_title}\nPrompt: ${task.task_prompt}\nStudent response: ${task.student_response}`
+  )).join("\n\n").slice(0, MAX_ACADEMIS_RESPONSE_LENGTH);
+  return {
+    task: {
+      id: STAGE_SUMMARY_TASK_ID,
+      title: taskTitle,
+      prompt: taskPrompt,
+      studentAnswer: studentResponse,
+      evaluationMode: "quick" as const,
+    },
+    stageTaskContexts,
+  };
+}
+
+function isQuickDominatedStage(stage: UnifiedReportStage) {
+  const quickTaskCount = stage.tasks.filter((task) => resolveEvaluationMode(task, stage.id) === "quick").length;
+  return stage.tasks.length > 0 && quickTaskCount > stage.tasks.length / 2;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -693,6 +732,10 @@ export function SubmissionEvaluator({
   const initialStage = stages.find((stage) => stage.tasks.length > 0) || stages[0];
   const [activeStageId, setActiveStageId] = useState(initialStage?.id || "report-card");
   const [activeTaskId, setActiveTaskId] = useState(initialStage?.tasks[0]?.id || "");
+  const [syncWithScroll, setSyncWithScroll] = useState(false);
+  const taskCardElementsRef = useRef(new Map<string, HTMLElement>());
+  const activeTaskIdRef = useRef(activeTaskId);
+  activeTaskIdRef.current = activeTaskId;
   const hasManuallySelectedStageRef = useRef(false);
   const [expandedTaskFeedback, setExpandedTaskFeedback] = useState<Record<string, boolean>>({});
   const [pendingTaskOverrideIds, setPendingTaskOverrideIds] = useState<Record<string, boolean>>({});
@@ -775,6 +818,7 @@ export function SubmissionEvaluator({
       }
       return;
     }
+    if (activeTaskId === STAGE_SUMMARY_TASK_ID && isQuickDominatedStage(stage)) return;
     if (!stage.tasks.some((task) => task.id === activeTaskId)) {
       setActiveTaskId(stage.tasks[0]?.id || "");
     }
@@ -1095,7 +1139,13 @@ export function SubmissionEvaluator({
     : Math.max(0, stages.findIndex((stage) => stage.id === activeStageId));
   const activeStage = stages[activeStageIndex];
   const activeStageTitle = activeStage ? activeStage.title : "Report Card";
-  const activeTask = activeStage?.tasks.find((task) => task.id === activeTaskId) || activeStage?.tasks[0];
+  const isStageSummaryTarget = activeTaskId === STAGE_SUMMARY_TASK_ID;
+  const stageSummaryTarget = isStageSummaryTarget && activeStage && isQuickDominatedStage(activeStage)
+    ? getAcademisStageSummaryTarget(activeStage)
+    : undefined;
+  const activeTask = isStageSummaryTarget
+    ? stageSummaryTarget?.task
+    : activeStage?.tasks.find((task) => task.id === activeTaskId) || activeStage?.tasks[0];
   const activeTaskEvaluationText = activeTask ? getTaskEvaluationText(activeTask) : undefined;
   const activeStageTaskSignature = activeStage?.tasks.map((task) => task.id).join("|") || "";
   const activeAcademisCacheKey = submissionId && activeStage && activeTask
@@ -1123,6 +1173,33 @@ export function SubmissionEvaluator({
     : undefined;
 
   useEffect(() => {
+    if (!syncWithScroll || !activeStage || isStageSummaryTarget || typeof IntersectionObserver === "undefined") return;
+    const visibleTasks = new Map<string, number>();
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        const taskId = (entry.target as HTMLElement).dataset.evaluationTaskId;
+        if (!taskId) return;
+        if (entry.isIntersecting) visibleTasks.set(taskId, entry.intersectionRatio);
+        else visibleTasks.delete(taskId);
+      });
+      const mostVisibleTaskId = [...visibleTasks.entries()]
+        .sort((first, second) => second[1] - first[1])[0]?.[0];
+      if (mostVisibleTaskId && mostVisibleTaskId !== activeTaskIdRef.current) {
+        activeTaskIdRef.current = mostVisibleTaskId;
+        setActiveTaskId(mostVisibleTaskId);
+        setAcademisInsight(null);
+        setAcademisError(null);
+        setFreeQuotaRetryAfterText(null);
+      }
+    }, { rootMargin: "-15% 0px -30% 0px", threshold: [0, 0.2, 0.5, 0.75, 1] });
+    activeStage.tasks.forEach((task) => {
+      const element = taskCardElementsRef.current.get(task.id);
+      if (element) observer.observe(element);
+    });
+    return () => observer.disconnect();
+  }, [syncWithScroll, activeStageId, activeStageTaskSignature, isStageSummaryTarget]);
+
+  useEffect(() => {
     if (!submissionId || !activeStage || !activeStage.tasks.length) return;
     const stageCacheKey = JSON.stringify([submissionId, activeStage.id]);
     if (academisLoadedStages[stageCacheKey]) return;
@@ -1142,7 +1219,11 @@ export function SubmissionEvaluator({
             if (!isRecord(savedReport)
               || typeof savedReport.taskId !== "string"
               || !isAcademisInsight(savedReport.insight)) continue;
-            const task = activeStage.tasks.find((candidate) => candidate.id === savedReport.taskId);
+            const stageSummaryTarget = savedReport.taskId === STAGE_SUMMARY_TASK_ID
+              ? getAcademisStageSummaryTarget(activeStage).task
+              : undefined;
+            const task = stageSummaryTarget
+              || activeStage.tasks.find((candidate) => candidate.id === savedReport.taskId);
             if (!task) continue;
             const taskPrompt = task.prompt?.trim() || task.title?.trim() || activeStage.prompt?.trim() || "";
             const evaluationText = getTaskEvaluationText(task);
@@ -1156,8 +1237,10 @@ export function SubmissionEvaluator({
                 || (task.audioUrls?.length
                   ? "Audio response submitted; transcript unavailable for grading."
                   : "No written response submitted.")).slice(0, MAX_ACADEMIS_RESPONSE_LENGTH),
-              studentTranscript: evaluationText?.text.trim() || undefined,
-              transcriptSource: evaluationText?.source,
+              ...(!stageSummaryTarget ? {
+                studentTranscript: evaluationText?.text.trim() || undefined,
+                transcriptSource: evaluationText?.source,
+              } : {}),
               referenceTranscript: task.referenceTranscript?.trim() || undefined,
               audioResponseSubmitted: Boolean(task.audioUrls?.length),
               ...(typeof savedReport.insight.used_model === "string"
@@ -1408,7 +1491,12 @@ export function SubmissionEvaluator({
   ) => {
     const selectedOption = selectionOverride || academisModelOption;
     const selectedStage = stages.find((stage) => stage.id === activeStageId);
-    const selectedTask = selectedStage?.tasks.find((task) => task.id === activeTaskId)
+    const isStageSummaryTarget = activeTaskId === STAGE_SUMMARY_TASK_ID;
+    const stageSummaryTarget = isStageSummaryTarget && selectedStage
+      ? getAcademisStageSummaryTarget(selectedStage)
+      : undefined;
+    const selectedTask = stageSummaryTarget?.task
+      || selectedStage?.tasks.find((task) => task.id === activeTaskId)
       || selectedStage?.tasks[0];
     const taskPrompt = selectedTask?.prompt?.trim()
       || selectedTask?.title?.trim()
@@ -1422,6 +1510,10 @@ export function SubmissionEvaluator({
       setAcademisError("Select a valid evaluation stage before running Academis.");
       return;
     }
+    if (isStageSummaryTarget && !isQuickDominatedStage(selectedStage)) {
+      setAcademisError("Stage summary evaluation is available when most tasks in the stage use quick evaluation.");
+      return;
+    }
     if (!selectedTask || !selectedTask.id || selectedTask.id.length > 200) {
       setAcademisError("Select a task from the current stage before running Academis.");
       return;
@@ -1431,8 +1523,8 @@ export function SubmissionEvaluator({
       return;
     }
     const evaluationText = getTaskEvaluationText(selectedTask);
-    const studentTranscript = evaluationText?.text.trim() || "";
-    const studentResponse = studentTranscript
+    const studentTranscript = isStageSummaryTarget ? "" : evaluationText?.text.trim() || "";
+    const studentResponse = evaluationText?.text.trim()
       || (selectedTask.audioUrls?.length
         ? "Audio response submitted; transcript unavailable for grading."
         : "No written response submitted.");
@@ -1440,7 +1532,7 @@ export function SubmissionEvaluator({
       .slice(0, MAX_ACADEMIS_TASK_TITLE_LENGTH);
     const requestTaskPrompt = taskPrompt.slice(0, MAX_ACADEMIS_TASK_PROMPT_LENGTH);
     const requestStudentResponse = studentResponse.slice(0, MAX_ACADEMIS_RESPONSE_LENGTH);
-    const stageTaskContexts = selectedStage.tasks.slice(0, 8).map((task) => {
+    const stageTaskContexts = stageSummaryTarget?.stageTaskContexts || selectedStage.tasks.slice(0, MAX_STAGE_SUMMARY_CONTEXT_TASKS).map((task) => {
       const peerEvaluationText = getTaskEvaluationText(task);
       return {
         task_id: task.id,
@@ -1459,9 +1551,11 @@ export function SubmissionEvaluator({
       taskPrompt: requestTaskPrompt,
       studentResponse: requestStudentResponse,
       studentTranscript: studentTranscript.slice(0, MAX_ACADEMIS_RESPONSE_LENGTH) || undefined,
-      transcriptSource: evaluationText?.source,
-      referenceTranscript: selectedTask.referenceTranscript?.trim().slice(0, MAX_ACADEMIS_TASK_PROMPT_LENGTH) || undefined,
-      audioResponseSubmitted: Boolean(selectedTask.audioUrls?.length),
+      transcriptSource: isStageSummaryTarget ? undefined : evaluationText?.source,
+      referenceTranscript: isStageSummaryTarget
+        ? undefined
+        : selectedTask.referenceTranscript?.trim().slice(0, MAX_ACADEMIS_TASK_PROMPT_LENGTH) || undefined,
+      audioResponseSubmitted: !isStageSummaryTarget && Boolean(selectedTask.audioUrls?.length),
       selectedModel: selectedOption.model,
       tier: selectedOption.tier,
       instructorPrompt: academisPromptRef.current.slice(0, MAX_INSTRUCTOR_PROMPT_LENGTH),
@@ -2250,6 +2344,11 @@ export function SubmissionEvaluator({
               const taskReport = academisResultsByTask[taskReportCacheKey];
               return <article
                 key={task.id}
+                ref={(element) => {
+                  if (element) taskCardElementsRef.current.set(task.id, element);
+                  else taskCardElementsRef.current.delete(task.id);
+                }}
+                data-evaluation-task-id={task.id}
                 onClick={() => {
                   if (activeTask?.id !== task.id) {
                     setActiveTaskId(task.id);
@@ -2690,8 +2789,11 @@ export function SubmissionEvaluator({
             <select
               value={activeTask?.id || ""}
               onChange={(event) => {
-                setActiveTaskId(event.target.value);
-                if (activeStage) applyAcademisTaskPrompt(activeStage.id, event.target.value);
+                const nextTaskId = event.target.value;
+                setActiveTaskId(nextTaskId);
+                if (activeStage && nextTaskId !== STAGE_SUMMARY_TASK_ID) {
+                  applyAcademisTaskPrompt(activeStage.id, nextTaskId);
+                }
                 setAcademisInsight(null);
                 setAcademisError(null);
                 setFreeQuotaRetryAfterText(null);
@@ -2701,6 +2803,9 @@ export function SubmissionEvaluator({
               className="mt-1.5 w-full rounded-md border border-border bg-[#0b0e13] px-2.5 py-2 text-xs text-stone-200 outline-none transition focus:border-amber-500/40 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {!activeStage?.tasks.length && <option value="">No tasks in this stage</option>}
+              {activeStage && isQuickDominatedStage(activeStage) && <option value={STAGE_SUMMARY_TASK_ID}>
+                {`${activeStage.title} stage summary · ${Math.min(activeStage.tasks.length, MAX_STAGE_SUMMARY_CONTEXT_TASKS)} tasks`}
+              </option>}
               {activeStage?.tasks.map((task, index) => {
                 const title = stripMarkdown(task.title || task.prompt || `Task ${index + 1}`)
                   .replace(/\s+/g, " ")
@@ -2714,6 +2819,21 @@ export function SubmissionEvaluator({
                 </option>;
               })}
             </select>
+          </label>
+          <label className="flex items-center gap-2 text-[10px] text-stone-400">
+            <input
+              type="checkbox"
+              checked={syncWithScroll}
+              onChange={(event) => {
+                setSyncWithScroll(event.currentTarget.checked);
+                if (event.currentTarget.checked && isStageSummaryTarget) {
+                  setActiveTaskId(activeStage?.tasks[0]?.id || "");
+                }
+              }}
+              disabled={!activeStage?.tasks.length || isAcademisLoading}
+              className="h-3.5 w-3.5 accent-amber-500"
+            />
+            Sync with scroll
           </label>
           {activeTask && <>
             <details className="group rounded-md border border-border bg-background/60">
@@ -2812,7 +2932,9 @@ export function SubmissionEvaluator({
                 : !activeTask
                   ? "Select a task to evaluate"
                   : hasMatchingCachedAcademisResult ? "View Last Evaluation Report"
-                    : "Evaluate with Academis"}
+                    : activeTask.id === STAGE_SUMMARY_TASK_ID
+                      ? "Evaluate Stage Summary with Academis"
+                      : "Evaluate with Academis"}
           </button>
         </div>
       </aside>
@@ -3309,19 +3431,21 @@ export function SubmissionEvaluator({
                   type="button"
                   onClick={() => {
                     const { taskId } = academisInsight.context;
-                    updateEvaluation({
-                      taskFeedback: {
-                        ...taskFeedback,
-                        [taskId]: formatAcademisPublishedDraft(academisPublishedContentDraft),
-                      },
-                    });
+                    const feedback = formatAcademisPublishedDraft(academisPublishedContentDraft);
+                    if (taskId === STAGE_SUMMARY_TASK_ID) {
+                      const { stageId, stageTitle } = academisInsight.context;
+                      updateEvaluation({ stageFeedback: { ...stageFeedback, [stageId]: feedback } });
+                      setAcademisApplyNotice(`Stage summary feedback applied to ${stageTitle}.`);
+                      return;
+                    }
+                    updateEvaluation({ taskFeedback: { ...taskFeedback, [taskId]: feedback } });
                     setAcademisApplyNotice(`Feedback applied to ${academisInsight.context.taskTitle} only.`);
                   }}
                   className="rounded-md bg-amber-500/20 px-4 py-2.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/30"
                 >
-                  Apply Feedback to This Task
+                  {academisInsight.context.taskId === STAGE_SUMMARY_TASK_ID ? "Apply Stage Summary Feedback" : "Apply Feedback to This Task"}
                 </button>
-                <button
+                {academisInsight.context.taskId !== STAGE_SUMMARY_TASK_ID && <button
                   type="button"
                   onClick={() => {
                     const { stageId, stageTitle, taskId } = academisInsight.context;
@@ -3355,7 +3479,7 @@ export function SubmissionEvaluator({
                   className="ml-2 rounded-md border border-amber-500/30 px-4 py-2.5 text-xs font-medium text-amber-200 transition hover:bg-amber-500/10"
                 >
                   Apply Feedback to Stage Summary
-                </button>
+                </button>}
               </div>}
 
               {academisResultTab === "instructor-diagnostic" && <div id="academis-instructor-diagnostic-panel" role="tabpanel" aria-labelledby="academis-instructor-diagnostic-tab" className="space-y-5 pt-5">
