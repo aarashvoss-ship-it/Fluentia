@@ -2319,6 +2319,9 @@ export function SubmissionEvaluator({
               const isObjectiveAnswer = Boolean(task.studentAnswer?.trim())
                 && (task.isCorrect !== undefined || task.autoCheck === true);
               const isCorrect = task.isCorrect !== undefined ? task.isCorrect : task.autoCheck === true && matchesCorrectAnswer;
+              const canShowQuickMatch = task.isCorrect !== undefined || task.autoCheck === true;
+              const hasStudentResponse = Boolean(task.studentAnswer.trim())
+                && (!task.audioUrls?.length || Boolean(task.studentTranscript?.trim()));
               const responseBoxClass = isCorrect
                 ? "border-emerald-500/30 bg-emerald-500/5"
                 : isObjectiveAnswer
@@ -2408,6 +2411,10 @@ export function SubmissionEvaluator({
                     {taskOverrideAudit[task.id]?.fields.includes("modelAnswer") && <span className="rounded-full border border-amber-500/30 px-2 py-0.5 text-[9px] font-semibold text-amber-300">Instructor Override</span>}
                   </div>
                   {task.modelAnswer && <p className={`mt-2 whitespace-pre-wrap py-2 text-sm leading-relaxed ${modelTextClass}`}>{stripMarkdown(task.modelAnswer)}</p>}
+                  {!task.modelAnswer?.trim() && evaluationMode === "quick" && <p className="mt-2 text-xs italic text-stone-500">Expected answer unavailable.</p>}
+                  {evaluationMode === "quick" && canShowQuickMatch && task.modelAnswer?.trim() && hasStudentResponse && <p className={`mt-1 text-[10px] font-medium ${isCorrect ? "text-emerald-300" : "text-rose-300"}`}>
+                    Quick match: {isCorrect ? "Matches expected answer" : "Does not match expected answer"}
+                  </p>}
                   <details className="mt-2">
                     <summary className="cursor-pointer text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-300">Edit model answer</summary>
                     <textarea
