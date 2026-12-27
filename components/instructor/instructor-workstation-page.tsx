@@ -4583,12 +4583,12 @@ export default function InstructorWorkstationPage({
   const normalizeReviewStageId = (value: string): InstructorReviewStageId | undefined => {
     const normalized = value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
     const stageAliases: Record<InstructorReviewStageId, string[]> = {
-      warm_up: ["warm_up", "warmup", "introduction", "intro", "stage_1", "step_0"],
-      lesson: ["lesson", "core_lesson", "stage_2", "step_1"],
-      listening: ["listening", "stage_3", "step_2"],
-      reading: ["reading", "stage_4", "step_3"],
-      writing: ["writing", "stage_5", "step_4"],
-      speaking: ["speaking", "stage_6", "step_5"],
+      warm_up: ["warm_up", "warmup", "wu", "introduction", "intro", "stage_1", "step_0"],
+      lesson: ["lesson", "les", "core_lesson", "stage_2", "step_1"],
+      listening: ["listening", "lis", "stage_3", "step_2"],
+      reading: ["reading", "read", "rd", "stage_4", "step_3"],
+      writing: ["writing", "wrt", "stage_5", "step_4"],
+      speaking: ["speaking", "speak", "spk", "stage_6", "step_5"],
     };
     const stage = reviewStages.find((candidate) => (
       stageAliases[candidate.id].some((alias) => normalized === alias
@@ -4621,7 +4621,7 @@ export default function InstructorWorkstationPage({
     }
     const exactStage = reviewStageForKey[key];
     if (exactStage) return exactStage;
-    for (const part of key.split(/[:|/.]/)) {
+    for (const part of key.split(/[-_:|/.]/)) {
       const stageId = normalizeReviewStageId(part);
       if (stageId) return stageId;
       const stepMatch = part.match(/^(step|stage)_?(\d+)$/i);
