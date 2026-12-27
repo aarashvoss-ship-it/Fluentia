@@ -204,6 +204,29 @@ const DEFAULT_REPORT_STAGES: UnifiedReportStage[] = [
   { id: "speaking", title: "Speaking", tasks: [] },
 ];
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const QUICK_EVALUATION_OPTIONS = [
+  { id: "incorrect", label: "Incorrect", ratio: 0 },
+  { id: "partial", label: "Partial", ratio: 0.5 },
+  { id: "correct", label: "Correct", ratio: 1 },
+] as const;
+
+function resolveEvaluationMode(
+  task: { evaluationMode?: "rubric" | "quick"; autoCheck?: boolean },
+  stageId: string,
+): "rubric" | "quick" {
+  if (task.evaluationMode) return task.evaluationMode;
+  return task.autoCheck || stageId === "listening" || stageId === "reading" ? "quick" : "rubric";
+}
+
+function quickEvaluationScore(status: typeof QUICK_EVALUATION_OPTIONS[number]["id"], scaleId: string) {
+  const scale = getRubricScale(scaleId);
+  const option = QUICK_EVALUATION_OPTIONS.find((candidate) => candidate.id === status);
+  return roundRubricScoreForScale(scale.min + (scale.max - scale.min) * (option?.ratio || 0), scaleId);
+}
+
+function quickEvaluationStatus(score: number, scaleId: string) {
+  return QUICK_EVALUATION_OPTIONS.find((option) => quickEvaluationScore(option.id, scaleId) === score)?.id;
+}
 
 function stripMarkdown(value: string) {
   return value
@@ -634,7 +657,9 @@ export function SubmissionEvaluator({
     stage.id,
     {
       ...aggregateTaskRubricScoresForStage(
-        stage.tasks.map((task) => task.id),
+        stage.tasks
+          .filter((task) => resolveEvaluationMode(task, stage.id) === "rubric")
+          .map((task) => task.id),
         taskScores,
         taskRubricScales,
         effectiveStageRubricScales[stage.id],
@@ -1040,6 +1065,23 @@ export function SubmissionEvaluator({
       taskRubricScales: { ...taskRubricScales, [taskId]: effectiveStageRubricScales[stageId] },
       stageScores: { ...stageScores, [stageId]: stageScoresWithoutOverride },
       reportCardScoreOverrides: reportCardOverridesWithoutCriterion,
+      taskOverrideAudit: markTaskOverrideField(taskId, "scores"),
+    });
+    setPendingTaskOverrideIds((current) => ({ ...current, [taskId]: true }));
+  };
+
+  const updateQuickTaskStatus = (
+    taskId: string,
+    stageId: string,
+    status: typeof QUICK_EVALUATION_OPTIONS[number]["id"],
+  ) => {
+    const scaleId = taskRubricScales[taskId] || effectiveStageRubricScales[stageId];
+    updateEvaluation({
+      taskScores: {
+        ...taskScores,
+        [taskId]: { ...taskScores[taskId], quick: quickEvaluationScore(status, scaleId) },
+      },
+      taskRubricScales: { ...taskRubricScales, [taskId]: scaleId },
       taskOverrideAudit: markTaskOverrideField(taskId, "scores"),
     });
     setPendingTaskOverrideIds((current) => ({ ...current, [taskId]: true }));
@@ -2170,6 +2212,12 @@ export function SubmissionEvaluator({
             {activeStage.tasks.length ? activeStage.tasks.map((task, index) => {
               const feedbackSectionId = `${activeStage.id}:${task.id}`;
               const isFeedbackExpanded = expandedTaskFeedback[feedbackSectionId] ?? false;
+              const evaluationMode = resolveEvaluationMode(task, activeStage.id);
+              const quickScaleId = taskRubricScales[task.id] || effectiveStageRubricScales[activeStage.id];
+              const quickScore = taskScores[task.id]?.quick;
+              const quickStatus = quickScore !== undefined
+                ? quickEvaluationStatus(quickScore, quickScaleId)
+                : task.isCorrect === true ? "correct" : task.isCorrect === false ? "incorrect" : undefined;
               const normalizedAnswer = task.studentAnswer ? normalizeAnswer(task.studentAnswer) : "";
               const matchesCorrectAnswer = task.modelAnswer?.split(/[\/|]/).some(
                 (candidate) => normalizeAnswer(candidate) === normalizedAnswer,
@@ -2279,7 +2327,23 @@ export function SubmissionEvaluator({
                     />
                   </details>
                 </div>
-                <div className="rounded-md border border-amber-500/20 bg-amber-500/5 p-3">
+                {evaluationMode === "quick" ? <div className="rounded-md border border-amber-500/20 bg-amber-500/5 p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-200">Quick evaluation</p>
+                  <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={`Quick evaluation for ${task.title || task.prompt || "task"}`}>
+                    {QUICK_EVALUATION_OPTIONS.map((option) => <button
+                      key={option.id}
+                      type="button"
+                      aria-pressed={quickStatus === option.id}
+                      disabled={isSavingDraft}
+                      onClick={() => updateQuickTaskStatus(task.id, activeStage.id, option.id)}
+                      className={`rounded-md border px-3 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${quickStatus === option.id
+                        ? "border-amber-500/50 bg-amber-500/20 text-amber-200"
+                        : "border-border bg-background text-stone-400 hover:border-amber-500/30 hover:text-stone-200"}`}
+                    >
+                      {option.label}
+                    </button>)}
+                  </div>
+                </div> : <div className="rounded-md border border-amber-500/20 bg-amber-500/5 p-3">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-200">Task rubric scores</p>
                   {taskOverrideAudit[task.id]?.fields.includes("scores") && <span className="mt-1 inline-block rounded-full border border-amber-500/30 px-2 py-0.5 text-[9px] font-semibold text-amber-300">Instructor Override</span>}
                   <div className="mt-2 divide-y divide-border">
@@ -2323,7 +2387,7 @@ export function SubmissionEvaluator({
                       </div>;
                     })}
                   </div>
-                </div>
+                </div>}
                 {pendingTaskOverrideIds[task.id] && <button
                   type="button"
                   onClick={() => void handleSaveDraft()}
@@ -2412,7 +2476,7 @@ export function SubmissionEvaluator({
             <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-3">
               <div>
                 <h3 className="text-sm font-semibold text-stone-100">Stage Rubric</h3>
-                <p className="mt-1 text-[10px] text-stone-500">Choose a scoring scale for {activeStage.title}, then rate each criterion.</p>
+                <p className="mt-1 text-[10px] text-stone-500">Suggested scores average rubric-enabled tasks; adjust any criterion below for a manual override.</p>
               </div>
               <label className="flex items-center gap-2 text-xs text-stone-400">
                 Scoring scale

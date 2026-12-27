@@ -4536,6 +4536,7 @@ export default function InstructorWorkstationPage({
   ];
   const reviewQuestionText: Record<string, string> = {};
   const reviewQuestionMarkdownText: Record<string, string> = {};
+  const reviewEvaluationModes: Record<string, "rubric" | "quick"> = {};
   const writingPrompt = getReviewPrompt(writingContent.prompt?.text);
   const speakingPrompt = getReviewPrompt(
     speakingContent.scenario?.text,
@@ -4652,9 +4653,12 @@ export default function InstructorWorkstationPage({
     answer?: string,
     shouldAutoCheck = Boolean(answer?.trim()),
     taskNumber = nextReviewTaskNumber(stage),
+    evaluationMode?: "rubric" | "quick",
   ) => {
     const prompt = getReviewPrompt(question);
     if (prompt) reviewQuestionText[key] = stripReviewMarkdown(prompt);
+    reviewEvaluationModes[key] = evaluationMode
+      || (stage === "listening" || stage === "reading" || shouldAutoCheck ? "quick" : "rubric");
     reviewStageForKey[key] = stage;
     reviewTaskNumbers[key] = taskNumber;
     if (answer?.trim()) {
@@ -4685,7 +4689,7 @@ export default function InstructorWorkstationPage({
     const modelAnswer = expectedAnswers.length === 1
       ? expectedAnswers[0].join(" / ")
       : expectedAnswers.map((answers, index) => `Blank ${index + 1}: ${answers.join(" / ")}`).join("\n");
-    addReviewReference(stage, key, prompt, modelAnswer || undefined, expectedAnswers.length === 1, taskNumber);
+    addReviewReference(stage, key, prompt, modelAnswer || undefined, expectedAnswers.length === 1, taskNumber, "quick");
     reviewQuestionMarkdownText[key] = prompt;
     reviewFillInBlankGroups.push({
       id: key,
@@ -4757,6 +4761,7 @@ export default function InstructorWorkstationPage({
                 : answerKey,
               question.type !== "short_answer",
               taskNumber,
+              question.type === "short_answer" && answerKey ? "quick" : undefined,
             );
           }
         });
@@ -4816,11 +4821,18 @@ export default function InstructorWorkstationPage({
       : undefined;
     const prompt = getDisplayQuestion(key, stageId);
     const promptIsMarkdown = Boolean(reviewQuestionMarkdownText[key]);
+    const normalizedTaskKey = normalizeReviewResponseKey(key);
+    const evaluationMode = reviewEvaluationModes[key]
+      || Object.entries(reviewEvaluationModes).find(([referenceKey]) => (
+        normalizeReviewResponseKey(referenceKey) === normalizedTaskKey
+      ))?.[1]
+      || (stageId === "listening" || stageId === "reading" || reviewAutoCheckKeys.has(key) ? "quick" : "rubric");
     const task = {
       id: key,
       title: promptIsMarkdown ? stripReviewMarkdown(prompt) : prompt,
       prompt,
       promptIsMarkdown,
+      evaluationMode,
       studentAnswer: audioUrl || isUrl ? studentTranscript || "Audio response submitted" : answer,
       studentTranscript,
       referenceTranscript: reviewReferenceTranscripts[key],
