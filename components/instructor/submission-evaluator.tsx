@@ -2373,6 +2373,7 @@ export function SubmissionEvaluator({
                   {task.promptIsMarkdown
                     ? <MarkdownContent value={task.prompt || task.title || "Task prompt not available."} className="mt-1 break-words text-sm font-medium leading-relaxed text-stone-100" />
                     : <h3 className="mt-1 whitespace-pre-wrap break-words text-sm font-medium leading-relaxed text-stone-100">{stripMarkdown(task.prompt || task.title || "Task prompt not available.")}</h3>}
+                  {task.submissionKeys?.length ? <p className="mt-1 break-all text-[10px] text-stone-600">Submission ID: {task.submissionKeys.join(", ")}</p> : null}
                 </div>
                 <div className={`rounded-lg border p-4 ${responseBoxClass}`}>
                   <p className={`text-[10px] font-semibold uppercase tracking-[0.12em] ${responseLabelClass}`}>{taskEvaluationText?.source === "shadowing_reference" ? "Shadowing transcript" : taskEvaluationText?.source === "student" ? "Student transcript" : "Student response"}</p>

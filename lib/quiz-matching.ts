@@ -20,12 +20,41 @@ export function formatMatchingSelections(
 ): string {
   return pairs
     .map((pair, index) => `${pair.left} -> ${selections[index]?.trim() || "Not matched"}`)
-    .join("; ");
+    .join("\n");
 }
 
 export function formatMatchingAnswer(
   answer: string | undefined,
   pairs: readonly MatchingPair[],
 ): string {
-  return formatMatchingSelections(parseMatchingSelections(answer), pairs);
+  if (!answer) return formatMatchingSelections([], pairs);
+  try {
+    const parsed: unknown = JSON.parse(answer);
+    if (Array.isArray(parsed)) {
+      if (parsed.every((item) => item !== null && typeof item === "object" && !Array.isArray(item))) {
+        return parsed.map((item, index) => {
+          const entry = item as Record<string, unknown>;
+          const left = entry.left ?? entry.key ?? pairs[index]?.left ?? `Item ${index + 1}`;
+          const right = entry.right ?? entry.value ?? entry.answer ?? "Not matched";
+          return `${String(left)} -> ${String(right)}`;
+        }).join("\n");
+      }
+      return formatMatchingSelections(
+        parsed.map((item) => typeof item === "string" ? item : String(item ?? "")),
+        pairs,
+      );
+    }
+    if (parsed !== null && typeof parsed === "object") {
+      const entries = parsed as Record<string, unknown>;
+      const usesZeroBasedIndexes = Object.prototype.hasOwnProperty.call(entries, "0");
+      return pairs.map((pair, index) => {
+        const indexKey = String(usesZeroBasedIndexes ? index : index + 1);
+        const value = entries[pair.left] ?? entries[indexKey];
+        return `${pair.left} -> ${typeof value === "string" || typeof value === "number" ? String(value) : "Not matched"}`;
+      }).join("\n");
+    }
+  } catch {
+    return answer;
+  }
+  return answer;
 }
