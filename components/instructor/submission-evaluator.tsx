@@ -258,7 +258,9 @@ function getTaskEvaluationText(task: UnifiedReportStage["tasks"][number]) {
   ];
   for (const candidate of candidates) {
     const text = candidate.text?.trim();
-    if (text && !AUDIO_RESPONSE_PLACEHOLDER.test(text)) {
+    if (text
+      && !AUDIO_RESPONSE_PLACEHOLDER.test(text)
+      && !/^(?:https?:\/\/|blob:|data:audio\/)/i.test(text)) {
       return { text, source: candidate.source };
     }
   }
@@ -2341,6 +2343,8 @@ export function SubmissionEvaluator({
               const modelLabelClass = "text-emerald-300";
               const modelTextClass = "text-emerald-100";
               const taskEvaluationText = getTaskEvaluationText(task);
+              const displayedStudentResponse = taskEvaluationText?.text
+                || (task.audioUrls?.length ? "Audio response submitted; transcript unavailable." : task.studentAnswer);
               const taskReportCacheKey = submissionId
                 ? JSON.stringify([submissionId, activeStage.id, task.id])
                 : "";
@@ -2386,7 +2390,11 @@ export function SubmissionEvaluator({
                     <summary className="cursor-pointer text-xs font-medium text-amber-300">Shadowing source transcript</summary>
                     <p className="mt-2 whitespace-pre-wrap break-words py-1 text-sm leading-relaxed text-stone-200">{stripMarkdown(task.referenceTranscript)}</p>
                   </details>}
-                  {(!taskEvaluationText || taskEvaluationText.source === "task_answer") && <p className={`mt-2 whitespace-pre-wrap break-words rounded-sm px-2 py-3 text-sm leading-relaxed ${isCorrect ? "bg-emerald-300/10" : isObjectiveAnswer ? "bg-rose-300/10" : "bg-surface"} ${responseTextClass}`}>{stripMarkdown(taskEvaluationText?.text || task.studentAnswer) || <span className="italic text-stone-500">No response submitted.</span>}</p>}
+                  {task.audioUrls?.length && !taskEvaluationText && <details open className="mt-2 rounded-md border border-border bg-surface px-3 py-2">
+                    <summary className="cursor-pointer text-xs font-medium text-stone-300">Transcript</summary>
+                    <p className="mt-2 py-1 text-sm italic text-stone-500">Transcript unavailable.</p>
+                  </details>}
+                  {(!taskEvaluationText || taskEvaluationText.source === "task_answer") && <p className={`mt-2 whitespace-pre-wrap break-words rounded-sm px-2 py-3 text-sm leading-relaxed ${isCorrect ? "bg-emerald-300/10" : isObjectiveAnswer ? "bg-rose-300/10" : "bg-surface"} ${responseTextClass}`}>{stripMarkdown(displayedStudentResponse) || <span className="italic text-stone-500">No response submitted.</span>}</p>}
                   {task.audioUrls?.map((url, audioIndex) => <div key={`${url}-${audioIndex}`} className="mt-2"><CustomAudioPlayer src={url} label={`${task.prompt || task.title || "Task"} student recording`} /></div>)}
                 </div>
                 <details className="rounded-md border border-border bg-background p-3">

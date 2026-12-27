@@ -4568,12 +4568,26 @@ export default function InstructorWorkstationPage({
   const reviewFillInBlankSubmissionKeys: Record<string, string[]> = {};
   const answeredReviewTaskKeys = new Set<string>();
   const normalizeReviewResponseKey = (key: string) => key.trim().normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const isReviewTranscriptText = (value: unknown): value is string => (
+    typeof value === "string"
+    && Boolean(value.trim())
+    && !/^(?:https?:\/\/|blob:|data:audio\/)/i.test(value.trim())
+  );
+  const isSpeakingVoiceBlock = (block: ContentBlock) => (
+    (block.type === "audio" && block.allowStudentVoiceResponse === true)
+    || (block.type !== "audio"
+      && (block.hasStudentResponseInput === true || block.studentResponseConfig?.enabled === true)
+      && (block.allowStudentVoiceResponse === true
+        || block.studentResponseType === "voice"
+        || block.studentResponseType === "audio"
+        || block.studentResponseConfig?.allowedTypes.includes("audio") === true))
+  );
   const reviewTranscripts: Record<string, string> = {};
   const getReviewTranscript = (value: unknown) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
     const record = value as Record<string, unknown>;
     const transcript = [record.student_transcript, record.studentTranscript, record.transcription, record.transcript, record.transcribed_text, record.transcribedText]
-      .find((candidate): candidate is string => typeof candidate === "string" && candidate.trim().length > 0);
+      .find(isReviewTranscriptText);
     return transcript?.trim();
   };
   for (const transcriptMap of [
@@ -4582,7 +4596,7 @@ export default function InstructorWorkstationPage({
     submittedAnswers?.transcripts,
   ]) {
     Object.entries(transcriptMap || {}).forEach(([key, transcript]) => {
-      if (typeof transcript === "string" && transcript.trim()) reviewTranscripts[key] = transcript.trim();
+      if (isReviewTranscriptText(transcript)) reviewTranscripts[key] = transcript.trim();
     });
   }
   const defaultSpeakingTranscript = [
@@ -4590,8 +4604,8 @@ export default function InstructorWorkstationPage({
     submittedAnswers?.studentTranscript,
     submittedAnswers?.transcription,
     submittedAnswers?.transcript,
-  ].find((candidate) => typeof candidate === "string" && candidate.trim());
-  if (typeof defaultSpeakingTranscript === "string") reviewTranscripts.speaking = defaultSpeakingTranscript.trim();
+  ].find(isReviewTranscriptText);
+  if (defaultSpeakingTranscript) reviewTranscripts.speaking = defaultSpeakingTranscript.trim();
   const normalizeReviewStageId = (value: string): InstructorReviewStageId | undefined => {
     const normalized = value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
     const stageAliases: Record<InstructorReviewStageId, string[]> = {
@@ -4711,8 +4725,10 @@ export default function InstructorWorkstationPage({
   if (!(warmUpContent.blocks || []).length) {
     addReviewReference("warm_up", "warm_up", warmUpPrompt || "Warm-up reflection");
   }
+  const speakingVoiceBlocks = (speakingContent.blocks || []).filter((block: ContentBlock) => isSpeakingVoiceBlock(block));
   (reviewStages.map((stage) => stage.id)).forEach((step) => {
     (getReviewStageContent(reviewContent, step).blocks || []).forEach((block: ContentBlock) => {
+      if (step === "speaking" && !isSpeakingVoiceBlock(block)) return;
       if (block.type === "question") {
         const taskDefinition = block as unknown as { prompt?: string; question?: string };
         const taskNumber = nextReviewTaskNumber(step);
@@ -5115,6 +5131,10 @@ export default function InstructorWorkstationPage({
       reviewFillInBlankSubmissionKeys[group.id]?.join(", "),
     );
   });
+  const speakingReferenceKeys = Object.keys(reviewTaskNumbers)
+    .filter((key) => reviewStageForKey[key] === "speaking")
+    .sort((first, second) => reviewTaskNumbers[first] - reviewTaskNumbers[second]);
+  const assignedSpeakingAudioKeys = new Set<string>();
   Object.entries((submittedAnswers?.audioUploads || {}) as Record<string, unknown>).forEach(([key, upload]) => {
     const uploadRecord = upload && typeof upload === "object" && !Array.isArray(upload)
       ? upload as Record<string, unknown>
@@ -5124,10 +5144,30 @@ export default function InstructorWorkstationPage({
       : [uploadRecord?.url, uploadRecord?.audio_url, uploadRecord?.audioUrl].find((candidate): candidate is string => typeof candidate === "string");
     const transcript = getReviewTranscript(upload) || reviewTranscripts[key];
     if (!url?.trim() && !transcript) return;
-    const speakingBlock = speakingContent.blocks?.some((block: ContentBlock) => block.id === key && block.type === "audio" && block.allowStudentVoiceResponse);
-    const stage = resolveReviewStage(key, uploadRecord)
-      || reviewStageForKey[key]
-      || (key === "speaking" || speakingBlock ? "speaking" : "lesson");
+    const speakingBlock = speakingVoiceBlocks.some((block: ContentBlock) => normalizeReviewResponseKey(block.id) === normalizeReviewResponseKey(key));
+    const referenceKey = speakingReferenceKeys.find((referenceKey) => (
+      normalizeReviewResponseKey(referenceKey) === normalizeReviewResponseKey(key)
+    ));
+    const declaredStage = resolveReviewStage(key, uploadRecord) || reviewStageForKey[key];
+    const isSpeakingUpload = Boolean(referenceKey || speakingBlock || declaredStage === "speaking" || key === "speaking");
+    if (isSpeakingUpload) {
+      const taskKey = referenceKey || speakingReferenceKeys.find((candidate) => !assignedSpeakingAudioKeys.has(candidate));
+      if (taskKey) {
+        assignedSpeakingAudioKeys.add(taskKey);
+        addReviewAnswer("speaking", taskKey, "Audio response submitted", url, undefined, transcript);
+        return;
+      }
+      if (speakingReferenceKeys.length) {
+        console.warn("[instructor-evaluation-mapper] Ignoring an unmatched Stage 6 audio response.", {
+          submissionId: reviewSubmissionId,
+          responseKey: key,
+        });
+        return;
+      }
+      addReviewAnswer("speaking", key, "Audio response submitted", url, undefined, transcript);
+      return;
+    }
+    const stage = declaredStage || "lesson";
     if (stage === "lesson" && key !== "speaking" && !speakingBlock) {
       console.warn("[instructor-evaluation-mapper] Preserving an audio response with an unknown stage under Lesson.", {
         submissionId: reviewSubmissionId,
@@ -5137,10 +5177,20 @@ export default function InstructorWorkstationPage({
     addReviewAnswer(stage, key, url ? "Audio response submitted" : transcript, url, undefined, transcript);
   });
   if (submittedAnswers?.speakingAudioUrl?.trim() && !reviewStages.some((stage) => stage.tasks.some((task) => task.audioUrls?.includes(submittedAnswers.speakingAudioUrl!)))) {
-    addReviewAnswer("speaking", "speaking", "Audio response submitted", submittedAnswers.speakingAudioUrl);
+    const firstUnassignedSpeakingTask = speakingReferenceKeys.find((key) => !assignedSpeakingAudioKeys.has(key));
+    if (firstUnassignedSpeakingTask) {
+      assignedSpeakingAudioKeys.add(firstUnassignedSpeakingTask);
+      addReviewAnswer("speaking", firstUnassignedSpeakingTask, "Audio response submitted", submittedAnswers.speakingAudioUrl);
+    } else {
+      addReviewAnswer("speaking", "speaking", "Audio response submitted", submittedAnswers.speakingAudioUrl);
+    }
   }
   reviewStages.forEach((stage) => {
     stage.tasks.sort((first, second) => (first.taskNumber ?? Number.MAX_SAFE_INTEGER) - (second.taskNumber ?? Number.MAX_SAFE_INTEGER));
+    if (stage.id === "speaking" && speakingReferenceKeys.length) {
+      const validSpeakingTaskKeys = new Set(speakingReferenceKeys.map(normalizeReviewResponseKey));
+      stage.tasks = stage.tasks.filter((task) => validSpeakingTaskKeys.has(normalizeReviewResponseKey(task.id)));
+    }
     if (stage.id !== "lesson") return;
     const clozeTaskGroups = new Map<string, typeof stage.tasks>();
     stage.tasks.forEach((task) => {
