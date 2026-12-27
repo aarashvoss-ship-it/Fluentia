@@ -4832,6 +4832,23 @@ export default function InstructorWorkstationPage({
     };
     const normalizedKey = normalizeReviewResponseKey(key);
     const isWritingTextAlias = stageId === "writing" && normalizedKey === "writingtext";
+    if (stageId === "writing" && normalizedStudentAnswer) {
+      const responseAliasIndex = stage.tasks.findIndex((existingTask) => {
+        const existingAnswer = normalizeReviewAnswer(existingTask.studentAnswer);
+        const existingIsWritingTextAlias = normalizeReviewResponseKey(existingTask.id) === "writingtext";
+        return existingAnswer === normalizedStudentAnswer
+          && (isWritingTextAlias || existingIsWritingTextAlias);
+      });
+      if (responseAliasIndex >= 0) {
+        const existingTask = stage.tasks[responseAliasIndex];
+        const existingIsWritingTextAlias = normalizeReviewResponseKey(existingTask.id) === "writingtext";
+        if (isWritingTextAlias && !existingIsWritingTextAlias) return;
+        if (!isWritingTextAlias && existingIsWritingTextAlias) {
+          stage.tasks[responseAliasIndex] = task;
+          return;
+        }
+      }
+    }
     const existingTaskIndex = stage.tasks.findIndex((existingTask) => existingTask.id === key
       || (isWritingTextAlias && normalizeReviewResponseKey(existingTask.id) === normalizedKey));
     if (existingTaskIndex >= 0) {
