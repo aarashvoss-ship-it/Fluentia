@@ -4762,7 +4762,14 @@ export default function InstructorWorkstationPage({
     });
   });
   const getDisplayQuestion = (key: string, fallbackStage: InstructorReviewStageId) => {
-    if (reviewQuestionText[key]) return stripReviewMarkdown(reviewQuestionText[key]);
+    const exactQuestion = reviewQuestionText[key];
+    if (exactQuestion) return stripReviewMarkdown(exactQuestion);
+    const normalizedKey = key.trim().toLowerCase().replace(/[\s_-]+/g, "");
+    const matchingQuestion = Object.entries(reviewQuestionText).find(([questionKey, question]) => (
+      question.trim()
+      && questionKey.trim().toLowerCase().replace(/[\s_-]+/g, "") === normalizedKey
+    ))?.[1];
+    if (matchingQuestion) return stripReviewMarkdown(matchingQuestion);
     const blankMatch = key.match(/-blank-(\d+)$/i);
     if (blankMatch) return `Fill in the blank #${Number(blankMatch[1]) + 1}`;
     const stage = reviewStages.find((candidate) => candidate.id === fallbackStage);
