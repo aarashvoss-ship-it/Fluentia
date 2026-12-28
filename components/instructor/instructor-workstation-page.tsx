@@ -10,6 +10,7 @@ import { InstructorBannerManager, type BannerPosition } from "@/components/instr
 import { normalizeBannerDimness } from "@/lib/banner-position";
 import { SubmissionEvaluator, FeedbackPayload } from "@/components/instructor/submission-evaluator";
 import { updateSubmission } from "@/lib/evaluations";
+import { isContractV2Module } from "@/lib/evaluation-contract-mapper";
 import { isSubmissionMetadataKey, normalizeSubmissionAnswers } from "@/lib/submission-answers";
 import {
   getReviewStageContent,
@@ -5523,6 +5524,18 @@ export default function InstructorWorkstationPage({
     && selectedStudent
     && (submission.studentId === selectedStudent.id || submission.studentId === selectedStudent.token),
   ) || null;
+  const selectedReviewLesson = selectedReviewSubmission
+    ? createdLessons.find((lesson) => lesson.id === selectedReviewSubmission.lessonId)
+    : undefined;
+  const isLegacyEvaluationSubmission = useMemo(() => {
+    if (!selectedReviewSubmission) return false;
+    const moduleSource = selectedReviewLesson || (
+      databaseLessonId === selectedReviewSubmission.lessonId
+        ? { content: workstationState.content }
+        : undefined
+    );
+    return !isContractV2Module(moduleSource);
+  }, [selectedReviewSubmission?.lessonId, selectedReviewLesson, databaseLessonId, workstationState.content]);
 
   async function handleAllowResubmissionChange(allowResubmission: boolean) {
     if (!selectedReviewSubmission) return;
@@ -7870,7 +7883,13 @@ export default function InstructorWorkstationPage({
                   <div>
                     <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-400">Submission Review Workspace</p>
                     <h2 className="mt-1 font-sans text-xl font-semibold text-stone-100">{selectedStudent.name}&apos;s answers</h2>
-                    <p className="mt-1 text-xs text-stone-400">{createdLessons.find((lesson) => lesson.id === selectedReviewSubmission.lessonId)?.title || "Lesson"} · {selectedReviewSubmission.submittedAt ? new Date(selectedReviewSubmission.submittedAt).toLocaleString() : "Submission date unavailable"}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <p className="text-xs text-stone-400">{selectedReviewLesson?.title || "Lesson"} · {selectedReviewSubmission.submittedAt ? new Date(selectedReviewSubmission.submittedAt).toLocaleString() : "Submission date unavailable"}</p>
+                      {isLegacyEvaluationSubmission && <span
+                        title="This module uses legacy evaluation mapping; manual review may be needed."
+                        className="rounded border border-stone-600/50 bg-stone-800/50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-stone-400"
+                      >Legacy</span>}
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
                     <label className="inline-flex items-center gap-2 text-xs text-stone-300">
