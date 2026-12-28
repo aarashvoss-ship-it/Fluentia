@@ -11,6 +11,12 @@ import { normalizeBannerDimness } from "@/lib/banner-position";
 import { SubmissionEvaluator, FeedbackPayload } from "@/components/instructor/submission-evaluator";
 import { updateSubmission } from "@/lib/evaluations";
 import { isSubmissionMetadataKey, normalizeSubmissionAnswers } from "@/lib/submission-answers";
+import {
+  getReviewStageContent,
+  matchesReviewStageAlias,
+  normalizeReviewStageLabel,
+  type InstructorReviewStageId,
+} from "@/lib/instructor-review-stages";
 import type { UnifiedReportStage } from "@/components/shared/unified-report-card";
 import { ContentBlock, LessonEvaluation, QuizQuestion, StrictStepContent, StudentProfile, StudentSubmission, StudyStepId, type LessonResource } from "@/types/lesson";
 import { assignLessonToAllActiveStudents, clearStudentLessonResources, createLesson, deleteLesson, getLessons, isShadowingPractice, publishLessonAndAssign, removeLessonResource, removeStudentLessonCustomResource, saveLessonResources, setLessonAssignments, setStudentLessonResourceSelected, unassignLesson, updateLesson, type LessonAssignmentResourceOptions, type LessonTags, type LessonWithVersion } from "@/lib/lessons";
@@ -668,40 +674,6 @@ function isRecordValue(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function getReviewStageContent(content: Record<string, any>, stageId: InstructorReviewStageId): Record<string, any> {
-  const stageAliases: Record<InstructorReviewStageId, string[]> = {
-    warm_up: ["warm_up", "warmup", "introduction", "intro", "stage_1", "step_0"],
-    lesson: ["lesson", "core_lesson", "stage_2", "step_1"],
-    listening: ["listening", "stage_3", "step_2"],
-    reading: ["reading", "stage_4", "step_3"],
-    writing: ["writing", "stage_5", "step_4"],
-    speaking: ["speaking", "stage_6", "step_5"],
-  };
-  const matchesStage = (value: unknown) => {
-    if (typeof value !== "string") return false;
-    const normalized = value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
-    return stageAliases[stageId].some((alias) => normalized === alias
-      || normalized.startsWith(alias)
-      || normalized.includes(`_${alias}_`)
-      || normalized.endsWith(`_${alias}`));
-  };
-  const containers = [content, content.steps, content.stages];
-  for (const container of containers) {
-    if (Array.isArray(container)) {
-      const stage = container.find((candidate) => isRecordValue(candidate)
-        && [candidate.id, candidate.stage_id, candidate.stageId, candidate.title, candidate.step_id, candidate.stepId]
-          .some(matchesStage));
-      if (isRecordValue(stage)) return stage;
-      continue;
-    }
-    if (!isRecordValue(container)) continue;
-    const direct = Object.entries(container).find(([key, candidate]) => matchesStage(key) && isRecordValue(candidate))?.[1]
-      || stageAliases[stageId].map((alias) => container[alias]).find(isRecordValue);
-    if (isRecordValue(direct)) return direct;
-  }
-  return {};
-}
-
 type LessonBuilderFormState = {
   studentId: string;
   title: string;
@@ -784,8 +756,6 @@ type DashboardActivity = {
   actionLabel: string;
   onAction: () => void;
 };
-
-type InstructorReviewStageId = "warm_up" | "lesson" | "listening" | "reading" | "writing" | "speaking";
 
 type InstructorReviewStage = UnifiedReportStage & { id: InstructorReviewStageId };
 
@@ -4637,7 +4607,6 @@ export default function InstructorWorkstationPage({
   ].find(isReviewTranscriptText);
   if (defaultSpeakingTranscript) reviewTranscripts.speaking = defaultSpeakingTranscript.trim();
   const normalizeReviewStageId = (value: string): InstructorReviewStageId | undefined => {
-    const normalized = value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
     const stageAliases: Record<InstructorReviewStageId, string[]> = {
       warm_up: ["warm_up", "warmup", "wu", "introduction", "intro", "stage_1", "step_0"],
       lesson: ["lesson", "les", "core_lesson", "stage_2", "step_1"],
@@ -4647,11 +4616,8 @@ export default function InstructorWorkstationPage({
       speaking: ["speaking", "speak", "spk", "stage_6", "step_5"],
     };
     const stage = reviewStages.find((candidate) => (
-      stageAliases[candidate.id].some((alias) => normalized === alias
-        || normalized.startsWith(alias)
-        || normalized.includes(`_${alias}_`)
-        || normalized.endsWith(`_${alias}`))
-      || candidate.title.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") === normalized
+      matchesReviewStageAlias(value, stageAliases[candidate.id])
+      || normalizeReviewStageLabel(candidate.title) === normalizeReviewStageLabel(value)
     ));
     return stage?.id;
   };
