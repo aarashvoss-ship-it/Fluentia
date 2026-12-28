@@ -2346,6 +2346,10 @@ export function SubmissionEvaluator({
               const displayedStudentResponse = taskEvaluationText?.text
                 || task.studentAnswer;
               const audioTranscriptUnavailable = Boolean(task.audioUrls?.length && !taskEvaluationText);
+              const questionPromptReference = task.questionPrompt?.trim()
+                || (activeStage.id === "speaking" && task.prompt?.trim() !== task.title?.trim()
+                  ? task.prompt?.trim()
+                  : "");
               const taskReportCacheKey = submissionId
                 ? JSON.stringify([submissionId, activeStage.id, task.id])
                 : "";
@@ -2386,9 +2390,9 @@ export function SubmissionEvaluator({
                 <div className={`rounded-lg border p-4 ${responseBoxClass}`}>
                   <p className={`text-[10px] font-semibold uppercase tracking-[0.12em] ${responseLabelClass}`}>{taskEvaluationText?.source === "shadowing_reference" ? "Shadowing transcript" : taskEvaluationText?.source === "student" ? "Student transcript" : "Student response"}</p>
                   {taskOverrideAudit[task.id]?.fields.includes("studentAnswer") && <span className="mt-1 inline-block rounded-full border border-amber-500/30 px-2 py-0.5 text-[9px] font-semibold text-amber-300">Instructor Override</span>}
-                  {task.lessonBlockId && task.questionPrompt?.trim() && <div className="mt-2 rounded-md border border-amber-500/20 bg-amber-500/5 px-3 py-2">
+                  {questionPromptReference && <div className="mt-2 rounded-md border border-amber-500/20 bg-amber-500/5 px-3 py-2">
                     <p className="text-xs font-medium text-amber-300">Question Prompt</p>
-                    <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-stone-200">{stripMarkdown(task.questionPrompt)}</p>
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-stone-200">{stripMarkdown(questionPromptReference)}</p>
                   </div>}
                   {taskEvaluationText && taskEvaluationText.source !== "task_answer" && <details open className="mt-2 rounded-md border border-border bg-surface px-3 py-2">
                     <summary className="cursor-pointer text-xs font-medium text-stone-300">{taskEvaluationText.source === "shadowing_reference" ? "Shadowing transcript" : "Transcript"}</summary>
