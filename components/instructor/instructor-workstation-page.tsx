@@ -4536,6 +4536,7 @@ export default function InstructorWorkstationPage({
   const reviewQuestionMarkdownText: Record<string, string> = {};
   const reviewTaskTitles: Record<string, string> = {};
   const reviewTaskQuestionPrompts: Record<string, string> = {};
+  const reviewTaskInstructions: Record<string, string> = {};
   const reviewEvaluationModes: Record<string, "rubric" | "quick"> = {};
   const writingPrompt = getReviewPrompt(writingContent.prompt?.text);
   const speakingPrompt = getReviewPrompt(
@@ -4811,6 +4812,7 @@ export default function InstructorWorkstationPage({
       } else if (block.type === "writing") {
         const taskDefinition = block as unknown as { prompt?: string; question?: string };
         addReviewReference(step, block.id, getReviewPrompt(taskDefinition.prompt, taskDefinition.question, block.title));
+        if (block.guidance?.trim()) reviewTaskInstructions[block.id] = block.guidance.trim();
       } else if (block.type === "text" && (block.hasStudentResponseInput === true || block.studentResponseConfig?.enabled === true)) {
         const taskDefinition = block as ContentBlock & { prompt?: string; question?: string; body?: string };
         addReviewReference(step, block.id, getReviewPrompt(taskDefinition.prompt, taskDefinition.question, taskDefinition.body, block.title, reviewStages.find((stage) => stage.id === step)?.prompt));
@@ -4922,6 +4924,7 @@ export default function InstructorWorkstationPage({
       promptIsMarkdown,
       lessonBlockId: reviewTaskTitles[taskKey] ? taskKey : undefined,
       questionPrompt: reviewTaskQuestionPrompts[taskKey],
+      instructions: reviewTaskInstructions[taskKey],
       evaluationMode,
       studentAnswer: audioUrl || isUrl ? studentTranscript || "Audio response submitted" : answer,
       studentTranscript,
@@ -4960,6 +4963,9 @@ export default function InstructorWorkstationPage({
         ...existingTask,
         ...task,
         id: existingTask.id,
+        questionPrompt: task.questionPrompt ?? existingTask.questionPrompt,
+        instructions: task.instructions ?? existingTask.instructions,
+        modelAnswer: task.modelAnswer ?? existingTask.modelAnswer,
         studentAnswer: studentTranscript || (audioUrl || isUrl ? existingTask.studentAnswer.trim() || "Audio response submitted" : answer),
         studentTranscript: studentTranscript || existingTask.studentTranscript,
         submissionKeys: [...new Set([...(existingTask.submissionKeys || []), ...(task.submissionKeys || [])])],

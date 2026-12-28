@@ -44,15 +44,20 @@ export interface GoogleAiStudioRequestOptions {
     mimeType: string;
     data: string;
   };
+  audios?: Array<{
+    mimeType: string;
+    data: string;
+  }>;
 }
 
 export function buildGoogleAiStudioRequestBody(options: GoogleAiStudioRequestOptions) {
   const parts: Array<Record<string, unknown>> = [{ text: options.userPrompt }];
-  if (options.audio) {
+  const audios = [...(options.audio ? [options.audio] : []), ...(options.audios || [])];
+  for (const audio of audios) {
     parts.push({
       inlineData: {
-        mimeType: options.audio.mimeType.split(";")[0].trim(),
-        data: options.audio.data,
+        mimeType: audio.mimeType.split(";")[0].trim(),
+        data: audio.data,
       },
     });
   }

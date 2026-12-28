@@ -167,7 +167,9 @@ interface AcademisEvaluationContext {
   stageTitle: string;
   taskTitle: string;
   taskPrompt: string;
+  instructions?: string;
   studentResponse: string;
+  audioUrls?: string[];
   studentTranscript?: string;
   transcriptSource?: "student" | "task_answer" | "shadowing_reference";
   referenceTranscript?: string;
@@ -267,16 +269,38 @@ function getTaskEvaluationText(task: UnifiedReportStage["tasks"][number]) {
   return undefined;
 }
 
+function getAcademisTaskPrompt(
+  task: UnifiedReportStage["tasks"][number],
+  stage: UnifiedReportStage,
+) {
+  const prompt = task.prompt?.trim();
+  const questionPrompt = task.questionPrompt?.trim();
+  const normalizedPrompt = prompt?.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const normalizedTaskId = task.id.trim().normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const promptIsRawTaskId = Boolean(normalizedPrompt && normalizedPrompt === normalizedTaskId);
+  if (stage.id === "speaking" && questionPrompt && (!prompt || promptIsRawTaskId)) {
+    return questionPrompt;
+  }
+  return prompt || task.title?.trim() || stage.prompt?.trim() || "";
+}
+
 function getAcademisStageSummaryTarget(stage: UnifiedReportStage): {
   task: UnifiedReportStage["tasks"][number];
-  stageTaskContexts: Array<{ task_id: string; task_title: string; task_prompt: string; student_response: string }>;
+  stageTaskContexts: Array<{
+    task_id: string;
+    task_title: string;
+    task_prompt: string;
+    task_instructions?: string;
+    student_response: string;
+  }>;
 } {
   const stageTaskContexts = stage.tasks.slice(0, MAX_STAGE_SUMMARY_CONTEXT_TASKS).map((task) => {
     const evaluationText = getTaskEvaluationText(task);
     return {
       task_id: task.id,
       task_title: (task.title?.trim() || task.prompt?.trim() || "Untitled task").slice(0, MAX_ACADEMIS_TASK_TITLE_LENGTH),
-      task_prompt: (task.prompt?.trim() || task.title?.trim() || "No task prompt provided.").slice(0, 1200),
+      task_prompt: (getAcademisTaskPrompt(task, stage) || "No task prompt provided.").slice(0, 1200),
+      ...(task.instructions?.trim() ? { task_instructions: task.instructions.trim().slice(0, MAX_INSTRUCTOR_PROMPT_LENGTH) } : {}),
       student_response: (evaluationText?.text.trim()
         || (task.audioUrls?.length ? "Audio response submitted; transcript unavailable for grading." : "No written response submitted."))
         .slice(0, 2000),
@@ -1161,10 +1185,9 @@ export function SubmissionEvaluator({
     && cachedAcademisResult.context.instructorPrompt === activeInstructorPrompt
     && cachedAcademisResult.context.selectedModel === academisModelOption.model
     && cachedAcademisResult.context.tier === academisModelOption.tier);
-  const activeTaskPrompt = activeTask?.prompt?.trim()
-    || activeTask?.title?.trim()
-    || activeStage?.prompt?.trim()
-    || "";
+  const activeTaskPrompt = activeTask && activeStage
+    ? getAcademisTaskPrompt(activeTask, activeStage)
+    : "";
   const activeStageSummary = submissionId && activeStage
     ? Object.entries(academisResultsByTask)
       .filter(([cacheKey, report]) => cacheKey.startsWith(`${JSON.stringify([submissionId]).slice(0, -1)},`)
@@ -1227,7 +1250,7 @@ export function SubmissionEvaluator({
             const task = stageSummaryTarget
               || activeStage.tasks.find((candidate) => candidate.id === savedReport.taskId);
             if (!task) continue;
-            const taskPrompt = task.prompt?.trim() || task.title?.trim() || activeStage.prompt?.trim() || "";
+            const taskPrompt = getAcademisTaskPrompt(task, activeStage);
             const evaluationText = getTaskEvaluationText(task);
             const context: AcademisEvaluationContext = {
               taskId: task.id,
@@ -1235,10 +1258,12 @@ export function SubmissionEvaluator({
               stageTitle: activeStage.title,
               taskTitle: (task.title?.trim() || taskPrompt).slice(0, MAX_ACADEMIS_TASK_TITLE_LENGTH),
               taskPrompt: taskPrompt.slice(0, MAX_ACADEMIS_TASK_PROMPT_LENGTH),
+              instructions: task.instructions?.trim() || undefined,
               studentResponse: (evaluationText?.text.trim()
                 || (task.audioUrls?.length
                   ? "Audio response submitted; transcript unavailable for grading."
                   : "No written response submitted.")).slice(0, MAX_ACADEMIS_RESPONSE_LENGTH),
+              audioUrls: task.audioUrls?.filter((url) => url.trim()) || [],
               ...(!stageSummaryTarget ? {
                 studentTranscript: evaluationText?.text.trim() || undefined,
                 transcriptSource: evaluationText?.source,
@@ -1500,10 +1525,9 @@ export function SubmissionEvaluator({
     const selectedTask = stageSummaryTarget?.task
       || selectedStage?.tasks.find((task) => task.id === activeTaskId)
       || selectedStage?.tasks[0];
-    const taskPrompt = selectedTask?.prompt?.trim()
-      || selectedTask?.title?.trim()
-      || selectedStage?.prompt?.trim()
-      || "";
+    const taskPrompt = selectedTask && selectedStage
+      ? getAcademisTaskPrompt(selectedTask, selectedStage)
+      : "";
     if (!submissionId || !UUID_PATTERN.test(submissionId)) {
       setAcademisError("Wait for the student submission to finish loading, then try again.");
       return;
@@ -1539,7 +1563,8 @@ export function SubmissionEvaluator({
       return {
         task_id: task.id,
         task_title: (task.title?.trim() || task.prompt?.trim() || "Untitled task").slice(0, MAX_ACADEMIS_TASK_TITLE_LENGTH),
-        task_prompt: (task.prompt?.trim() || task.title?.trim() || "No task prompt provided.").slice(0, 1200),
+        task_prompt: (getAcademisTaskPrompt(task, selectedStage) || "No task prompt provided.").slice(0, 1200),
+        ...(task.instructions?.trim() ? { task_instructions: task.instructions.trim().slice(0, MAX_INSTRUCTOR_PROMPT_LENGTH) } : {}),
         student_response: (peerEvaluationText?.text.trim()
           || (task.audioUrls?.length ? "Audio response submitted; transcript unavailable for grading." : "No written response submitted."))
           .slice(0, 2000),
@@ -1551,7 +1576,9 @@ export function SubmissionEvaluator({
       stageTitle: selectedStage.title.slice(0, 120),
       taskTitle: requestTaskTitle,
       taskPrompt: requestTaskPrompt,
+      instructions: selectedTask.instructions?.trim().slice(0, MAX_INSTRUCTOR_PROMPT_LENGTH) || undefined,
       studentResponse: requestStudentResponse,
+      audioUrls: selectedTask.audioUrls?.filter((url) => url.trim()) || [],
       studentTranscript: studentTranscript.slice(0, MAX_ACADEMIS_RESPONSE_LENGTH) || undefined,
       transcriptSource: isStageSummaryTarget ? undefined : evaluationText?.source,
       referenceTranscript: isStageSummaryTarget
@@ -1608,13 +1635,14 @@ export function SubmissionEvaluator({
           taskId: selectedTask.id,
           taskTitle: evaluationContext.taskTitle,
           taskPrompt: evaluationContext.taskPrompt,
+          ...(evaluationContext.instructions ? { instructions: evaluationContext.instructions } : {}),
           ...(selectedTask.modelAnswer?.trim() ? { model_answer: selectedTask.modelAnswer.trim() } : {}),
           studentResponse: evaluationContext.studentResponse,
           ...(evaluationContext.studentTranscript ? { student_transcript: evaluationContext.studentTranscript } : {}),
           ...(evaluationContext.transcriptSource ? { transcript_source: evaluationContext.transcriptSource } : {}),
           ...(evaluationContext.referenceTranscript ? { reference_transcript: evaluationContext.referenceTranscript } : {}),
           audio_response_submitted: evaluationContext.audioResponseSubmitted === true,
-          ...(selectedTask.audioUrls?.[0] ? { audio_url: selectedTask.audioUrls[0] } : {}),
+          ...(evaluationContext.audioUrls?.length ? { audio_urls: evaluationContext.audioUrls } : {}),
           selectedModel: selectedOption.model,
           tier: selectedOption.tier,
           instructorPrompt: evaluationContext.instructorPrompt,
