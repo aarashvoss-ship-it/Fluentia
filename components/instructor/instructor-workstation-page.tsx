@@ -4636,6 +4636,7 @@ export default function InstructorWorkstationPage({
     { id: "writing", title: "Writing", prompt: writingContent.prompt?.text, tasks: [] },
     { id: "speaking", title: "Speaking", prompt: speakingContent.scenario?.text, tasks: [] },
   ];
+  const reviewReferenceKey = (stageId: InstructorReviewStageId, taskId: string) => JSON.stringify([stageId, taskId]);
   const reviewQuestionText: Record<string, string> = {};
   const reviewQuestionMarkdownText: Record<string, string> = {};
   const reviewTaskTitles: Record<string, string> = {};
@@ -4647,9 +4648,9 @@ export default function InstructorWorkstationPage({
     speakingContent.scenario?.text,
     ...(speakingContent.discussion_points || []).map((point: { text?: string }) => point.text),
   );
-  if (warmUpPrompt) reviewQuestionText.warm_up = stripReviewMarkdown(warmUpPrompt);
-  if (writingPrompt) reviewQuestionText.writingText = stripReviewMarkdown(writingPrompt);
-  if (speakingPrompt) reviewQuestionText.speaking = stripReviewMarkdown(speakingPrompt);
+  if (warmUpPrompt) reviewQuestionText[reviewReferenceKey("warm_up", "warm_up")] = stripReviewMarkdown(warmUpPrompt);
+  if (writingPrompt) reviewQuestionText[reviewReferenceKey("writing", "writingText")] = stripReviewMarkdown(writingPrompt);
+  if (speakingPrompt) reviewQuestionText[reviewReferenceKey("speaking", "speaking")] = stripReviewMarkdown(speakingPrompt);
   const reviewModelAnswers: Record<string, string> = {};
   const reviewAutoCheckKeys = new Set<string>();
   const matchingQuestionsById: Record<string, QuizQuestion> = {};
@@ -4663,7 +4664,20 @@ export default function InstructorWorkstationPage({
     writing: 0,
     speaking: 0,
   };
-  const reviewStageForKey: Record<string, InstructorReviewStageId> = { warm_up: "warm_up", writingText: "writing", speaking: "speaking" };
+  const reviewReferenceIds: Record<string, string> = {
+    [reviewReferenceKey("warm_up", "warm_up")]: "warm_up",
+    [reviewReferenceKey("writing", "writingText")]: "writingText",
+    [reviewReferenceKey("speaking", "speaking")]: "speaking",
+  };
+  const reviewStageForKey: Record<string, InstructorReviewStageId> = {
+    [reviewReferenceKey("warm_up", "warm_up")]: "warm_up",
+    [reviewReferenceKey("writing", "writingText")]: "writing",
+    [reviewReferenceKey("speaking", "speaking")]: "speaking",
+  };
+  const reviewReferenceKeyFor = (stageId: InstructorReviewStageId, taskId: string) => {
+    const scopedKey = reviewReferenceKey(stageId, taskId);
+    return reviewStageForKey[scopedKey] ? scopedKey : undefined;
+  };
   const reviewFillInBlankGroups: Array<{
     id: string;
     stage: InstructorReviewStageId;
@@ -4727,7 +4741,11 @@ export default function InstructorWorkstationPage({
     return stage?.id;
   };
   const reviewStageFromIndex = (index: number) => reviewStages[index]?.id;
-  const resolveReviewStage = (key: string, metadata?: Record<string, unknown>) => {
+  const resolveReviewStage = (
+    key: string,
+    metadata?: Record<string, unknown>,
+    fallbackStage?: InstructorReviewStageId,
+  ) => {
     const explicitStageId = metadata?.stage_id ?? metadata?.stageId ?? metadata?.stage ?? metadata?.step;
     if (typeof explicitStageId === "string") {
       const stageId = normalizeReviewStageId(explicitStageId);
@@ -4746,8 +4764,6 @@ export default function InstructorWorkstationPage({
       const stage = reviewStageFromIndex(stepIndex);
       if (stage) return stage;
     }
-    const exactStage = reviewStageForKey[key];
-    if (exactStage) return exactStage;
     for (const part of key.split(/[-_:|/.]/)) {
       const stageId = normalizeReviewStageId(part);
       if (stageId) return stageId;
@@ -4760,6 +4776,13 @@ export default function InstructorWorkstationPage({
         if (stage) return stage;
       }
     }
+    if (fallbackStage && reviewReferenceKeyFor(fallbackStage, key)) return fallbackStage;
+    const normalizedKey = normalizeReviewResponseKey(key);
+    const matchingStages = Object.entries(reviewReferenceIds)
+      .filter(([, referenceId]) => normalizeReviewResponseKey(referenceId) === normalizedKey)
+      .map(([referenceKey]) => reviewStageForKey[referenceKey])
+      .filter((stageId, index, stages) => stages.indexOf(stageId) === index);
+    if (matchingStages.length === 1) return matchingStages[0];
     return undefined;
   };
   const nextReviewTaskNumber = (stage: InstructorReviewStageId) => ++reviewTaskCounters[stage];
@@ -4773,14 +4796,16 @@ export default function InstructorWorkstationPage({
     evaluationMode?: "rubric" | "quick",
   ) => {
     const prompt = getReviewPrompt(question);
-    if (prompt) reviewQuestionText[key] = stripReviewMarkdown(prompt);
-    reviewEvaluationModes[key] = evaluationMode
+    const scopedKey = reviewReferenceKey(stage, key);
+    reviewReferenceIds[scopedKey] = key;
+    if (prompt) reviewQuestionText[scopedKey] = stripReviewMarkdown(prompt);
+    reviewEvaluationModes[scopedKey] = evaluationMode
       || (stage === "listening" || stage === "reading" || shouldAutoCheck ? "quick" : "rubric");
-    reviewStageForKey[key] = stage;
-    reviewTaskNumbers[key] = taskNumber;
+    reviewStageForKey[scopedKey] = stage;
+    reviewTaskNumbers[scopedKey] = taskNumber;
     if (answer?.trim()) {
-      reviewModelAnswers[key] = answer;
-      if (shouldAutoCheck) reviewAutoCheckKeys.add(key);
+      reviewModelAnswers[scopedKey] = answer;
+      if (shouldAutoCheck) reviewAutoCheckKeys.add(scopedKey);
     }
   };
   const resolveReviewExpectedAnswer = (answer: string | undefined, options: string[] = []) => {
@@ -4815,7 +4840,7 @@ export default function InstructorWorkstationPage({
       ? expectedAnswers[0].join(" / ")
       : expectedAnswers.map((answers, index) => `Blank ${index + 1}: ${answers.join(" / ")}`).join("\n");
     addReviewReference(stage, key, prompt, modelAnswer || undefined, expectedAnswers.length === 1, taskNumber, "quick");
-    reviewQuestionMarkdownText[key] = prompt;
+    reviewQuestionMarkdownText[reviewReferenceKey(stage, key)] = prompt;
     reviewFillInBlankGroups.push({
       id: key,
       stage,
@@ -4851,8 +4876,9 @@ export default function InstructorWorkstationPage({
       if (step === "speaking" && isSpeakingVoiceBlock(block)) {
         const prompt = getSpeakingBlockPrompt(block);
         addReviewReference(step, block.id, prompt || block.title);
-        if (block.title?.trim()) reviewTaskTitles[block.id] = block.title.trim();
-        if (prompt) reviewTaskQuestionPrompts[block.id] = prompt;
+        const scopedKey = reviewReferenceKey(step, block.id);
+        if (block.title?.trim()) reviewTaskTitles[scopedKey] = block.title.trim();
+        if (prompt) reviewTaskQuestionPrompts[scopedKey] = prompt;
       } else if (block.type === "question") {
         const taskDefinition = block as unknown as { prompt?: string; question?: string };
         const taskNumber = nextReviewTaskNumber(step);
@@ -4916,21 +4942,21 @@ export default function InstructorWorkstationPage({
       } else if (block.type === "writing") {
         const taskDefinition = block as unknown as { prompt?: string; question?: string };
         addReviewReference(step, block.id, getReviewPrompt(taskDefinition.prompt, taskDefinition.question, block.title));
-        if (block.guidance?.trim()) reviewTaskInstructions[block.id] = block.guidance.trim();
+        if (block.guidance?.trim()) reviewTaskInstructions[reviewReferenceKey(step, block.id)] = block.guidance.trim();
       } else if (block.type === "text" && (block.hasStudentResponseInput === true || block.studentResponseConfig?.enabled === true)) {
         const taskDefinition = block as ContentBlock & { prompt?: string; question?: string; body?: string };
         addReviewReference(step, block.id, getReviewPrompt(taskDefinition.prompt, taskDefinition.question, taskDefinition.body, block.title, reviewStages.find((stage) => stage.id === step)?.prompt));
       } else if (block.type === "audio" && block.allowStudentVoiceResponse) {
         const taskDefinition = block as ContentBlock & { prompt?: string; question?: string };
         addReviewReference(step, block.id, getReviewPrompt(taskDefinition.prompt, taskDefinition.question, block.title, reviewStages.find((stage) => stage.id === step)?.prompt));
-        if (block.transcript?.trim()) reviewReferenceTranscripts[block.id] = block.transcript.trim();
+        if (block.transcript?.trim()) reviewReferenceTranscripts[reviewReferenceKey(step, block.id)] = block.transcript.trim();
       }
     });
   });
   (listeningContent.questions || []).forEach((question: { id: string; question?: string; prompt?: string; title?: string; options?: string[]; correct_answer?: string }) => {
     const alreadyMapped = Object.keys(reviewTaskNumbers).some((key) => (
       reviewStageForKey[key] === "listening"
-      && normalizeReviewResponseKey(key) === normalizeReviewResponseKey(question.id)
+      && normalizeReviewResponseKey(reviewReferenceIds[key]) === normalizeReviewResponseKey(question.id)
     ));
     if (!alreadyMapped) {
       addReviewReference(
@@ -4947,7 +4973,7 @@ export default function InstructorWorkstationPage({
   (readingContent.analytical_questions || []).forEach((question: { id: string; question?: string; prompt?: string; title?: string; options?: string[]; correct_answer?: string }) => {
     const alreadyMapped = Object.keys(reviewTaskNumbers).some((key) => (
       reviewStageForKey[key] === "reading"
-      && normalizeReviewResponseKey(key) === normalizeReviewResponseKey(question.id)
+      && normalizeReviewResponseKey(reviewReferenceIds[key]) === normalizeReviewResponseKey(question.id)
     ));
     if (!alreadyMapped) {
       addReviewReference(
@@ -4963,15 +4989,15 @@ export default function InstructorWorkstationPage({
   });
   const getDisplayQuestion = (key: string, fallbackStage: InstructorReviewStageId) => {
     const normalizedKey = normalizeReviewResponseKey(key);
-    const matchingMarkdownQuestion = Object.entries(reviewQuestionMarkdownText).find(([questionKey]) => (
-      normalizeReviewResponseKey(questionKey) === normalizedKey
-    ))?.[1];
+    const scopedKey = reviewReferenceKey(fallbackStage, key);
+    const matchingMarkdownQuestion = reviewQuestionMarkdownText[scopedKey];
     if (matchingMarkdownQuestion) return matchingMarkdownQuestion;
-    const exactQuestion = reviewQuestionText[key];
+    const exactQuestion = reviewQuestionText[scopedKey];
     if (exactQuestion) return stripReviewMarkdown(exactQuestion);
     const matchingQuestion = Object.entries(reviewQuestionText).find(([questionKey, question]) => (
-      question.trim()
-      && normalizeReviewResponseKey(questionKey) === normalizedKey
+      reviewStageForKey[questionKey] === fallbackStage
+      && question.trim()
+      && normalizeReviewResponseKey(reviewReferenceIds[questionKey] || "") === normalizedKey
     ))?.[1];
     if (matchingQuestion) return stripReviewMarkdown(matchingQuestion);
     const blankMatch = key.match(/-blank-(\d+)$/i);
@@ -4995,49 +5021,52 @@ export default function InstructorWorkstationPage({
   ) => {
     const stage = reviewStages.find((item) => item.id === stageId);
     if (!stage) return;
-    const taskKey = Object.keys(reviewTaskNumbers).find((referenceKey) => (
+    const scopedTaskKey = Object.keys(reviewTaskNumbers).find((referenceKey) => (
       reviewStageForKey[referenceKey] === stageId
-      && normalizeReviewResponseKey(referenceKey) === normalizeReviewResponseKey(key)
-    )) || key;
+      && normalizeReviewResponseKey(reviewReferenceIds[referenceKey] || "") === normalizeReviewResponseKey(key)
+    ));
+    const taskKey = scopedTaskKey ? reviewReferenceIds[scopedTaskKey] : key;
+    const taskReferenceKey = reviewReferenceKey(stageId, taskKey);
     const isUrl = /^(?:https?:|blob:|data:audio\/)/i.test(answer.trim());
     const studentTranscript = transcript?.trim()
       || reviewTranscripts[key]
       || reviewTranscripts[taskKey]
       || (stageId === "speaking" ? reviewTranscripts.speaking : undefined);
-    const modelAnswer = reviewModelAnswers[taskKey];
+    const modelAnswer = reviewModelAnswers[taskReferenceKey];
     const normalizedStudentAnswer = normalizeReviewAnswer(answer);
     const isCorrect = answer.trim()
       ? typeof markedIsCorrect === "boolean"
         ? markedIsCorrect
-        : modelAnswer && reviewAutoCheckKeys.has(taskKey)
+        : modelAnswer && reviewAutoCheckKeys.has(taskReferenceKey)
           ? modelAnswer.split(/[\/|]/).some((candidate) => normalizeReviewAnswer(candidate) === normalizedStudentAnswer)
           : undefined
       : undefined;
     const prompt = getDisplayQuestion(taskKey, stageId);
-    const promptIsMarkdown = Boolean(reviewQuestionMarkdownText[taskKey]);
+    const promptIsMarkdown = Boolean(reviewQuestionMarkdownText[taskReferenceKey]);
     const normalizedTaskKey = normalizeReviewResponseKey(taskKey);
-    const evaluationMode = reviewEvaluationModes[taskKey]
+    const evaluationMode = reviewEvaluationModes[taskReferenceKey]
       || Object.entries(reviewEvaluationModes).find(([referenceKey]) => (
-        normalizeReviewResponseKey(referenceKey) === normalizedTaskKey
+        reviewStageForKey[referenceKey] === stageId
+        && normalizeReviewResponseKey(reviewReferenceIds[referenceKey] || "") === normalizedTaskKey
       ))?.[1]
-      || (stageId === "listening" || stageId === "reading" || reviewAutoCheckKeys.has(taskKey) ? "quick" : "rubric");
+      || (stageId === "listening" || stageId === "reading" || reviewAutoCheckKeys.has(taskReferenceKey) ? "quick" : "rubric");
     const task = {
       id: taskKey,
-      title: reviewTaskTitles[taskKey] || (promptIsMarkdown ? stripReviewMarkdown(prompt) : prompt),
+      title: reviewTaskTitles[taskReferenceKey] || (promptIsMarkdown ? stripReviewMarkdown(prompt) : prompt),
       prompt,
       promptIsMarkdown,
-      lessonBlockId: reviewTaskTitles[taskKey] ? taskKey : undefined,
-      questionPrompt: reviewTaskQuestionPrompts[taskKey],
-      instructions: reviewTaskInstructions[taskKey],
+      lessonBlockId: reviewTaskTitles[taskReferenceKey] ? taskKey : undefined,
+      questionPrompt: reviewTaskQuestionPrompts[taskReferenceKey],
+      instructions: reviewTaskInstructions[taskReferenceKey],
       evaluationMode,
       studentAnswer: audioUrl || isUrl ? studentTranscript || "Audio response submitted" : answer,
       studentTranscript,
-      referenceTranscript: reviewReferenceTranscripts[taskKey],
-      taskNumber: reviewTaskNumbers[taskKey],
+      referenceTranscript: reviewReferenceTranscripts[taskReferenceKey],
+      taskNumber: reviewTaskNumbers[taskReferenceKey],
       submissionKeys: submissionKey ? [submissionKey] : undefined,
       modelAnswer,
       isCorrect,
-      autoCheck: reviewAutoCheckKeys.has(taskKey),
+      autoCheck: reviewAutoCheckKeys.has(taskReferenceKey),
       audioUrls: audioUrl || isUrl ? [audioUrl || answer] : undefined,
     };
     const normalizedKey = normalizeReviewResponseKey(taskKey);
@@ -5081,9 +5110,9 @@ export default function InstructorWorkstationPage({
   };
   Object.entries(reviewTaskNumbers)
     .sort(([, firstNumber], [, secondNumber]) => firstNumber - secondNumber)
-    .forEach(([key]) => {
-      const stageId = reviewStageForKey[key];
-      if (stageId) addReviewAnswer(stageId, key, "");
+    .forEach(([referenceKey]) => {
+      const stageId = reviewStageForKey[referenceKey];
+      if (stageId) addReviewAnswer(stageId, reviewReferenceIds[referenceKey], "");
     });
   if (submittedAnswers?.writingText?.trim()) addReviewAnswer("writing", "writingText", submittedAnswers.writingText);
   const appendAnswers = (answers: Record<string, unknown> | undefined, fallbackStage?: InstructorReviewStageId) => {
@@ -5118,16 +5147,20 @@ export default function InstructorWorkstationPage({
       ].filter((identifier): identifier is string => typeof identifier === "string" && Boolean(identifier.trim()));
       const normalizedResponseKeys = responseIdentifiers.map(normalizeReviewResponseKey);
       const stageFromIdentifier = responseIdentifiers
-        .map((identifier) => resolveReviewStage(identifier, metadata))
+        .map((identifier) => resolveReviewStage(identifier, metadata, fallbackStage))
         .find((stageId): stageId is InstructorReviewStageId => Boolean(stageId));
       const expectedStage = stageFromIdentifier || fallbackStage;
       const matchedReferenceKey = responseIdentifiers
-        .map((identifier) => expectedStage === "speaking"
-          ? findSpeakingReferenceKey(identifier)
-          : Object.keys(reviewTaskNumbers).find((referenceKey) => (
+        .map((identifier) => {
+          if (expectedStage === "speaking") {
+            const speakingTaskKey = findSpeakingReferenceKey(identifier);
+            return speakingTaskKey ? reviewReferenceKey("speaking", speakingTaskKey) : undefined;
+          }
+          return Object.keys(reviewTaskNumbers).find((referenceKey) => (
             (!expectedStage || reviewStageForKey[referenceKey] === expectedStage)
-            && normalizeReviewResponseKey(referenceKey) === normalizeReviewResponseKey(identifier)
-          )))
+            && normalizeReviewResponseKey(reviewReferenceIds[referenceKey] || "") === normalizeReviewResponseKey(identifier)
+          ));
+        })
         .find((referenceKey): referenceKey is string => Boolean(referenceKey));
       const resolvedStage = stageFromIdentifier || (matchedReferenceKey ? reviewStageForKey[matchedReferenceKey] : undefined);
       const stage = resolvedStage || fallbackStage || "lesson";
@@ -5155,9 +5188,9 @@ export default function InstructorWorkstationPage({
         answeredReviewTaskKeys.add(fillInBlankGroup.id);
         return;
       }
-      let taskKey = matchedReferenceKey || key;
+      let taskKey = matchedReferenceKey ? reviewReferenceIds[matchedReferenceKey] : key;
         let submissionKey = matchedReferenceKey
-          && matchedReferenceKey !== key
+          && taskKey !== key
         ? key
         : undefined;
       let mappedByLessonOrder = false;
@@ -5169,7 +5202,8 @@ export default function InstructorWorkstationPage({
           .sort((first, second) => reviewTaskNumbers[first] - reviewTaskNumbers[second]);
         const nextReference = orderedLessonReferences.find((referenceKey) => !answeredReviewTaskKeys.has(referenceKey));
         if (nextReference) {
-          const fallbackFillGroup = reviewFillInBlankGroups.find((group) => group.id === nextReference);
+          const nextReferenceId = reviewReferenceIds[nextReference];
+          const fallbackFillGroup = reviewFillInBlankGroups.find((group) => group.id === nextReferenceId);
           if (fallbackFillGroup) {
             const parsedResponses = Array.isArray(response)
               ? response.map(String)
@@ -5188,7 +5222,7 @@ export default function InstructorWorkstationPage({
             if (fallbackFillGroup.responses.every((value) => value.trim())) answeredReviewTaskKeys.add(nextReference);
             return;
           }
-          taskKey = nextReference;
+          taskKey = nextReferenceId;
           submissionKey = key;
           answeredReviewTaskKeys.add(nextReference);
           mappedByLessonOrder = true;
@@ -5276,7 +5310,7 @@ export default function InstructorWorkstationPage({
     if (!url?.trim() && !transcript) return;
     const referenceKey = findSpeakingReferenceKey(key);
     const speakingBlock = Boolean(referenceKey);
-    const declaredStage = resolveReviewStage(key, uploadRecord) || reviewStageForKey[key];
+    const declaredStage = resolveReviewStage(key, uploadRecord);
     const isSpeakingUpload = Boolean(referenceKey || speakingBlock || declaredStage === "speaking" || key === "speaking");
     if (isSpeakingUpload) {
       const taskKey = referenceKey || speakingReferenceKeys.find((candidate) => !assignedSpeakingAudioKeys.has(candidate));

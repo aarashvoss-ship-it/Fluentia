@@ -224,6 +224,10 @@ function resolveEvaluationMode(
   return task.autoCheck || stageId === "listening" || stageId === "reading" ? "quick" : "rubric";
 }
 
+function getTaskCardKey(stageId: string, taskId: string) {
+  return JSON.stringify([stageId, taskId]);
+}
+
 function quickEvaluationScore(status: typeof QUICK_EVALUATION_OPTIONS[number]["id"], scaleId: string) {
   const scale = getRubricScale(scaleId);
   const option = QUICK_EVALUATION_OPTIONS.find((candidate) => candidate.id === status);
@@ -761,6 +765,8 @@ export function SubmissionEvaluator({
   const initialStage = stages.find((stage) => stage.tasks.length > 0) || stages[0];
   const [activeStageId, setActiveStageId] = useState(initialStage?.id || "report-card");
   const [activeTaskId, setActiveTaskId] = useState(initialStage?.tasks[0]?.id || "");
+  const activeStageIdRef = useRef(activeStageId);
+  activeStageIdRef.current = activeStageId;
   const [syncWithScroll, setSyncWithScroll] = useState(false);
   const taskCardElementsRef = useRef(new Map<string, HTMLElement>());
   const activeTaskIdRef = useRef(activeTaskId);
@@ -1204,6 +1210,7 @@ export function SubmissionEvaluator({
     if (!syncWithScroll || !activeStage || isStageSummaryTarget || typeof IntersectionObserver === "undefined") return;
     const visibleTasks = new Map<string, number>();
     const observer = new IntersectionObserver((entries) => {
+      if (activeStageIdRef.current !== activeStage.id) return;
       entries.forEach((entry) => {
         const taskId = (entry.target as HTMLElement).dataset.evaluationTaskId;
         if (!taskId) return;
@@ -1221,7 +1228,7 @@ export function SubmissionEvaluator({
       }
     }, { rootMargin: "-15% 0px -30% 0px", threshold: [0, 0.2, 0.5, 0.75, 1] });
     activeStage.tasks.forEach((task) => {
-      const element = taskCardElementsRef.current.get(task.id);
+      const element = taskCardElementsRef.current.get(getTaskCardKey(activeStage.id, task.id));
       if (element) observer.observe(element);
     });
     return () => observer.disconnect();
@@ -2390,10 +2397,11 @@ export function SubmissionEvaluator({
                 : "";
               const taskReport = academisResultsByTask[taskReportCacheKey];
               return <article
-                key={task.id}
+                key={getTaskCardKey(activeStage.id, task.id)}
                 ref={(element) => {
-                  if (element) taskCardElementsRef.current.set(task.id, element);
-                  else taskCardElementsRef.current.delete(task.id);
+                  const key = getTaskCardKey(activeStage.id, task.id);
+                  if (element) taskCardElementsRef.current.set(key, element);
+                  else taskCardElementsRef.current.delete(key);
                 }}
                 data-evaluation-task-id={task.id}
                 onClick={() => {
