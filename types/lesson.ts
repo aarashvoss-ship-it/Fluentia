@@ -474,6 +474,8 @@ export interface UnifiedReportTask {
   title?: string;
   prompt?: string;
   promptIsMarkdown?: boolean;
+  lessonBlockId?: string;
+  questionPrompt?: string;
   evaluationMode?: "rubric" | "quick";
   submissionKeys?: string[];
   studentAnswer: string;

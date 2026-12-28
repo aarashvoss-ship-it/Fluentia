@@ -99,7 +99,7 @@ const MAX_ACADEMIS_TASK_TITLE_LENGTH = 300;
 const MAX_ACADEMIS_RESPONSE_LENGTH = 12000;
 const PAID_GEMINI_FLASH_OPTION = ACADEMIS_MODEL_OPTIONS[1];
 const ACADEMIS_DIAGNOSTIC_PROMPT_GUIDANCE = `Return each grading in exactly one Markdown table with these four columns: ${ACADEMIS_DIAGNOSTIC_HEADERS.join(" | ")}. Score every criterion as an integer percentage from 0 to 100, never as an IELTS band. Include one row per criterion specified by the active prompt without assuming a fixed criterion set, concise actionable student feedback in column 3, and evidence-based instructor / Lesson Builder analysis in column 4.`;
-const AUDIO_RESPONSE_PLACEHOLDER = /^audio response submitted(?:; transcript unavailable for grading)?\.?$/i;
+const AUDIO_RESPONSE_PLACEHOLDER = /^audio response submitted(?:; transcript unavailable(?: for grading)?)?\.?$/i;
 const ACADEMIS_PROMPTS = [
   {
     id: "balanced",
@@ -2344,7 +2344,8 @@ export function SubmissionEvaluator({
               const modelTextClass = "text-emerald-100";
               const taskEvaluationText = getTaskEvaluationText(task);
               const displayedStudentResponse = taskEvaluationText?.text
-                || (task.audioUrls?.length ? "Audio response submitted; transcript unavailable." : task.studentAnswer);
+                || task.studentAnswer;
+              const audioTranscriptUnavailable = Boolean(task.audioUrls?.length && !taskEvaluationText);
               const taskReportCacheKey = submissionId
                 ? JSON.stringify([submissionId, activeStage.id, task.id])
                 : "";
@@ -2374,14 +2375,21 @@ export function SubmissionEvaluator({
               >
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-500">Task Prompt {task.taskNumber ?? index + 1}</p>
-                  {task.promptIsMarkdown
+                  {task.lessonBlockId
+                    ? <h3 className="mt-1 whitespace-pre-wrap break-words text-sm font-medium leading-relaxed text-stone-100">{stripMarkdown(task.title || task.prompt || "Task prompt not available.")}</h3>
+                    : task.promptIsMarkdown
                     ? <MarkdownContent value={task.prompt || task.title || "Task prompt not available."} className="mt-1 break-words text-sm font-medium leading-relaxed text-stone-100" />
                     : <h3 className="mt-1 whitespace-pre-wrap break-words text-sm font-medium leading-relaxed text-stone-100">{stripMarkdown(task.prompt || task.title || "Task prompt not available.")}</h3>}
-                  {task.submissionKeys?.length ? <p className="mt-1 break-all text-[10px] text-stone-600">Submission ID: {task.submissionKeys.join(", ")}</p> : null}
+                  {task.lessonBlockId && <p className="mt-1 break-all text-[10px] text-stone-600">{task.submissionKeys?.[0] || task.id}</p>}
+                  {!task.lessonBlockId && task.submissionKeys?.length ? <p className="mt-1 break-all text-[10px] text-stone-600">Submission ID: {task.submissionKeys.join(", ")}</p> : null}
                 </div>
                 <div className={`rounded-lg border p-4 ${responseBoxClass}`}>
                   <p className={`text-[10px] font-semibold uppercase tracking-[0.12em] ${responseLabelClass}`}>{taskEvaluationText?.source === "shadowing_reference" ? "Shadowing transcript" : taskEvaluationText?.source === "student" ? "Student transcript" : "Student response"}</p>
                   {taskOverrideAudit[task.id]?.fields.includes("studentAnswer") && <span className="mt-1 inline-block rounded-full border border-amber-500/30 px-2 py-0.5 text-[9px] font-semibold text-amber-300">Instructor Override</span>}
+                  {audioTranscriptUnavailable && task.questionPrompt?.trim() && <div className="mt-2 rounded-md border border-amber-500/20 bg-amber-500/5 px-3 py-2">
+                    <p className="text-xs font-medium text-amber-300">Question Prompt</p>
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-stone-200">{stripMarkdown(task.questionPrompt)}</p>
+                  </div>}
                   {taskEvaluationText && taskEvaluationText.source !== "task_answer" && <details open className="mt-2 rounded-md border border-border bg-surface px-3 py-2">
                     <summary className="cursor-pointer text-xs font-medium text-stone-300">{taskEvaluationText.source === "shadowing_reference" ? "Shadowing transcript" : "Transcript"}</summary>
                     <p className="mt-2 whitespace-pre-wrap break-words py-1 text-sm leading-relaxed text-stone-200">{stripMarkdown(taskEvaluationText.text)}</p>
@@ -2392,9 +2400,9 @@ export function SubmissionEvaluator({
                   </details>}
                   {task.audioUrls?.length && !taskEvaluationText && <details open className="mt-2 rounded-md border border-border bg-surface px-3 py-2">
                     <summary className="cursor-pointer text-xs font-medium text-stone-300">Transcript</summary>
-                    <p className="mt-2 py-1 text-sm italic text-stone-500">Transcript unavailable.</p>
+                    <p className="mt-2 py-1 text-sm italic text-stone-500">Audio response submitted; transcript unavailable.</p>
                   </details>}
-                  {(!taskEvaluationText || taskEvaluationText.source === "task_answer") && <p className={`mt-2 whitespace-pre-wrap break-words rounded-sm px-2 py-3 text-sm leading-relaxed ${isCorrect ? "bg-emerald-300/10" : isObjectiveAnswer ? "bg-rose-300/10" : "bg-surface"} ${responseTextClass}`}>{stripMarkdown(displayedStudentResponse) || <span className="italic text-stone-500">No response submitted.</span>}</p>}
+                  {(!audioTranscriptUnavailable && (!taskEvaluationText || taskEvaluationText.source === "task_answer")) && <p className={`mt-2 whitespace-pre-wrap break-words rounded-sm px-2 py-3 text-sm leading-relaxed ${isCorrect ? "bg-emerald-300/10" : isObjectiveAnswer ? "bg-rose-300/10" : "bg-surface"} ${responseTextClass}`}>{stripMarkdown(displayedStudentResponse) || <span className="italic text-stone-500">No response submitted.</span>}</p>}
                   {task.audioUrls?.map((url, audioIndex) => <div key={`${url}-${audioIndex}`} className="mt-2"><CustomAudioPlayer src={url} label={`${task.prompt || task.title || "Task"} student recording`} /></div>)}
                 </div>
                 <details className="rounded-md border border-border bg-background p-3">

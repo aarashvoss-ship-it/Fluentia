@@ -836,6 +836,34 @@ function getReviewPrompt(...candidates: Array<string | undefined>) {
   return candidates.find((candidate) => candidate?.trim() && !genericPrompt.test(candidate.trim()))?.trim();
 }
 
+function getSpeakingBlockPrompt(block: ContentBlock): string | undefined {
+  const definition = block as ContentBlock & {
+    prompt?: string;
+    question?: string;
+    questionPrompt?: string;
+    question_prompt?: string;
+    body?: string;
+    transcript?: string;
+  };
+  const explicitPrompt = getReviewPrompt(
+    definition.prompt,
+    definition.question,
+    definition.questionPrompt,
+    definition.question_prompt,
+    definition.transcript,
+  );
+  if (explicitPrompt) return explicitPrompt;
+
+  const body = definition.body?.trim();
+  if (!body) return undefined;
+  const quotedPrompt = body.match(/^\s*>\s*(.+?)\s*$/m)?.[1]
+    || body.match(/["“]([^"”\n]*\?[^"”\n]*)["”]/)?.[1];
+  if (quotedPrompt) return stripReviewMarkdown(quotedPrompt).replace(/^["“]|["”]$/g, "").trim();
+  return body.split(/\r?\n/)
+    .map((line) => stripReviewMarkdown(line))
+    .find((line) => line.includes("?"));
+}
+
 const EMPTY_RESOURCE_DRAFT = {
   type: "note" as ResourceEditorType,
   title: "",
@@ -4536,6 +4564,8 @@ export default function InstructorWorkstationPage({
   ];
   const reviewQuestionText: Record<string, string> = {};
   const reviewQuestionMarkdownText: Record<string, string> = {};
+  const reviewTaskTitles: Record<string, string> = {};
+  const reviewTaskQuestionPrompts: Record<string, string> = {};
   const reviewEvaluationModes: Record<string, "rubric" | "quick"> = {};
   const writingPrompt = getReviewPrompt(writingContent.prompt?.text);
   const speakingPrompt = getReviewPrompt(
@@ -4725,11 +4755,34 @@ export default function InstructorWorkstationPage({
   if (!(warmUpContent.blocks || []).length) {
     addReviewReference("warm_up", "warm_up", warmUpPrompt || "Warm-up reflection");
   }
-  const speakingVoiceBlocks = (speakingContent.blocks || []).filter((block: ContentBlock) => isSpeakingVoiceBlock(block));
+  const speakingVoiceBlocks: ContentBlock[] = ((speakingContent.blocks || []) as ContentBlock[])
+    .filter((block) => isSpeakingVoiceBlock(block));
+  const speakingReferenceKeys: string[] = speakingVoiceBlocks.map((block) => block.id);
+  const findSpeakingReferenceKey = (identifier: string) => {
+    const normalizedIdentifier = normalizeReviewResponseKey(identifier);
+    const exactMatch = speakingReferenceKeys.find((key) => (
+      normalizeReviewResponseKey(key) === normalizedIdentifier
+    ));
+    if (exactMatch) return exactMatch;
+
+    const voiceTaskNumber = normalizedIdentifier.match(/voice(?:task)?(\d+)$/)?.[1];
+    if (!voiceTaskNumber) return undefined;
+    const matchingBlock = speakingVoiceBlocks.find((block: ContentBlock) => (
+      normalizeReviewResponseKey(block.id).match(/voice(?:task)?(\d+)$/)?.[1] === voiceTaskNumber
+    )) || speakingVoiceBlocks[Number(voiceTaskNumber) - 1];
+    return matchingBlock && speakingReferenceKeys.find((key) => (
+      normalizeReviewResponseKey(key) === normalizeReviewResponseKey(matchingBlock.id)
+    ));
+  };
   (reviewStages.map((stage) => stage.id)).forEach((step) => {
     (getReviewStageContent(reviewContent, step).blocks || []).forEach((block: ContentBlock) => {
       if (step === "speaking" && !isSpeakingVoiceBlock(block)) return;
-      if (block.type === "question") {
+      if (step === "speaking" && isSpeakingVoiceBlock(block)) {
+        const prompt = getSpeakingBlockPrompt(block);
+        addReviewReference(step, block.id, prompt || block.title);
+        if (block.title?.trim()) reviewTaskTitles[block.id] = block.title.trim();
+        if (prompt) reviewTaskQuestionPrompts[block.id] = prompt;
+      } else if (block.type === "question") {
         const taskDefinition = block as unknown as { prompt?: string; question?: string };
         const taskNumber = nextReviewTaskNumber(step);
         const expectedAnswer = block.question_type === "open_ended"
@@ -4898,9 +4951,11 @@ export default function InstructorWorkstationPage({
       || (stageId === "listening" || stageId === "reading" || reviewAutoCheckKeys.has(taskKey) ? "quick" : "rubric");
     const task = {
       id: taskKey,
-      title: promptIsMarkdown ? stripReviewMarkdown(prompt) : prompt,
+      title: reviewTaskTitles[taskKey] || (promptIsMarkdown ? stripReviewMarkdown(prompt) : prompt),
       prompt,
       promptIsMarkdown,
+      lessonBlockId: reviewTaskTitles[taskKey] ? taskKey : undefined,
+      questionPrompt: reviewTaskQuestionPrompts[taskKey],
       evaluationMode,
       studentAnswer: audioUrl || isUrl ? studentTranscript || "Audio response submitted" : answer,
       studentTranscript,
@@ -4991,10 +5046,12 @@ export default function InstructorWorkstationPage({
         .find((stageId): stageId is InstructorReviewStageId => Boolean(stageId));
       const expectedStage = stageFromIdentifier || fallbackStage;
       const matchedReferenceKey = responseIdentifiers
-        .map((identifier) => Object.keys(reviewTaskNumbers).find((referenceKey) => (
-          (!expectedStage || reviewStageForKey[referenceKey] === expectedStage)
-          && normalizeReviewResponseKey(referenceKey) === normalizeReviewResponseKey(identifier)
-        )))
+        .map((identifier) => expectedStage === "speaking"
+          ? findSpeakingReferenceKey(identifier)
+          : Object.keys(reviewTaskNumbers).find((referenceKey) => (
+            (!expectedStage || reviewStageForKey[referenceKey] === expectedStage)
+            && normalizeReviewResponseKey(referenceKey) === normalizeReviewResponseKey(identifier)
+          )))
         .find((referenceKey): referenceKey is string => Boolean(referenceKey));
       const resolvedStage = stageFromIdentifier || (matchedReferenceKey ? reviewStageForKey[matchedReferenceKey] : undefined);
       const stage = resolvedStage || fallbackStage || "lesson";
@@ -5023,8 +5080,8 @@ export default function InstructorWorkstationPage({
         return;
       }
       let taskKey = matchedReferenceKey || key;
-      let submissionKey = matchedReferenceKey
-        && normalizeReviewResponseKey(matchedReferenceKey) !== normalizeReviewResponseKey(key)
+        let submissionKey = matchedReferenceKey
+          && matchedReferenceKey !== key
         ? key
         : undefined;
       let mappedByLessonOrder = false;
@@ -5131,9 +5188,6 @@ export default function InstructorWorkstationPage({
       reviewFillInBlankSubmissionKeys[group.id]?.join(", "),
     );
   });
-  const speakingReferenceKeys = Object.keys(reviewTaskNumbers)
-    .filter((key) => reviewStageForKey[key] === "speaking")
-    .sort((first, second) => reviewTaskNumbers[first] - reviewTaskNumbers[second]);
   const assignedSpeakingAudioKeys = new Set<string>();
   Object.entries((submittedAnswers?.audioUploads || {}) as Record<string, unknown>).forEach(([key, upload]) => {
     const uploadRecord = upload && typeof upload === "object" && !Array.isArray(upload)
@@ -5144,17 +5198,23 @@ export default function InstructorWorkstationPage({
       : [uploadRecord?.url, uploadRecord?.audio_url, uploadRecord?.audioUrl].find((candidate): candidate is string => typeof candidate === "string");
     const transcript = getReviewTranscript(upload) || reviewTranscripts[key];
     if (!url?.trim() && !transcript) return;
-    const speakingBlock = speakingVoiceBlocks.some((block: ContentBlock) => normalizeReviewResponseKey(block.id) === normalizeReviewResponseKey(key));
-    const referenceKey = speakingReferenceKeys.find((referenceKey) => (
-      normalizeReviewResponseKey(referenceKey) === normalizeReviewResponseKey(key)
-    ));
+    const referenceKey = findSpeakingReferenceKey(key);
+    const speakingBlock = Boolean(referenceKey);
     const declaredStage = resolveReviewStage(key, uploadRecord) || reviewStageForKey[key];
     const isSpeakingUpload = Boolean(referenceKey || speakingBlock || declaredStage === "speaking" || key === "speaking");
     if (isSpeakingUpload) {
       const taskKey = referenceKey || speakingReferenceKeys.find((candidate) => !assignedSpeakingAudioKeys.has(candidate));
       if (taskKey) {
         assignedSpeakingAudioKeys.add(taskKey);
-        addReviewAnswer("speaking", taskKey, "Audio response submitted", url, undefined, transcript);
+        addReviewAnswer(
+          "speaking",
+          taskKey,
+          "Audio response submitted",
+          url,
+          undefined,
+          transcript,
+          taskKey !== key ? key : undefined,
+        );
         return;
       }
       if (speakingReferenceKeys.length) {
