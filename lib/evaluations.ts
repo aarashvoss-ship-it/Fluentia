@@ -82,11 +82,17 @@ export async function createSubmission(input: CreateSubmissionInput): Promise<Su
 
 export async function getSubmissionById(
   id: string,
-  lessonId: string,
-  studentId: string,
+  lessonId?: string,
+  studentId?: string,
+  includeRawAnswers = false,
 ): Promise<SubmissionWithEvaluation | null> {
   const result = await apiRequest<{ submission: SubmissionWithEvaluation | null }>(
-    `/api/submissions?${queryString({ submissionId: id, lessonId, studentId })}`,
+    `/api/submissions?${queryString({
+      submissionId: id,
+      lessonId,
+      studentId,
+      includeRawAnswers: includeRawAnswers ? "true" : undefined,
+    })}`,
   );
   return result.submission;
 }

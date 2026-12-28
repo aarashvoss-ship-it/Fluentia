@@ -9,7 +9,7 @@ import { LessonBuilderSidebar, LessonTailorEditor } from "@/components/instructo
 import { InstructorBannerManager, type BannerPosition } from "@/components/instructor/banner-manager";
 import { normalizeBannerDimness } from "@/lib/banner-position";
 import { SubmissionEvaluator, FeedbackPayload } from "@/components/instructor/submission-evaluator";
-import { updateSubmission } from "@/lib/evaluations";
+import { getSubmissionById, updateSubmission } from "@/lib/evaluations";
 import {
   buildCanonicalTasksFromLessonV2,
   isContractV2Module,
@@ -25,7 +25,7 @@ import {
 import type { UnifiedReportStage } from "@/components/shared/unified-report-card";
 import type { CanonicalTaskResponse, EvaluatableTaskContract } from "@/types/evaluation-contract";
 import { ContentBlock, LessonEvaluation, QuizQuestion, StrictStepContent, StudentProfile, StudentSubmission, StudyStepId, type LessonResource } from "@/types/lesson";
-import { assignLessonToAllActiveStudents, clearStudentLessonResources, createLesson, deleteLesson, getLessons, isShadowingPractice, publishLessonAndAssign, removeLessonResource, removeStudentLessonCustomResource, saveLessonResources, setLessonAssignments, setStudentLessonResourceSelected, unassignLesson, updateLesson, type LessonAssignmentResourceOptions, type LessonTags, type LessonWithVersion } from "@/lib/lessons";
+import { assignLessonToAllActiveStudents, clearStudentLessonResources, createLesson, deleteLesson, getLessonBaseById, getLessons, isShadowingPractice, publishLessonAndAssign, removeLessonResource, removeStudentLessonCustomResource, saveLessonResources, setLessonAssignments, setStudentLessonResourceSelected, unassignLesson, updateLesson, type LessonAssignmentResourceOptions, type LessonTags, type LessonWithVersion } from "@/lib/lessons";
 import { PublishedLessonState } from "@/lib/lesson-store";
 import { deduplicateStudents, StudentUser } from "@/lib/users";
 import { FLUENTIA_DATA_UPDATED_EVENT, saveInstructorFeedback } from "@/services/storage-service";
@@ -1187,8 +1187,11 @@ export default function InstructorWorkstationPage({
   const [databaseLessonId, setDatabaseLessonId] = useState<string | null>(null);
   const [reviewSubmissionId, setReviewSubmissionId] = useState<string | null>(null);
   const reviewSubmissionIdRef = useRef<string | null>(null);
+  const submissionOpenRequestRef = useRef(0);
+  const [reviewHydrationKey, setReviewHydrationKey] = useState(0);
   reviewSubmissionIdRef.current = reviewSubmissionId;
   const [reviewSubmissionLessonId, setReviewSubmissionLessonId] = useState<string | null>(null);
+  const [openingSubmissionId, setOpeningSubmissionId] = useState<string | null>(null);
   const [canonicalSubmissionAnswers, setCanonicalSubmissionAnswers] = useState<{
     submissionId: string;
     answers: unknown;
@@ -2735,44 +2738,109 @@ export default function InstructorWorkstationPage({
     });
   };
 
-  const selectSubmissionForReview = (submission: PendingReviewSubmission) => {
-    const student = students.find((candidate) =>
-      candidate.id === submission.studentId || candidate.token === submission.studentId,
-    );
-    if (!student) {
-      setPendingSubmissionError("The student for this submission could not be found.");
+  const openSubmissionForReview = async (submissionId: string) => {
+    const normalizedSubmissionId = submissionId.trim();
+    if (!normalizedSubmissionId) {
+      setPendingSubmissionError("Select a valid submission to review.");
       return;
     }
+    const requestId = ++submissionOpenRequestRef.current;
+    setOpeningSubmissionId(normalizedSubmissionId);
     setPendingSubmissionError(null);
-    const lesson = createdLessons.find((candidate) => candidate.id === submission.lessonId);
-    if (lesson) {
+    try {
+      const loadedSubmission = await getSubmissionById(normalizedSubmissionId, undefined, undefined, true);
+      if (!loadedSubmission) throw new Error("The selected submission could not be found.");
+      if (requestId !== submissionOpenRequestRef.current) return;
+      const lesson = await getLessonBaseById(loadedSubmission.lesson_id);
+      if (!lesson) throw new Error("The lesson for this submission could not be found.");
+      if (requestId !== submissionOpenRequestRef.current) return;
+
+      const student = students.find((candidate) =>
+        candidate.id === loadedSubmission.student_id || candidate.token === loadedSubmission.student_id,
+      );
+      if (!student) throw new Error("The student for this submission could not be found.");
+
+      const answers = normalizeSubmissionAnswers(
+        loadedSubmission.answers,
+        `hydrated instructor review submission ${loadedSubmission.id}`,
+      );
+      const hydratedSubmission: PendingReviewSubmission = {
+        id: loadedSubmission.id,
+        lessonId: loadedSubmission.lesson_id,
+        studentId: loadedSubmission.student_id,
+        submittedAt: loadedSubmission.submitted_at,
+        status: loadedSubmission.status,
+        submission: {
+          status: (loadedSubmission.status === "completed"
+            ? "pending_evaluation"
+            : loadedSubmission.status) as StudentSubmission["status"],
+          allowResubmission: loadedSubmission.allow_resubmission === true,
+          listeningAnswers: answers.listeningAnswers || {},
+          readingAnswers: answers.readingAnswers || {},
+          writingText: answers.writingText || "",
+          writing_responses: answers.writing_responses || {},
+          speakingAudioUrl: answers.speakingAudioUrl,
+          student_transcript: answers.student_transcript,
+          studentTranscript: answers.studentTranscript,
+          transcription: answers.transcription,
+          transcript: answers.transcript,
+          audioTranscripts: answers.audioTranscripts || {},
+          studentTranscripts: answers.studentTranscripts || {},
+          transcripts: answers.transcripts || {},
+          blockResponses: answers.blockResponses || {},
+          quizSelections: answers.quizSelections || {},
+          audioUploads: answers.audioUploads || {},
+          submittedAt: loadedSubmission.submitted_at || undefined,
+        },
+      };
+
+      setCreatedLessons((current) => current.some((item) => item.id === lesson.id)
+        ? current.map((item) => item.id === lesson.id ? lesson : item)
+        : [...current, lesson]);
       activateLesson(lesson);
-    } else {
-      activeLessonIdRef.current = submission.lessonId;
-      setDatabaseLessonId(submission.lessonId);
-      setNewLesson((previous) => ({ ...previous, slug: submission.lessonId }));
+      setSelectedStudentId(student.id);
+      setReviewSubmissionId(hydratedSubmission.id);
+      setReviewSubmissionLessonId(hydratedSubmission.lessonId);
+      setReviewHydrationKey(requestId);
+      setNewLesson((previous) => ({ ...previous, studentId: student.id }));
+      setSubmittedAssignments((current) => current.map((item) =>
+        item.id === hydratedSubmission.id ? hydratedSubmission : item,
+      ));
+      setPendingSubmissions((current) => current.map((item) =>
+        item.id === hydratedSubmission.id ? hydratedSubmission : item,
+      ));
+      setCanonicalSubmissionAnswers(loadedSubmission.rawAnswers === undefined
+        ? null
+        : { submissionId: hydratedSubmission.id, answers: loadedSubmission.rawAnswers });
+      setWorkstationState((previous) => ({
+        ...previous,
+        submission: hydratedSubmission.submission,
+        studentProfile: student.profile,
+        evaluation: reviewSubmissionIdRef.current === hydratedSubmission.id
+          ? previous.evaluation
+          : { scores: { task: 4, coherence: 4, lexical: 3, grammar: 4 }, comments: "", criterionFeedback: {}, published: false },
+      }));
+      setIsPendingSubmissionsExpanded(false);
+      setActiveTab("evaluation");
+    } catch (error) {
+      if (requestId !== submissionOpenRequestRef.current) return;
+      console.error("Failed to hydrate the selected submission for Evaluation Studio:", error);
+      setPendingSubmissionError(error instanceof Error
+        ? error.message
+        : "Unable to open the selected submission.");
+    } finally {
+      if (requestId === submissionOpenRequestRef.current) setOpeningSubmissionId(null);
     }
-    setSelectedStudentId(student.id);
-    setReviewSubmissionId(submission.id);
-    setReviewSubmissionLessonId(submission.lessonId);
-    setNewLesson((previous) => ({ ...previous, studentId: student.id }));
-    setWorkstationState((previous) => ({
-      ...previous,
-      submission: submission.submission,
-      studentProfile: student.profile,
-      evaluation: reviewSubmissionId === submission.id
-        ? previous.evaluation
-        : { scores: { task: 4, coherence: 4, lexical: 3, grammar: 4 }, comments: "", criterionFeedback: {}, published: false },
-    }));
-    setIsPendingSubmissionsExpanded(false);
-    setActiveTab("evaluation");
   };
 
   const clearEvaluationSelection = () => {
+    submissionOpenRequestRef.current += 1;
+    setOpeningSubmissionId(null);
     setSelectedStudentId(null);
     setReviewSubmissionId(null);
     setReviewSubmissionLessonId(null);
     setDatabaseLessonId(null);
+    setCanonicalSubmissionAnswers(null);
     setNewLesson((previous) => ({ ...previous, studentId: "" }));
     setWorkstationState((previous) => ({
       ...previous,
@@ -2780,10 +2848,6 @@ export default function InstructorWorkstationPage({
       evaluation: { scores: { task: 4, coherence: 4, lexical: 3, grammar: 4 }, comments: "", criterionFeedback: {}, published: false },
     }));
     setIsPendingSubmissionsExpanded(true);
-  };
-
-  const reviewPendingSubmission = (pendingSubmission: PendingReviewSubmission) => {
-    selectSubmissionForReview(pendingSubmission);
   };
 
   const openAssignmentResourceDialog = (lesson: LessonWithVersion, studentIds: string[], assignAll = false) => {
@@ -5570,7 +5634,7 @@ export default function InstructorWorkstationPage({
         description: `Review ${lessonTitle} for ${studentName}`,
         timestamp: pendingSubmission.submittedAt ? new Date(pendingSubmission.submittedAt).getTime() : 0,
         actionLabel: "Review",
-        onAction: () => reviewPendingSubmission(pendingSubmission),
+        onAction: () => void openSubmissionForReview(pendingSubmission.id),
       };
     }),
     ...createdLessons.flatMap((lesson) => {
@@ -5917,7 +5981,7 @@ export default function InstructorWorkstationPage({
         <p className="truncate text-xs text-stone-500">{lessonTitle}</p>
         {pendingSubmission.submittedAt && <p className="mt-1 text-[10px] text-stone-600">{new Date(pendingSubmission.submittedAt).toLocaleString()}</p>}
       </div>
-      <button type="button" onClick={() => reviewPendingSubmission(pendingSubmission)} className="shrink-0 rounded-md border border-amber-500/40 px-3 py-2 text-xs  text-amber-400 hover:border-amber-500/40 hover:bg-amber-500/20">Review</button>
+      <button type="button" onClick={() => void openSubmissionForReview(pendingSubmission.id)} disabled={openingSubmissionId !== null} className="shrink-0 rounded-md border border-amber-500/40 px-3 py-2 text-xs text-amber-400 hover:border-amber-500/40 hover:bg-amber-500/20 disabled:cursor-wait disabled:opacity-50">{openingSubmissionId === pendingSubmission.id ? "Loading..." : "Review"}</button>
     </li>;
   })}
 </ul>}
@@ -7845,11 +7909,15 @@ export default function InstructorWorkstationPage({
                 Select Student
                 <select
                   value={selectedStudentId || ""}
+                  disabled={openingSubmissionId !== null}
                   onChange={(event) => {
                     const student = students.find((candidate) => candidate.id === event.target.value);
                     if (!student) {
                       clearEvaluationSelection();
                     } else {
+                      submissionOpenRequestRef.current += 1;
+                      setOpeningSubmissionId(null);
+                      setCanonicalSubmissionAnswers(null);
                       setSelectedStudentId(student.id);
                       setReviewSubmissionId(null);
                       setReviewSubmissionLessonId(null);
@@ -7875,17 +7943,19 @@ export default function InstructorWorkstationPage({
                 <select
                   value={reviewSubmissionId || ""}
                   onChange={(event) => {
-                    const submission = submittedAssignments.find((candidate) => candidate.id === event.target.value);
-                    if (submission) {
-                      selectSubmissionForReview(submission);
+                    if (event.target.value) {
+                      void openSubmissionForReview(event.target.value);
                     } else {
+                      submissionOpenRequestRef.current += 1;
+                      setOpeningSubmissionId(null);
+                      setCanonicalSubmissionAnswers(null);
                       setReviewSubmissionId(null);
                       setReviewSubmissionLessonId(null);
                       setDatabaseLessonId(null);
                       setWorkstationState((previous) => ({ ...previous, submission: undefined }));
                     }
                   }}
-                  disabled={!selectedStudent}
+                  disabled={!selectedStudent || openingSubmissionId !== null}
                   className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm text-stone-200 [color-scheme:dark] disabled:cursor-not-allowed disabled:opacity-50"
                   aria-label="Select submitted assignment"
                 >
@@ -7947,7 +8017,7 @@ export default function InstructorWorkstationPage({
                             <p className="truncate text-xs text-stone-400">{lessonTitle}</p>
                             <p className="mt-1 text-[10px] text-stone-500">{submission.submittedAt ? new Date(submission.submittedAt).toLocaleString() : "Submission date unavailable"}</p>
                           </div>
-                          <button type="button" onClick={() => selectSubmissionForReview(submission)} className="shrink-0 rounded-md border border-amber-500/40 px-3 py-2 text-xs text-amber-400 transition hover:bg-amber-500/20">Review</button>
+                          <button type="button" onClick={() => void openSubmissionForReview(submission.id)} disabled={openingSubmissionId !== null} className="shrink-0 rounded-md border border-amber-500/40 px-3 py-2 text-xs text-amber-400 transition hover:bg-amber-500/20 disabled:cursor-wait disabled:opacity-50">{openingSubmissionId === submission.id ? "Loading..." : "Review"}</button>
                         </li>
                       );
                     })}
@@ -7985,8 +8055,10 @@ export default function InstructorWorkstationPage({
                   </div>
                 </div>
                 {resubmissionError && <p role="alert" className="rounded-md border border-red-500/30 bg-red-950/30 px-3 py-2 text-sm text-red-200">{resubmissionError}</p>}
+                {pendingSubmissionError && <p role="alert" className="rounded-md border border-red-500/30 bg-red-950/30 px-3 py-2 text-sm text-red-200">{pendingSubmissionError}</p>}
+                {openingSubmissionId && <p role="status" className="text-sm text-stone-400">Loading the selected submission and lesson context...</p>}
                 <SubmissionEvaluator
-                  key={`${reviewSubmissionId}:${selectedStudent.id}`}
+                  key={`${reviewSubmissionId}:${selectedStudent.id}:${reviewHydrationKey}`}
                   lessonId={selectedReviewSubmission.lessonId}
                   studentId={selectedStudent.id}
                   pendingSubmissionId={selectedReviewSubmission.id}
