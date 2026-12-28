@@ -10,7 +10,11 @@ import { InstructorBannerManager, type BannerPosition } from "@/components/instr
 import { normalizeBannerDimness } from "@/lib/banner-position";
 import { SubmissionEvaluator, FeedbackPayload } from "@/components/instructor/submission-evaluator";
 import { updateSubmission } from "@/lib/evaluations";
-import { isContractV2Module } from "@/lib/evaluation-contract-mapper";
+import {
+  buildCanonicalTasksFromLessonV2,
+  isContractV2Module,
+  resolveCanonicalResponse,
+} from "@/lib/evaluation-contract-mapper";
 import { isSubmissionMetadataKey, normalizeSubmissionAnswers } from "@/lib/submission-answers";
 import {
   getReviewStageContent,
@@ -19,6 +23,7 @@ import {
   type InstructorReviewStageId,
 } from "@/lib/instructor-review-stages";
 import type { UnifiedReportStage } from "@/components/shared/unified-report-card";
+import type { CanonicalTaskResponse, EvaluatableTaskContract } from "@/types/evaluation-contract";
 import { ContentBlock, LessonEvaluation, QuizQuestion, StrictStepContent, StudentProfile, StudentSubmission, StudyStepId, type LessonResource } from "@/types/lesson";
 import { assignLessonToAllActiveStudents, clearStudentLessonResources, createLesson, deleteLesson, getLessons, isShadowingPractice, publishLessonAndAssign, removeLessonResource, removeStudentLessonCustomResource, saveLessonResources, setLessonAssignments, setStudentLessonResourceSelected, unassignLesson, updateLesson, type LessonAssignmentResourceOptions, type LessonTags, type LessonWithVersion } from "@/lib/lessons";
 import { PublishedLessonState } from "@/lib/lesson-store";
@@ -760,6 +765,21 @@ type DashboardActivity = {
 
 type InstructorReviewStage = UnifiedReportStage & { id: InstructorReviewStageId };
 
+function canonicalResponseText(response: CanonicalTaskResponse | undefined) {
+  const text = response?.text?.trim();
+  if (text) return response?.text || "";
+  const selectedOption = response?.selectedOption?.trim();
+  if (selectedOption) return response?.selectedOption || "";
+  if (response?.pairs?.length) {
+    return response.pairs.map(({ left, right }) => `${left}: ${right}`).join("\n");
+  }
+  if (response?.blanks?.length) {
+    return response.blanks.map((blank, index) => `Blank ${index + 1}: ${blank}`).join("\n");
+  }
+  if (response?.transcript?.trim()) return response.transcript;
+  return "";
+}
+
 function formatRelativeActivityTime(timestamp: number) {
   if (!Number.isFinite(timestamp) || timestamp <= 0) return "Time unavailable";
   const elapsed = Math.max(0, Date.now() - timestamp);
@@ -1169,6 +1189,10 @@ export default function InstructorWorkstationPage({
   const reviewSubmissionIdRef = useRef<string | null>(null);
   reviewSubmissionIdRef.current = reviewSubmissionId;
   const [reviewSubmissionLessonId, setReviewSubmissionLessonId] = useState<string | null>(null);
+  const [canonicalSubmissionAnswers, setCanonicalSubmissionAnswers] = useState<{
+    submissionId: string;
+    answers: unknown;
+  } | null>(null);
   const [submittedAssignments, setSubmittedAssignments] = useState<PendingReviewSubmission[]>([]);
   const [pendingSubmissionCount, setPendingSubmissionCount] = useState(0);
   const [pendingSubmissions, setPendingSubmissions] = useState<PendingReviewSubmission[]>([]);
@@ -1302,7 +1326,6 @@ export default function InstructorWorkstationPage({
     },
     submission: undefined,
   });
-
   const [isPublishing, setIsPublishing] = useState(false);
   const [isSplitPreviewOpen, setIsSplitPreviewOpen] = useState(false);
   const [isInlineStudentViewOpen, setIsInlineStudentViewOpen] = useState(false);
@@ -1349,6 +1372,22 @@ export default function InstructorWorkstationPage({
   );
   const [validationErrors, setValidationErrors] = useState<Partial<Record<"selectedStudentId" | "title" | "slug" | "moduleNumber", string>>>({});
   const [createdLessons, setCreatedLessons] = useState<LessonWithVersion[]>([]);
+  const isV2EvaluationModule = useMemo(() => {
+    if (!reviewSubmissionId || !reviewSubmissionLessonId) return false;
+    const lesson = createdLessons.find((item) => item.id === reviewSubmissionLessonId);
+    const source = lesson || (
+      databaseLessonId === reviewSubmissionLessonId
+        ? { content: workstationState.content }
+        : undefined
+    );
+    return isContractV2Module(source);
+  }, [
+    reviewSubmissionId,
+    reviewSubmissionLessonId,
+    createdLessons,
+    databaseLessonId,
+    workstationState.content,
+  ]);
   const [lessonTracks, setLessonTracks] = useState<LessonTrack[]>([]);
   const [newTrackName, setNewTrackName] = useState("");
   const [editingTrack, setEditingTrack] = useState<{ id: string; name: string } | null>(null);
@@ -5267,6 +5306,53 @@ export default function InstructorWorkstationPage({
     if (mergedTaskIds.size) stage.tasks = stage.tasks.filter((task) => !mergedTaskIds.has(task.id));
   });
 
+  const canonicalReviewStages: UnifiedReportStage[] = [];
+  if (isV2EvaluationModule) {
+    const lesson = createdLessons.find((item) => item.id === reviewSubmissionLessonId);
+    const source = lesson || (
+      databaseLessonId === reviewSubmissionLessonId
+        ? { content: workstationState.content }
+        : undefined
+    );
+    const canonicalTasks: EvaluatableTaskContract[] = buildCanonicalTasksFromLessonV2(source);
+    const rawAnswers = canonicalSubmissionAnswers?.submissionId === reviewSubmissionId
+      ? canonicalSubmissionAnswers.answers
+      : undefined;
+    const stagesById = new Map<string, UnifiedReportStage>();
+    for (const task of canonicalTasks) {
+      let stage = stagesById.get(task.stageId);
+      if (!stage) {
+        stage = { id: task.stageId, title: task.stageTitle, tasks: [] };
+        stagesById.set(task.stageId, stage);
+      }
+      const response = resolveCanonicalResponse(rawAnswers, task.taskId);
+      const reportTask: UnifiedReportStage["tasks"][number] = {
+        id: task.taskId,
+        taskId: task.taskId,
+        stageId: task.stageId,
+        orderIndex: task.orderIndex,
+        taskType: task.taskType,
+        title: task.title,
+        prompt: task.promptText,
+        promptText: task.promptText,
+        lessonBlockId: task.taskId,
+        questionPrompt: task.promptText,
+        referenceTranscript: task.referenceTranscript ?? undefined,
+        wordCountRange: task.wordCountRange,
+        instructions: task.instructions,
+        studentAnswer: canonicalResponseText(response),
+        studentTranscript: response?.transcript,
+        audioUrls: response?.audioUrls,
+        modelAnswer: task.modelAnswer,
+        evaluationMode: task.evaluationMode,
+        submissionKeys: [task.taskId],
+      };
+      stage.tasks.push(reportTask);
+    }
+    canonicalReviewStages.push(...stagesById.values());
+  }
+  const evaluationReviewStages = isV2EvaluationModule ? canonicalReviewStages : reviewStages;
+
   const previewSteps = [
     ["warm_up", "Warm-up"],
     ["lesson", "Lesson"],
@@ -5527,15 +5613,7 @@ export default function InstructorWorkstationPage({
   const selectedReviewLesson = selectedReviewSubmission
     ? createdLessons.find((lesson) => lesson.id === selectedReviewSubmission.lessonId)
     : undefined;
-  const isLegacyEvaluationSubmission = useMemo(() => {
-    if (!selectedReviewSubmission) return false;
-    const moduleSource = selectedReviewLesson || (
-      databaseLessonId === selectedReviewSubmission.lessonId
-        ? { content: workstationState.content }
-        : undefined
-    );
-    return !isContractV2Module(moduleSource);
-  }, [selectedReviewSubmission?.lessonId, selectedReviewLesson, databaseLessonId, workstationState.content]);
+  const isLegacyEvaluationSubmission = Boolean(selectedReviewSubmission && !isV2EvaluationModule);
 
   async function handleAllowResubmissionChange(allowResubmission: boolean) {
     if (!selectedReviewSubmission) return;
@@ -7914,14 +7992,21 @@ export default function InstructorWorkstationPage({
                   pendingSubmissionId={selectedReviewSubmission.id}
                   instructorId={instructorId}
                   studentName={selectedStudent.name}
-                  reportCardStages={reviewStages}
+                  reportCardStages={evaluationReviewStages}
+                  useProvidedReportStages={isV2EvaluationModule}
                   usePostgres
                   evaluation={workstationState.evaluation}
                   onUpdateEvaluation={(evaluation: LessonEvaluation) => setWorkstationState((previous) => ({ ...previous, evaluation }))}
-                  onSubmissionAnswersLoaded={(rawAnswers) => {
-                    if (rawAnswers === null || rawAnswers === undefined) return;
-                    const answers = normalizeSubmissionAnswers(
-                      rawAnswers,
+                  onSubmissionAnswersLoaded={(answers, rawAnswers) => {
+                    if (rawAnswers !== null && rawAnswers !== undefined) {
+                      setCanonicalSubmissionAnswers({
+                        submissionId: selectedReviewSubmission.id,
+                        answers: rawAnswers,
+                      });
+                    }
+                    if (answers === null || answers === undefined) return;
+                    const normalizedAnswers = normalizeSubmissionAnswers(
+                      answers,
                       `fresh instructor evaluation submission ${selectedReviewSubmission.id}`,
                     );
                     setWorkstationState((previous) => ({
@@ -7929,7 +8014,7 @@ export default function InstructorWorkstationPage({
                       submission: {
                         ...selectedReviewSubmission.submission,
                         ...previous.submission,
-                        ...answers,
+                        ...normalizedAnswers,
                         status: selectedReviewSubmission.submission.status,
                         allowResubmission: selectedReviewSubmission.submission.allowResubmission,
                       },

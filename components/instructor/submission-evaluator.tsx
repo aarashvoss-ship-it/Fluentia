@@ -82,7 +82,8 @@ interface SubmissionEvaluatorProps {
   evaluation?: LessonEvaluation;
   reportCardStages?: UnifiedReportStage[];
   onUpdateEvaluation?: (evaluation: LessonEvaluation) => void;
-  onSubmissionAnswersLoaded?: (answers: unknown) => void;
+  onSubmissionAnswersLoaded?: (answers: unknown, rawAnswers?: unknown) => void;
+  useProvidedReportStages?: boolean;
   usePostgres?: boolean;
 }
 
@@ -168,6 +169,7 @@ interface AcademisEvaluationContext {
   taskTitle: string;
   taskPrompt: string;
   instructions?: string;
+  evaluationMode?: "quick" | "rubric";
   studentResponse: string;
   audioUrls?: string[];
   studentTranscript?: string;
@@ -273,7 +275,7 @@ function getAcademisTaskPrompt(
   task: UnifiedReportStage["tasks"][number],
   stage: UnifiedReportStage,
 ) {
-  const prompt = task.prompt?.trim();
+  const prompt = task.promptText?.trim() || task.prompt?.trim();
   const questionPrompt = task.questionPrompt?.trim();
   const normalizedPrompt = prompt?.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, "");
   const normalizedTaskId = task.id.trim().normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, "");
@@ -695,6 +697,7 @@ export function SubmissionEvaluator({
   reportCardStages = [],
   onUpdateEvaluation,
   onSubmissionAnswersLoaded,
+  useProvidedReportStages = false,
   usePostgres = true,
 }: SubmissionEvaluatorProps) {
   const comments = evaluation?.comments || "";
@@ -710,7 +713,7 @@ export function SubmissionEvaluator({
   const globalRubricScale = evaluation?.globalRubricScale || DEFAULT_RUBRIC_SCALE;
   const reportCardScoreOverrides = evaluation?.reportCardScoreOverrides || {};
   const stages = applyTaskEvaluationOverrides(
-    reportCardStages.length ? reportCardStages : DEFAULT_REPORT_STAGES,
+    reportCardStages.length || useProvidedReportStages ? reportCardStages : DEFAULT_REPORT_STAGES,
     taskAnswerOverrides,
     taskModelAnswerOverrides,
   );
@@ -976,7 +979,7 @@ export function SubmissionEvaluator({
       if (!isCurrent()) return;
       const submission = result.submission;
       if (submission) {
-        onSubmissionAnswersLoaded?.(submission.answers);
+        onSubmissionAnswersLoaded?.(submission.answers, submission.rawAnswers);
         setSubmissionId(submission.id);
         setSubmissionLoadState("loaded");
       } else {
@@ -1577,6 +1580,9 @@ export function SubmissionEvaluator({
       taskTitle: requestTaskTitle,
       taskPrompt: requestTaskPrompt,
       instructions: selectedTask.instructions?.trim().slice(0, MAX_INSTRUCTOR_PROMPT_LENGTH) || undefined,
+      evaluationMode: selectedTask.taskId
+        ? selectedTask.evaluationMode || resolveEvaluationMode(selectedTask, selectedStage.id)
+        : undefined,
       studentResponse: requestStudentResponse,
       audioUrls: selectedTask.audioUrls?.filter((url) => url.trim()) || [],
       studentTranscript: studentTranscript.slice(0, MAX_ACADEMIS_RESPONSE_LENGTH) || undefined,
@@ -1636,6 +1642,7 @@ export function SubmissionEvaluator({
           taskTitle: evaluationContext.taskTitle,
           taskPrompt: evaluationContext.taskPrompt,
           ...(evaluationContext.instructions ? { instructions: evaluationContext.instructions } : {}),
+          ...(evaluationContext.evaluationMode ? { evaluationMode: evaluationContext.evaluationMode } : {}),
           ...(selectedTask.modelAnswer?.trim() ? { model_answer: selectedTask.modelAnswer.trim() } : {}),
           studentResponse: evaluationContext.studentResponse,
           ...(evaluationContext.studentTranscript ? { student_transcript: evaluationContext.studentTranscript } : {}),

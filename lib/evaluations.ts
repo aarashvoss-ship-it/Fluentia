@@ -33,6 +33,7 @@ export interface UpdateEvaluationInput {
 
 export interface SubmissionWithEvaluation extends SubmissionRow {
   evaluation?: EvaluationRow;
+  rawAnswers?: unknown;
 }
 
 export interface InstructorSubmissionData {
@@ -122,7 +123,7 @@ export async function getInstructorSubmissionData(
   pendingSubmissionId?: string,
 ): Promise<InstructorSubmissionData> {
   const submissionResult = await apiRequest<{ submission: SubmissionWithEvaluation | null }>(
-    `/api/submissions?${queryString({ lessonId, studentId, submissionId: pendingSubmissionId })}`,
+    `/api/submissions?${queryString({ lessonId, studentId, submissionId: pendingSubmissionId, includeRawAnswers: "true" })}`,
   );
   const submission = submissionResult.submission;
   if (!submission) {

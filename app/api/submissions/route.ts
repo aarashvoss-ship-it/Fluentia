@@ -12,9 +12,13 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}
 const submissionStatuses = new Set(["draft", "not_started", "in_progress", "submitted", "pending_evaluation", "completed", "reviewed", "evaluated"]);
 const finalSubmissionStatuses = new Set(["submitted", "pending_evaluation", "completed", "reviewed", "evaluated"]);
 
-function normalizeSubmissionRow<T extends { id?: unknown; answers?: unknown }>(submission: T) {
+function normalizeSubmissionRow<T extends { id?: unknown; answers?: unknown }>(
+  submission: T,
+  includeRawAnswers = false,
+) {
   return {
     ...submission,
+    ...(includeRawAnswers ? { rawAnswers: submission.answers } : {}),
     answers: normalizeSubmissionAnswers(
       submission.answers,
       `GET /api/submissions${typeof submission.id === "string" ? ` submission ${submission.id}` : ""}`,
@@ -65,6 +69,8 @@ export async function GET(request: Request) {
   const submissionId = params.get("submissionId")?.trim();
   const lessonId = params.get("lessonId")?.trim();
   const studentId = params.get("studentId")?.trim();
+  const includeRawAnswers = params.get("includeRawAnswers") === "true"
+    && (user.role === "instructor" || user.role === "admin");
   if ([submissionId, lessonId, studentId].some((id) => id && !uuidPattern.test(id))) {
     return NextResponse.json({ error: "Provide valid submission, lesson, and student identifiers." }, { status: 400 });
   }
@@ -90,7 +96,7 @@ export async function GET(request: Request) {
       if (!(await canAccessLesson(user, submission.lesson_id, submission.student_id))) {
         return NextResponse.json({ error: "You do not have access to this submission." }, { status: 403 });
       }
-      return NextResponse.json({ submission: normalizeSubmissionRow(submission) });
+      return NextResponse.json({ submission: normalizeSubmissionRow(submission, includeRawAnswers) });
     }
 
     if (lessonId && studentId) {
@@ -104,7 +110,7 @@ export async function GET(request: Request) {
          ORDER BY submitted_at DESC LIMIT 1`,
         [lessonId, studentId],
       );
-      return NextResponse.json({ submission: result.rows[0] ? normalizeSubmissionRow(result.rows[0]) : null });
+      return NextResponse.json({ submission: result.rows[0] ? normalizeSubmissionRow(result.rows[0], includeRawAnswers) : null });
     }
 
     if (lessonId && !(await canAccessLesson(user, lessonId, studentId || undefined))) {
@@ -128,7 +134,7 @@ export async function GET(request: Request) {
        ORDER BY submissions.submitted_at DESC`,
       [lessonId || null, studentId || null, user.role, user.id],
     );
-    return NextResponse.json({ submissions: result.rows.map(normalizeSubmissionRow) });
+    return NextResponse.json({ submissions: result.rows.map((submission) => normalizeSubmissionRow(submission)) });
   } catch (error) {
     return databaseError(error);
   }

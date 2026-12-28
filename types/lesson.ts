@@ -2,6 +2,7 @@ import type { StudentId } from "@/types/database";
 import type { MembershipTier } from "@/types/membership";
 import type { CEFRLevel, MainCategory, SubCategory } from "@/types/resource-hub";
 import type { PublishedTestReportSummary } from "@/types/tests";
+import type { CanonicalTaskType } from "@/types/evaluation-contract";
 
 export type StudyStepId =
   | "warm_up"
@@ -471,11 +472,17 @@ export interface LessonEvaluation {
 
 export interface UnifiedReportTask {
   id: string;
+  taskId?: string;
+  stageId?: string;
+  orderIndex?: number;
+  taskType?: CanonicalTaskType;
   title?: string;
   prompt?: string;
+  promptText?: string;
   promptIsMarkdown?: boolean;
   lessonBlockId?: string;
   questionPrompt?: string;
+  wordCountRange?: { min?: number; max?: number };
   instructions?: string;
   evaluationMode?: "rubric" | "quick";
   submissionKeys?: string[];
@@ -483,7 +490,7 @@ export interface UnifiedReportTask {
   studentTranscript?: string;
   referenceTranscript?: string;
   taskNumber?: number;
-  modelAnswer?: string;
+  modelAnswer?: string | null;
   isCorrect?: boolean;
   autoCheck?: boolean;
   audioUrls?: string[];

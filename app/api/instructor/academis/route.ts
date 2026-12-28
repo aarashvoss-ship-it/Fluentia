@@ -665,6 +665,9 @@ export async function POST(request: Request) {
     || !boundedString(body.taskPrompt, MAX_TASK_PROMPT_LENGTH)
     || (body.instructions !== undefined
       && (typeof body.instructions !== "string" || body.instructions.length > MAX_TASK_INSTRUCTIONS_LENGTH))
+    || (body.evaluationMode !== undefined
+      && body.evaluationMode !== "quick"
+      && body.evaluationMode !== "rubric")
     || typeof body.studentResponse !== "string"
     || body.studentResponse.length > MAX_STUDENT_RESPONSE_LENGTH
     || typeof body.selectedModel !== "string"
@@ -855,6 +858,9 @@ export async function POST(request: Request) {
         stage: body.stageTitle,
         task: body.taskTitle,
         task_prompt: body.taskPrompt,
+        ...(body.evaluationMode === "quick" || body.evaluationMode === "rubric"
+          ? { evaluation_mode: body.evaluationMode }
+          : {}),
         ...(instructions ? { task_instructions: instructions } : {}),
         ...(modelAnswer ? { model_answer: modelAnswer } : {}),
         ...(referenceTranscript ? { reference_transcript: referenceTranscript } : {}),
