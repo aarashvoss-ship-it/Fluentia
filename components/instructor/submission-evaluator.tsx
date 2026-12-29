@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, Mic, Pin, Save, Settings2, Sparkles, Star, X } from "lucide-react";
 import { LessonEvaluation } from "@/types/lesson";
 import { getInstructorSubmissionData, saveInstructorEvaluation } from "@/lib/evaluations";
@@ -11,7 +11,12 @@ import { AudioRecorder } from "@/components/shared/audio-recorder";
 import { TiptapEditor } from "@/components/shared/tiptap-editor";
 import { type UnifiedReportStage } from "@/components/shared/unified-report-card";
 import { combineTaskFeedback } from "@/lib/evaluation-feedback";
-import { applyTaskEvaluationOverrides } from "@/lib/evaluation-overrides";
+import {
+  applyTaskEvaluationOverrides,
+  getEvaluationTaskKey,
+  getStageTaskValue,
+  getStageTaskValues,
+} from "@/lib/evaluation-overrides";
 import { areAcademisPromptTitlesUnique } from "@/lib/academis-prompts";
 import {
   formatAcademisAxisScore,
@@ -722,11 +727,14 @@ export function SubmissionEvaluator({
   const taskOverrideAudit = evaluation?.taskOverrideAudit || {};
   const globalRubricScale = evaluation?.globalRubricScale || DEFAULT_RUBRIC_SCALE;
   const reportCardScoreOverrides = evaluation?.reportCardScoreOverrides || {};
-  const stages = applyTaskEvaluationOverrides(
-    reportCardStages.length || useProvidedReportStages ? reportCardStages : DEFAULT_REPORT_STAGES,
+  const sourceStages = reportCardStages.length || useProvidedReportStages
+    ? reportCardStages
+    : DEFAULT_REPORT_STAGES;
+  const stages = useMemo(() => applyTaskEvaluationOverrides(
+    sourceStages,
     taskAnswerOverrides,
     taskModelAnswerOverrides,
-  );
+  ), [sourceStages, taskAnswerOverrides, taskModelAnswerOverrides]);
   const effectiveStageRubricScales = Object.fromEntries(stages.map((stage) => [
     stage.id,
     stageRubricScales[stage.id] || globalRubricScale,
@@ -737,9 +745,9 @@ export function SubmissionEvaluator({
       ...aggregateTaskRubricScoresForStage(
         stage.tasks
           .filter((task) => resolveEvaluationMode(task, stage.id) === "rubric")
-          .map((task) => task.id),
-        taskScores,
-        taskRubricScales,
+          .map((task) => getEvaluationTaskKey(stage.id, task.id)),
+        getStageTaskValues(stages, taskScores, stage.id),
+        getStageTaskValues(stages, taskRubricScales, stage.id),
         effectiveStageRubricScales[stage.id],
       ),
       ...(stageScores[stage.id] || {}),
@@ -1091,15 +1099,17 @@ export function SubmissionEvaluator({
         ]),
       );
       for (const task of stage.tasks) {
-        if (!nextTaskScores[task.id]) continue;
-        const taskScale = taskRubricScales[task.id] || currentScale;
-        nextTaskScores[task.id] = Object.fromEntries(
-          Object.entries(taskScores[task.id]).map(([criterionId, score]) => [
+        const taskKey = getEvaluationTaskKey(stage.id, task.id);
+        const existingTaskScores = getStageTaskValue(stages, taskScores, stage.id, task.id);
+        if (!existingTaskScores) continue;
+        const taskScale = getStageTaskValue(stages, taskRubricScales, stage.id, task.id) || currentScale;
+        nextTaskScores[taskKey] = Object.fromEntries(
+          Object.entries(existingTaskScores).map(([criterionId, score]) => [
             criterionId,
             convertRubricScore(score, taskScale, nextScale),
           ]),
         );
-        nextTaskRubricScales[task.id] = nextScale;
+        nextTaskRubricScales[taskKey] = nextScale;
       }
     }
     updateEvaluation({
@@ -1138,15 +1148,20 @@ export function SubmissionEvaluator({
   };
 
   const markTaskOverrideField = (
+    stageId: string,
     taskId: string,
     field: "studentAnswer" | "modelAnswer" | "scores",
-  ): NonNullable<LessonEvaluation["taskOverrideAudit"]> => ({
-    ...taskOverrideAudit,
-    [taskId]: {
-      fields: [...new Set([...(taskOverrideAudit[taskId]?.fields || []), field])],
-      editedAt: new Date().toISOString(),
-    },
-  });
+  ): NonNullable<LessonEvaluation["taskOverrideAudit"]> => {
+    const taskKey = getEvaluationTaskKey(stageId, taskId);
+    const existingAudit = getStageTaskValue(stages, taskOverrideAudit, stageId, taskId);
+    return {
+      ...taskOverrideAudit,
+      [taskKey]: {
+        fields: [...new Set([...(existingAudit?.fields || []), field])],
+        editedAt: new Date().toISOString(),
+      },
+    };
+  };
 
   const updateTaskCriterionScore = (
     taskId: string,
@@ -1154,6 +1169,8 @@ export function SubmissionEvaluator({
     criterionId: string,
     value: number,
   ) => {
+    const taskKey = getEvaluationTaskKey(stageId, taskId);
+    const existingTaskScores = getStageTaskValue(stages, taskScores, stageId, taskId);
     const stageScoresWithoutOverride = Object.fromEntries(
       Object.entries(stageScores[stageId] || {}).filter(([id]) => id !== criterionId),
     );
@@ -1163,14 +1180,14 @@ export function SubmissionEvaluator({
     updateEvaluation({
       taskScores: {
         ...taskScores,
-        [taskId]: { ...taskScores[taskId], [criterionId]: value },
+        [taskKey]: { ...existingTaskScores, [criterionId]: value },
       },
-      taskRubricScales: { ...taskRubricScales, [taskId]: effectiveStageRubricScales[stageId] },
+      taskRubricScales: { ...taskRubricScales, [taskKey]: effectiveStageRubricScales[stageId] },
       stageScores: { ...stageScores, [stageId]: stageScoresWithoutOverride },
       reportCardScoreOverrides: reportCardOverridesWithoutCriterion,
-      taskOverrideAudit: markTaskOverrideField(taskId, "scores"),
+      taskOverrideAudit: markTaskOverrideField(stageId, taskId, "scores"),
     });
-    setPendingTaskOverrideIds((current) => ({ ...current, [taskId]: true }));
+    setPendingTaskOverrideIds((current) => ({ ...current, [taskKey]: true }));
   };
 
   const updateQuickTaskStatus = (
@@ -1178,16 +1195,18 @@ export function SubmissionEvaluator({
     stageId: string,
     status: typeof QUICK_EVALUATION_OPTIONS[number]["id"],
   ) => {
-    const scaleId = taskRubricScales[taskId] || effectiveStageRubricScales[stageId];
+    const taskKey = getEvaluationTaskKey(stageId, taskId);
+    const scaleId = getStageTaskValue(stages, taskRubricScales, stageId, taskId) || effectiveStageRubricScales[stageId];
+    const existingTaskScores = getStageTaskValue(stages, taskScores, stageId, taskId);
     updateEvaluation({
       taskScores: {
         ...taskScores,
-        [taskId]: { ...taskScores[taskId], quick: quickEvaluationScore(status, scaleId) },
+        [taskKey]: { ...existingTaskScores, quick: quickEvaluationScore(status, scaleId) },
       },
-      taskRubricScales: { ...taskRubricScales, [taskId]: scaleId },
-      taskOverrideAudit: markTaskOverrideField(taskId, "scores"),
+      taskRubricScales: { ...taskRubricScales, [taskKey]: scaleId },
+      taskOverrideAudit: markTaskOverrideField(stageId, taskId, "scores"),
     });
-    setPendingTaskOverrideIds((current) => ({ ...current, [taskId]: true }));
+    setPendingTaskOverrideIds((current) => ({ ...current, [taskKey]: true }));
   };
 
   const totalScore = overallAggregation.totalScore;
@@ -1448,7 +1467,10 @@ export function SubmissionEvaluator({
     if (stageFeedback[stageId]?.trim()
       || stageVoiceFeedback[stageId]
       || Object.values(stageScores[stageId] || {}).some((score) => score > 0)
-      || stage?.tasks.some((task) => taskFeedback[task.id]?.trim() || inlineCorrections[task.id]?.trim())) return "In progress";
+      || stage?.tasks.some((task) => (
+        getStageTaskValue(stages, taskFeedback, stage.id, task.id)?.trim()
+        || getStageTaskValue(stages, inlineCorrections, stage.id, task.id)?.trim()
+      ))) return "In progress";
     return "Pending Review";
   };
   const payload: FeedbackPayload = {
@@ -2423,13 +2445,18 @@ export function SubmissionEvaluator({
               })()}
             </div>
             {stageFeedback[stage.id]?.trim() && <p className="whitespace-pre-wrap rounded-md bg-background p-3 text-xs leading-relaxed text-stone-300">{stageFeedback[stage.id]}</p>}
-            {stage.tasks.map((task) => <div key={task.id} className="space-y-1 rounded-md border border-border bg-background p-3 text-xs">
-              <p className="font-medium text-stone-300">{task.title}</p>
-              {combineTaskFeedback(taskFeedback[task.id], inlineCorrections[task.id]) && <div className="mt-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-300">INSTRUCTOR FEEDBACK &amp; CORRECTION</p>
-                <TiptapEditor value={combineTaskFeedback(taskFeedback[task.id], inlineCorrections[task.id])} onChange={() => {}} ariaLabel={`${task.title} instructor feedback`} readOnly />
-              </div>}
-            </div>)}
+            {stage.tasks.map((task) => {
+              const taskKey = getEvaluationTaskKey(stage.id, task.id);
+              const taskFeedbackText = getStageTaskValue(stages, taskFeedback, stage.id, task.id);
+              const taskInlineCorrection = getStageTaskValue(stages, inlineCorrections, stage.id, task.id);
+              return <div key={taskKey} className="space-y-1 rounded-md border border-border bg-background p-3 text-xs">
+                <p className="font-medium text-stone-300">{task.title}</p>
+                {combineTaskFeedback(taskFeedbackText, taskInlineCorrection) && <div className="mt-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-300">INSTRUCTOR FEEDBACK &amp; CORRECTION</p>
+                  <TiptapEditor value={combineTaskFeedback(taskFeedbackText, taskInlineCorrection)} onChange={() => {}} ariaLabel={`${task.title} instructor feedback`} readOnly />
+                </div>}
+              </div>;
+            })}
             {stageVoiceFeedback[stage.id] && <div className="space-y-1"><p className="text-[10px] text-stone-500">Voice note</p><CustomAudioPlayer src={stageVoiceFeedback[stage.id]} label={`${stage.title} instructor voice note`} /></div>}
           </section>)}
           <section className="space-y-3 rounded-xl border border-border bg-surface/60 p-4">
@@ -2451,11 +2478,17 @@ export function SubmissionEvaluator({
               {activeStage.referenceAudioUrl && <div className="mt-3"><CustomAudioPlayer src={activeStage.referenceAudioUrl} label={`${activeStage.title} lesson reference audio`} /></div>}
             </details>}
             {stageHydrationFailed ? stageHydrationErrorCard : activeStage.tasks.length ? activeStage.tasks.map((task, index) => {
-              const feedbackSectionId = `${activeStage.id}:${task.id}`;
+              const taskKey = getEvaluationTaskKey(activeStage.id, task.id);
+              const feedbackSectionId = taskKey;
               const isFeedbackExpanded = expandedTaskFeedback[feedbackSectionId] ?? false;
               const evaluationMode = resolveEvaluationMode(task, activeStage.id);
-              const quickScaleId = taskRubricScales[task.id] || effectiveStageRubricScales[activeStage.id];
-              const quickScore = taskScores[task.id]?.quick;
+              const taskScaleId = getStageTaskValue(stages, taskRubricScales, activeStage.id, task.id);
+              const taskScore = getStageTaskValue(stages, taskScores, activeStage.id, task.id);
+              const taskAudit = getStageTaskValue(stages, taskOverrideAudit, activeStage.id, task.id);
+              const taskFeedbackText = getStageTaskValue(stages, taskFeedback, activeStage.id, task.id);
+              const taskInlineCorrection = getStageTaskValue(stages, inlineCorrections, activeStage.id, task.id);
+              const quickScaleId = taskScaleId || effectiveStageRubricScales[activeStage.id];
+              const quickScore = taskScore?.quick;
               const quickStatus = quickScore !== undefined
                 ? quickEvaluationStatus(quickScore, quickScaleId)
                 : task.isCorrect === true ? "correct" : task.isCorrect === false ? "incorrect" : undefined;
@@ -2535,7 +2568,7 @@ export function SubmissionEvaluator({
                 </div>
                 <div className={`rounded-lg border p-4 ${responseBoxClass}`}>
                   <p className={`text-[10px] font-semibold uppercase tracking-[0.12em] ${responseLabelClass}`}>{taskEvaluationText?.source === "shadowing_reference" ? "Shadowing transcript" : taskEvaluationText?.source === "student" ? "Student transcript" : "Student response"}</p>
-                  {taskOverrideAudit[task.id]?.fields.includes("studentAnswer") && <span className="mt-1 inline-block rounded-full border border-amber-500/30 px-2 py-0.5 text-[9px] font-semibold text-amber-300">Instructor Override</span>}
+                  {taskAudit?.fields.includes("studentAnswer") && <span className="mt-1 inline-block rounded-full border border-amber-500/30 px-2 py-0.5 text-[9px] font-semibold text-amber-300">Instructor Override</span>}
                   {questionPromptReference && <div className="mt-2 rounded-md border border-amber-500/20 bg-amber-500/5 px-3 py-2">
                     <p className="text-xs font-medium text-amber-300">Question Prompt</p>
                     <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-stone-200">{stripMarkdown(questionPromptReference)}</p>
@@ -2562,10 +2595,10 @@ export function SubmissionEvaluator({
                     disabled={isSavingDraft}
                     onChange={(event) => {
                       updateEvaluation({
-                        taskAnswerOverrides: { ...taskAnswerOverrides, [task.id]: event.target.value },
-                        taskOverrideAudit: markTaskOverrideField(task.id, "studentAnswer"),
+                        taskAnswerOverrides: { ...taskAnswerOverrides, [taskKey]: event.target.value },
+                        taskOverrideAudit: markTaskOverrideField(activeStage.id, task.id, "studentAnswer"),
                       });
-                      setPendingTaskOverrideIds((current) => ({ ...current, [task.id]: true }));
+                      setPendingTaskOverrideIds((current) => ({ ...current, [taskKey]: true }));
                     }}
                     rows={3}
                     aria-label={`Edit student response for ${task.title || task.prompt || "task"}`}
@@ -2575,7 +2608,7 @@ export function SubmissionEvaluator({
                 <div className={`rounded-md border p-4 ${modelBoxClass}`}>
                   <div className="flex items-center justify-between gap-2">
                     <p className={`text-[10px] font-semibold uppercase tracking-[0.12em] ${modelLabelClass}`}>Model answer</p>
-                    {taskOverrideAudit[task.id]?.fields.includes("modelAnswer") && <span className="rounded-full border border-amber-500/30 px-2 py-0.5 text-[9px] font-semibold text-amber-300">Instructor Override</span>}
+                    {taskAudit?.fields.includes("modelAnswer") && <span className="rounded-full border border-amber-500/30 px-2 py-0.5 text-[9px] font-semibold text-amber-300">Instructor Override</span>}
                   </div>
                   {task.modelAnswer && <p className={`mt-2 whitespace-pre-wrap py-2 text-sm leading-relaxed ${modelTextClass}`}>{stripMarkdown(task.modelAnswer)}</p>}
                   {!task.modelAnswer?.trim() && evaluationMode === "quick" && <p className="mt-2 text-xs italic text-stone-500">Expected answer unavailable.</p>}
@@ -2589,10 +2622,10 @@ export function SubmissionEvaluator({
                       disabled={isSavingDraft}
                       onChange={(event) => {
                         updateEvaluation({
-                          taskModelAnswerOverrides: { ...taskModelAnswerOverrides, [task.id]: event.target.value },
-                          taskOverrideAudit: markTaskOverrideField(task.id, "modelAnswer"),
+                          taskModelAnswerOverrides: { ...taskModelAnswerOverrides, [taskKey]: event.target.value },
+                          taskOverrideAudit: markTaskOverrideField(activeStage.id, task.id, "modelAnswer"),
                         });
-                        setPendingTaskOverrideIds((current) => ({ ...current, [task.id]: true }));
+                        setPendingTaskOverrideIds((current) => ({ ...current, [taskKey]: true }));
                       }}
                       rows={3}
                       aria-label={`Edit model answer for ${task.title || task.prompt || "task"}`}
@@ -2618,15 +2651,15 @@ export function SubmissionEvaluator({
                   </div>
                 </div> : <div className="rounded-md border border-amber-500/20 bg-amber-500/5 p-3">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-200">Task rubric scores</p>
-                  {taskOverrideAudit[task.id]?.fields.includes("scores") && <span className="mt-1 inline-block rounded-full border border-amber-500/30 px-2 py-0.5 text-[9px] font-semibold text-amber-300">Instructor Override</span>}
+                  {taskAudit?.fields.includes("scores") && <span className="mt-1 inline-block rounded-full border border-amber-500/30 px-2 py-0.5 text-[9px] font-semibold text-amber-300">Instructor Override</span>}
                   <div className="mt-2 divide-y divide-border">
                     {RUBRIC_CRITERIA.map((criterion) => {
-                      const scale = getRubricScale(taskRubricScales[task.id] || effectiveStageRubricScales[activeStage.id]);
-                      const score = taskScores[task.id]?.[criterion.id];
+                      const scale = getRubricScale(taskScaleId || effectiveStageRubricScales[activeStage.id]);
+                      const score = taskScore?.[criterion.id];
                       return <div key={criterion.id} className="grid gap-2 py-2 sm:grid-cols-[minmax(150px,0.8fr)_minmax(0,2fr)_96px] sm:items-center">
-                        <label htmlFor={`task-score-${task.id}-${criterion.id}`} className="text-[10px] text-stone-400">{criterion.label}</label>
+                        <label htmlFor={`task-score-${taskKey}-${criterion.id}`} className="text-[10px] text-stone-400">{criterion.label}</label>
                         <input
-                          id={`task-score-${task.id}-${criterion.id}`}
+                          id={`task-score-${taskKey}-${criterion.id}`}
                           type="range"
                           min={scale.min}
                           max={scale.max}
@@ -2661,7 +2694,7 @@ export function SubmissionEvaluator({
                     })}
                   </div>
                 </div>}
-                {pendingTaskOverrideIds[task.id] && <button
+                {pendingTaskOverrideIds[taskKey] && <button
                   type="button"
                   onClick={() => void handleSaveDraft()}
                   disabled={isSavingDraft || (usePostgres && submissionLoadState !== "loaded")}
@@ -2693,10 +2726,10 @@ export function SubmissionEvaluator({
                   >
                     <div className="min-h-0 overflow-hidden">
                       <TiptapEditor
-                        value={combineTaskFeedback(taskFeedback[task.id], inlineCorrections[task.id])}
+                        value={combineTaskFeedback(taskFeedbackText, taskInlineCorrection)}
                         onChange={(value) => updateEvaluation({
-                          taskFeedback: { ...taskFeedback, [task.id]: value },
-                          inlineCorrections: Object.fromEntries(Object.entries(inlineCorrections).filter(([id]) => id !== task.id)),
+                          taskFeedback: { ...taskFeedback, [taskKey]: value },
+                          inlineCorrections: Object.fromEntries(Object.entries(inlineCorrections).filter(([id]) => id !== taskKey)),
                         })}
                         placeholder="Write a correction, explanation, or note about this response..."
                         ariaLabel={`${task.prompt || task.title || "Task"} instructor feedback and correction`}
@@ -3612,7 +3645,8 @@ export function SubmissionEvaluator({
                       setAcademisApplyNotice(`Stage summary feedback applied to ${stageTitle}.`);
                       return;
                     }
-                    updateEvaluation({ taskFeedback: { ...taskFeedback, [taskId]: feedback } });
+                    const taskKey = getEvaluationTaskKey(academisInsight.context.stageId, taskId);
+                    updateEvaluation({ taskFeedback: { ...taskFeedback, [taskKey]: feedback } });
                     setAcademisApplyNotice(`Feedback applied to ${academisInsight.context.taskTitle} only.`);
                   }}
                   className="rounded-md bg-amber-500/20 px-4 py-2.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/30"
@@ -3625,18 +3659,18 @@ export function SubmissionEvaluator({
                     const { stageId, stageTitle, taskId } = academisInsight.context;
                     const targetStage = stages.find((stage) => stage.id === stageId);
                     const stageTaskIds = new Set(targetStage
-                      ? targetStage.tasks.map((task) => task.id)
-                      : [taskId]);
+                      ? targetStage.tasks.map((task) => getEvaluationTaskKey(stageId, task.id))
+                      : [getEvaluationTaskKey(stageId, taskId)]);
                     const submissionKeyPrefix = JSON.stringify([submissionId]).slice(0, -1) + ",";
                     const reportsByTask = new Map(
                       Object.entries(academisResultsByTask)
                         .filter(([cacheKey, report]) => cacheKey.startsWith(submissionKeyPrefix)
                           && report.context.stageId === stageId
-                          && stageTaskIds.has(report.context.taskId))
+                          && stageTaskIds.has(getEvaluationTaskKey(report.context.stageId, report.context.taskId)))
                         .map(([, report]) => report)
-                        .map((report) => [report.context.taskId, report]),
+                        .map((report) => [getEvaluationTaskKey(report.context.stageId, report.context.taskId), report]),
                     );
-                    reportsByTask.set(taskId, {
+                    reportsByTask.set(getEvaluationTaskKey(stageId, taskId), {
                       ...academisInsight,
                       result: { ...academisInsight.result, student_summary: academisStudentSummary },
                     });

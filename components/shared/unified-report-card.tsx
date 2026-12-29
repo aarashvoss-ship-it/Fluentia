@@ -6,7 +6,12 @@ import remarkGfm from "remark-gfm";
 import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
 import { TiptapEditor } from "@/components/shared/tiptap-editor";
 import { combineTaskFeedback } from "@/lib/evaluation-feedback";
-import { applyTaskEvaluationOverrides } from "@/lib/evaluation-overrides";
+import {
+  applyTaskEvaluationOverrides,
+  getEvaluationTaskKey,
+  getStageTaskValue,
+  getStageTaskValues,
+} from "@/lib/evaluation-overrides";
 import type { UnifiedReportStage, UnifiedReportTask } from "@/types/lesson";
 import { parseMarkdownReportTable, replaceAcademisBreakTags } from "@/lib/academis-report";
 import {
@@ -259,9 +264,9 @@ export function UnifiedReportCard({
     stage.id,
     {
       ...aggregateTaskRubricScoresForStage(
-        stage.tasks.map((task) => task.id),
-        taskScores,
-        taskRubricScales,
+        stage.tasks.map((task) => getEvaluationTaskKey(stage.id, task.id)),
+        getStageTaskValues(displayStages, taskScores, stage.id),
+        getStageTaskValues(displayStages, taskRubricScales, stage.id),
         effectiveStageRubricScales[stage.id],
       ),
       ...(stageScores[stage.id] || {}),
@@ -388,32 +393,37 @@ export function UnifiedReportCard({
               const modelCardClass = "border-emerald-500/30 bg-emerald-500/5 text-emerald-100";
               const modelLabelClass = "text-emerald-300";
               const modelTextClass = "text-emerald-100";
-              return <article key={task.id} className="w-full min-w-0 rounded-lg border border-border bg-background p-4">
+              const taskAudit = getStageTaskValue(displayStages, taskOverrideAudit, stage.id, task.id);
+              const taskFeedbackText = getStageTaskValue(displayStages, taskFeedback, stage.id, task.id);
+              const taskInlineCorrection = getStageTaskValue(displayStages, inlineCorrections, stage.id, task.id);
+              const taskScoresForStage = getStageTaskValue(displayStages, taskScores, stage.id, task.id);
+              const taskScaleForStage = getStageTaskValue(displayStages, taskRubricScales, stage.id, task.id);
+              return <article key={getEvaluationTaskKey(stage.id, task.id)} className="w-full min-w-0 rounded-lg border border-border bg-background p-4">
               <div className="rounded-md border border-zinc-800 bg-zinc-900/90 p-3">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-500">Task Prompt</p>
                 <h4 className="mt-1 whitespace-pre-wrap break-words text-sm font-medium leading-relaxed text-stone-100">{index + 1}. {stripMarkdown(taskPrompt)}</h4>
               </div>
               <div className={`mt-3 rounded-md border p-4 ${responseCardClass}`}>
                 <p className={`text-[10px] font-semibold uppercase tracking-[0.12em] ${responseLabelClass}`}>Your Response</p>
-                {isInstructorView && taskOverrideAudit[task.id]?.fields.includes("studentAnswer") && <span className="mt-1 inline-block rounded-full border border-amber-500/30 px-2 py-0.5 text-[9px] font-semibold text-amber-300">Instructor Override</span>}
+                {isInstructorView && taskAudit?.fields.includes("studentAnswer") && <span className="mt-1 inline-block rounded-full border border-amber-500/30 px-2 py-0.5 text-[9px] font-semibold text-amber-300">Instructor Override</span>}
                 <p className={`mt-2 whitespace-pre-wrap break-words rounded-sm px-2 py-3 text-sm leading-relaxed ${isEvaluationView && isCorrect ? "bg-emerald-300/10" : isEvaluationView && isIncorrect ? "bg-rose-300/10" : "bg-surface"} ${responseTextClass}`}>{stripMarkdown(task.studentAnswer) || (task.audioUrls?.length || task.fileUrls?.length ? "Response submitted" : <span className={`italic ${responseLabelClass}`}>No response submitted.</span>)}</p>
                 {task.audioUrls?.map((url, mediaIndex) => <div key={`${url}-${mediaIndex}`} className="mt-2 min-w-0 max-w-full overflow-hidden"><CustomAudioPlayer src={url} label={`${stripMarkdown(taskPrompt)} recording`} /></div>)}
                 {task.fileUrls?.map((url, mediaIndex) => <a key={`${url}-${mediaIndex}`} href={url} target="_blank" rel="noreferrer" className="mt-2 inline-flex max-w-full break-all text-sm text-amber-300 underline underline-offset-2 hover:text-amber-200">Open uploaded file</a>)}
               </div>
-              {!isInstructorView && combineTaskFeedback(taskFeedback[task.id], inlineCorrections[task.id], 3) && <div className="mt-3 rounded-md border border-border bg-surface p-3">
+              {!isInstructorView && combineTaskFeedback(taskFeedbackText, taskInlineCorrection, 3) && <div className="mt-3 rounded-md border border-border bg-surface p-3">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-300">INSTRUCTOR FEEDBACK &amp; CORRECTION</p>
-                <TiptapEditor value={combineTaskFeedback(taskFeedback[task.id], inlineCorrections[task.id], 3)} onChange={() => {}} ariaLabel={`${stripMarkdown(taskPrompt)} instructor feedback`} readOnly />
+                <TiptapEditor value={combineTaskFeedback(taskFeedbackText, taskInlineCorrection, 3)} onChange={() => {}} ariaLabel={`${stripMarkdown(taskPrompt)} instructor feedback`} readOnly />
               </div>}
               {task.modelAnswer && <div className={`mt-3 rounded-md border p-4 ${modelCardClass}`}>
                 <p className={`text-[10px] font-semibold uppercase tracking-wider ${modelLabelClass}`}>Correct / Model Answer</p>
-                {isInstructorView && taskOverrideAudit[task.id]?.fields.includes("modelAnswer") && <span className="mt-1 inline-block rounded-full border border-amber-500/30 px-2 py-0.5 text-[9px] font-semibold text-amber-300">Instructor Override</span>}
+                {isInstructorView && taskAudit?.fields.includes("modelAnswer") && <span className="mt-1 inline-block rounded-full border border-amber-500/30 px-2 py-0.5 text-[9px] font-semibold text-amber-300">Instructor Override</span>}
                 <p className={`mt-2 whitespace-pre-wrap break-words py-2 text-sm leading-relaxed ${modelTextClass}`}>{stripMarkdown(task.modelAnswer)}</p>
               </div>}
-              {!isInstructorView && taskScores[task.id] && <div className="mt-3 rounded-md border border-amber-500/20 bg-amber-500/5 p-3">
+              {!isInstructorView && taskScoresForStage && <div className="mt-3 rounded-md border border-amber-500/20 bg-amber-500/5 p-3">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-200">Task rubric scores</p>
                 <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {RUBRIC_CRITERIA.map((criterion) => <p key={criterion.id} className="text-[10px] text-stone-400">
-                    {criterion.label}<span className="float-right text-amber-200">{formatRubricScore(roundRubricScoreForScale(taskScores[task.id][criterion.id] || 0, taskRubricScales[task.id] || effectiveStageRubricScales[stage.id]))}/{getRubricScale(taskRubricScales[task.id] || effectiveStageRubricScales[stage.id]).max}</span>
+                    {criterion.label}<span className="float-right text-amber-200">{formatRubricScore(roundRubricScoreForScale(taskScoresForStage[criterion.id] || 0, taskScaleForStage || effectiveStageRubricScales[stage.id]))}/{getRubricScale(taskScaleForStage || effectiveStageRubricScales[stage.id]).max}</span>
                   </p>)}
                 </div>
               </div>}

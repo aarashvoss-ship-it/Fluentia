@@ -1,5 +1,37 @@
 import type { UnifiedReportStage } from "@/types/lesson";
 
+export function getEvaluationTaskKey(stageId: string, taskId: string) {
+  const normalizedStageId = stageId.trim().normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  return JSON.stringify([normalizedStageId, taskId]);
+}
+
+export function getStageTaskValue<T>(
+  stages: UnifiedReportStage[],
+  values: Record<string, T>,
+  stageId: string,
+  taskId: string,
+): T | undefined {
+  const scopedKey = getEvaluationTaskKey(stageId, taskId);
+  if (Object.prototype.hasOwnProperty.call(values, scopedKey)) return values[scopedKey];
+  const matchingTaskCount = stages.reduce((count, stage) => (
+    count + stage.tasks.filter((task) => task.id === taskId).length
+  ), 0);
+  return matchingTaskCount === 1 ? values[taskId] : undefined;
+}
+
+export function getStageTaskValues<T>(
+  stages: UnifiedReportStage[],
+  values: Record<string, T>,
+  stageId: string,
+): Record<string, T> {
+  const stage = stages.find((candidate) => candidate.id === stageId);
+  if (!stage) return {};
+  return Object.fromEntries(stage.tasks.flatMap((task) => {
+    const value = getStageTaskValue(stages, values, stageId, task.id);
+    return value === undefined ? [] : [[getEvaluationTaskKey(stageId, task.id), value]];
+  }));
+}
+
 function normalizeAnswer(value: string) {
   return value.trim().toLowerCase().replace(/^[a-z]\s*[).]\s*/, "").trim();
 }
@@ -12,10 +44,12 @@ export function applyTaskEvaluationOverrides(
   return stages.map((stage) => ({
     ...stage,
     tasks: stage.tasks.map((task) => {
-      const hasAnswerOverride = Object.prototype.hasOwnProperty.call(answerOverrides, task.id);
-      const hasModelAnswerOverride = Object.prototype.hasOwnProperty.call(modelAnswerOverrides, task.id);
-      const studentAnswer = hasAnswerOverride ? answerOverrides[task.id] : task.studentAnswer;
-      const modelAnswer = hasModelAnswerOverride ? modelAnswerOverrides[task.id] : task.modelAnswer;
+      const answerOverride = getStageTaskValue(stages, answerOverrides, stage.id, task.id);
+      const modelAnswerOverride = getStageTaskValue(stages, modelAnswerOverrides, stage.id, task.id);
+      const hasAnswerOverride = answerOverride !== undefined;
+      const hasModelAnswerOverride = modelAnswerOverride !== undefined;
+      const studentAnswer = answerOverride ?? task.studentAnswer;
+      const modelAnswer = modelAnswerOverride ?? task.modelAnswer;
       const shouldRecheck = (task.autoCheck || typeof task.isCorrect === "boolean")
         && (hasAnswerOverride || hasModelAnswerOverride);
       const isCorrect = shouldRecheck

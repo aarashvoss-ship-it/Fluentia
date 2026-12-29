@@ -5,7 +5,11 @@ import {
   aggregateTaskRubricScoresForStage,
   calculateStageOverallScore,
 } from "../lib/rubric-scoring.ts";
-import { applyTaskEvaluationOverrides } from "../lib/evaluation-overrides.ts";
+import {
+  applyTaskEvaluationOverrides,
+  getEvaluationTaskKey,
+  getStageTaskValue,
+} from "../lib/evaluation-overrides.ts";
 
 test("aggregates only the stage's task scores and calculates its overall rubric score", () => {
   const stageScores = aggregateTaskRubricScoresForStage(
@@ -46,4 +50,30 @@ test("applies answer overrides and rechecks objective correctness without mutati
   assert.equal(effectiveStages[0].tasks[0].isCorrect, true);
   assert.equal(stages[0].tasks[0].studentAnswer, "False");
   assert.equal(stages[0].tasks[0].isCorrect, false);
+});
+
+test("keeps same-ID task overrides stage-scoped and ignores ambiguous legacy values", () => {
+  const stages = [
+    { id: "warm_up", tasks: [{ id: "task-1", prompt: "Warm-up prompt", studentAnswer: "" }] },
+    { id: "writing", tasks: [{ id: "task-1", prompt: "Writing prompt", studentAnswer: "" }] },
+  ];
+  const overrideKey = getEvaluationTaskKey("writing", "task-1");
+  const effectiveStages = applyTaskEvaluationOverrides(stages, { [overrideKey]: "Writing response" });
+
+  assert.equal(effectiveStages[0].tasks[0].studentAnswer, "");
+  assert.equal(effectiveStages[0].tasks[0].prompt, "Warm-up prompt");
+  assert.equal(effectiveStages[1].tasks[0].studentAnswer, "Writing response");
+  assert.equal(effectiveStages[1].tasks[0].prompt, "Writing prompt");
+  assert.equal(getStageTaskValue(stages, { "task-1": "legacy response" }, "warm_up", "task-1"), undefined);
+  assert.equal(stages[1].tasks[0].studentAnswer, "");
+  assert.equal(getEvaluationTaskKey("warm-up", "task-1"), getEvaluationTaskKey("warm_up", "task-1"));
+});
+
+test("retains legacy task overrides when the task ID is unique across stages", () => {
+  const stages = [
+    { id: "writing", tasks: [{ id: "writing-task", studentAnswer: "" }] },
+  ];
+  const effectiveStages = applyTaskEvaluationOverrides(stages, { "writing-task": "Legacy response" });
+
+  assert.equal(effectiveStages[0].tasks[0].studentAnswer, "Legacy response");
 });
