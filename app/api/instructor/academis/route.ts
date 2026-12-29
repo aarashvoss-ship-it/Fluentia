@@ -399,6 +399,32 @@ function getErrorCauseDetails(error: unknown) {
   return { message: String(cause) };
 }
 
+async function getProviderErrorDetails(response: Response) {
+  let responseText = "";
+  try {
+    responseText = (await response.text()).slice(0, 2000);
+  } catch (error) {
+    return {
+      responseReadError: error instanceof Error ? error.message : String(error),
+    };
+  }
+  if (!responseText) return {};
+  try {
+    const value: unknown = JSON.parse(responseText);
+    if (isRecord(value)) {
+      const error = isRecord(value.error) ? value.error : value;
+      return {
+        ...(typeof error.code === "string" ? { providerCode: error.code.slice(0, 200) } : {}),
+        ...(typeof error.type === "string" ? { providerErrorType: error.type.slice(0, 200) } : {}),
+        ...(typeof error.message === "string" ? { providerMessage: error.message.slice(0, 1000) } : {}),
+      };
+    }
+  } catch {
+    return { responseBodyFormat: "text", responseBodyCharacters: responseText.length };
+  }
+  return {};
+}
+
 function createFallbackInsight(publishedContent: unknown, reportData: Record<string, unknown>): AcademisInsight {
   const table = isRecord(reportData.markdown_table) ? reportData.markdown_table : null;
   const rows = table && Array.isArray(table.rows)
@@ -991,14 +1017,25 @@ export async function POST(request: Request) {
     } catch (error) {
       const cause = getErrorCauseDetails(error);
       const errorMessage = error instanceof Error ? error.message : String(error);
+      logAcademisEvent({
+        requestId,
+        provider: profile.provider,
+        model,
+        status: "fallback",
+        gradingBasis,
+        latencyMs: Date.now() - requestStartedAt,
+        errorStage: failureStage,
+      });
       console.error("ACADEMIS AI ERROR:", {
         requestId,
+        stage: failureStage,
         model,
         tier,
         provider: profile.provider,
         errorName: error instanceof Error ? error.name : "Error",
         errorMessage,
         cause,
+        latencyMs: Date.now() - requestStartedAt,
         audioAttached: audioPartAttached,
         audioFormat: audioPart?.input_audio.format,
         audioBytes: audio?.body.byteLength,
@@ -1011,8 +1048,11 @@ export async function POST(request: Request) {
           error: process.env.NODE_ENV === "development"
             ? errorMessage
             : "Academis took too long to respond. Try again.",
+          errorCode: "UPSTREAM_TIMEOUT",
           evaluation_status: evaluationStatus,
           grading_basis: gradingBasis,
+          provider: profile.provider,
+          model,
           requestId,
         }, { status: 504 });
       }
@@ -1020,15 +1060,31 @@ export async function POST(request: Request) {
         error: process.env.NODE_ENV === "development"
           ? developmentMessage
           : "Academis could not connect to the grading service. Try again shortly.",
+        errorCode: "UPSTREAM_CONNECTION_ERROR",
         evaluation_status: evaluationStatus,
         grading_basis: gradingBasis,
+        provider: profile.provider,
+        model,
         requestId,
       }, { status: 502 });
     }
     if (!aiResponse.ok && profile.provider === "google-ai-studio" && aiResponse.status === 429) {
       const retryAfterText = getRetryAfterText(aiResponse.headers);
-      console.warn("Google AI Studio free-tier quota was exceeded:", {
+      logAcademisEvent({
+        requestId,
+        provider: profile.provider,
         model,
+        status: "fallback",
+        gradingBasis,
+        latencyMs: Date.now() - requestStartedAt,
+        errorStage: failureStage,
+      });
+      console.warn("Google AI Studio free-tier quota was exceeded:", {
+        requestId,
+        provider: profile.provider,
+        model,
+        tier,
+        status: aiResponse.status,
         retryAfterText,
       });
       return NextResponse.json({
@@ -1041,12 +1097,16 @@ export async function POST(request: Request) {
       }, { status: 429 });
     }
     if (!aiResponse.ok) {
-      let responseDetails = "";
-      try {
-        responseDetails = await aiResponse.text();
-      } catch (error) {
-        console.error("Could not read the Academis provider error response:", error);
-      }
+      const providerErrorDetails = await getProviderErrorDetails(aiResponse);
+      logAcademisEvent({
+        requestId,
+        provider: profile.provider,
+        model,
+        status: "fallback",
+        gradingBasis,
+        latencyMs: Date.now() - requestStartedAt,
+        errorStage: failureStage,
+      });
       console.error("Academis provider request was rejected:", {
         requestId,
         model,
@@ -1054,19 +1114,20 @@ export async function POST(request: Request) {
         provider: profile.provider,
         status: aiResponse.status,
         statusText: aiResponse.statusText,
-        ...(audio ? {} : { response: responseDetails }),
+        ...providerErrorDetails,
+        latencyMs: Date.now() - requestStartedAt,
         audioAttached: audioPartAttached,
         audioFormat: audioPart?.input_audio.format,
         audioBytes: audio?.body.byteLength,
       });
-      const errorMessage = `Academis AI provider returned ${aiResponse.status} ${aiResponse.statusText}${responseDetails && !audio ? `: ${responseDetails}` : ""}`;
-      console.error("ACADEMIS AI ERROR:", new Error(errorMessage));
       return NextResponse.json({
-        error: process.env.NODE_ENV === "development"
-          ? errorMessage
-          : "Academis could not complete the grading request. Try again shortly.",
+        error: "Academis could not complete the grading request. Try again shortly.",
+        errorCode: "UPSTREAM_PROVIDER_ERROR",
         evaluation_status: evaluationStatus,
         grading_basis: gradingBasis,
+        provider: profile.provider,
+        model,
+        upstreamStatus: aiResponse.status,
         requestId,
       }, { status: 502 });
     }

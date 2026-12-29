@@ -4051,12 +4051,13 @@ export default function InstructorWorkstationPage({
   }, []);
 
   useEffect(() => {
+    if (activeTab !== "resources") return;
     if (!selectedStudent || !resourceLessonId) {
       setStudentResources([]);
       return;
     }
     void loadStudentResources(selectedStudent, resourceLessonId);
-  }, [selectedStudent?.id, selectedStudent?.token, resourceLessonId]);
+  }, [activeTab, selectedStudent?.id, selectedStudent?.token, resourceLessonId]);
 
   useEffect(() => {
     let cancelled = false;
