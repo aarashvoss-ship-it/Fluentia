@@ -1464,7 +1464,7 @@ export default function LessonPage() {
         <article key={block.id} className="flex h-auto min-h-max flex-col overflow-visible rounded-xl border border-border bg-surface p-5 pb-8">
           {block.title && <h3 className="mb-3 flex items-center gap-2 font-sans text-xl font-semibold text-stone-100">{block.icon && <DynamicLucideIcon name={block.icon} className="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />}{block.title}</h3>}
           {block.type === "text" && <>
-            <MarkdownContent value={block.body} className="text-sm leading-relaxed text-stone-300" />
+            <MarkdownContent value={block.body || ""} className="text-sm leading-relaxed text-stone-300" />
             {block.modelAudioUrl && block.modelAudioEnabled !== false && (
               <div className="mt-4">
                 <CustomAudioPlayer src={block.modelAudioUrl} label={`${block.title || "Model"} audio`} />

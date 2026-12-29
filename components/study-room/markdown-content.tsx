@@ -53,6 +53,7 @@ function renderLucideIconTokens(value: string) {
 
 export function MarkdownContent({ value, className = "", plainCode = false, dataTables = false }: { value: string; className?: string; plainCode?: boolean; dataTables?: boolean }) {
   const renderPlainCode = plainCode || className.includes("text-slate-300");
+  const markdown = typeof value === "string" ? value : "";
   return (
     <div className={`prose prose-invert max-w-none [&_ul]:mb-3 [&_ol]:mb-3 ${className}`} data-reading-content>
       <ReactMarkdown
@@ -115,7 +116,7 @@ export function MarkdownContent({ value, className = "", plainCode = false, data
           },
         }}
       >
-        {renderLucideIconTokens(normalizeLegacyAmberMarkup(normalizeMarkdown(value)))}
+        {renderLucideIconTokens(normalizeLegacyAmberMarkup(normalizeMarkdown(markdown)))}
       </ReactMarkdown>
     </div>
   );
