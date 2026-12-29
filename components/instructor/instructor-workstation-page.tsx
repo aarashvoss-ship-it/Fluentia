@@ -5425,9 +5425,11 @@ export default function InstructorWorkstationPage({
       }
       const response = resolveCanonicalResponse(rawAnswers, task.taskId, {
         stageId: task.stageId,
+        taskType: task.taskType,
         submissionKeys: task.submissionKeys,
         tasks: canonicalTasks,
       });
+      const studentAnswer = canonicalResponseText(response);
       const reportTask: UnifiedReportStage["tasks"][number] = {
         id: task.taskId,
         taskId: task.taskId,
@@ -5442,11 +5444,13 @@ export default function InstructorWorkstationPage({
         referenceTranscript: task.referenceTranscript ?? undefined,
         wordCountRange: task.wordCountRange,
         instructions: task.instructions,
-        studentAnswer: canonicalResponseText(response),
+        studentAnswer,
         studentTranscript: response?.transcript,
         audioUrls: response?.audioUrls,
         modelAnswer: task.modelAnswer,
         evaluationMode: task.evaluationMode,
+        autoCheck: ["mcq", "true_false_ng", "matching", "cloze"].includes(task.taskType)
+          && Boolean(task.modelAnswer?.trim()),
         submissionKeys: [task.taskId],
       };
       stage.tasks.push(reportTask);

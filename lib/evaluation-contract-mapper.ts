@@ -32,8 +32,9 @@ export interface CanonicalTaskMapperOptions {
 
 export interface CanonicalResponseLookupOptions {
   stageId?: string;
+  taskType?: CanonicalTaskType;
   submissionKeys?: readonly string[];
-  tasks?: readonly Pick<EvaluatableTaskContract, "taskId" | "stageId" | "submissionKeys">[];
+  tasks?: readonly Pick<EvaluatableTaskContract, "taskId" | "stageId" | "taskType" | "submissionKeys">[];
 }
 
 function isRecord(value: unknown): value is DataRecord {
@@ -582,6 +583,19 @@ export function resolveCanonicalResponse(
     "quiz_selections",
     "blockResponses",
     "block_responses",
+    "writingResponses",
+    "writing_responses",
+    "writingAnswers",
+    "writing_answers",
+    "writingResponse",
+    "writing_response",
+    "essayResponses",
+    "essay_responses",
+    "essayAnswers",
+    "essay_answers",
+    "essays",
+    "essay",
+    "writing",
   ];
 
   const keyIsUnambiguous = (key: string, scopedStageId?: string) => {
@@ -693,6 +707,7 @@ export function resolveCanonicalResponse(
   const rootsWithMaps = roots.map((root) => ({
     canonicalMaps: canonicalResponseMapNames.map((name) => root[name]).filter(isRecord),
     legacyMaps: legacyResponseMapNames.map((name) => root[name]).filter(isRecord),
+    root,
   }));
   for (const { canonicalMaps } of rootsWithMaps) {
     for (const map of canonicalMaps) {
@@ -701,10 +716,43 @@ export function resolveCanonicalResponse(
       if (response) return response;
     }
   }
-  for (const { legacyMaps } of rootsWithMaps) {
+  for (const { legacyMaps, root } of rootsWithMaps) {
     for (const map of legacyMaps) {
       const response = lookupInMap(map, legacyResponseMapNames, true)
         || lookupInMap(map, legacyResponseMapNames, false);
+      if (response) return response;
+    }
+    const directResponse = lookupInMap(root, [...canonicalResponseMapNames, ...legacyResponseMapNames], false);
+    if (directResponse) return directResponse;
+  }
+
+  const writingTaskCount = options.tasks?.filter((task) => task.taskType === "writing").length;
+  const mayUseDedicatedWritingValue = options.taskType === "writing"
+    && (writingTaskCount === undefined || writingTaskCount === 1);
+  if (mayUseDedicatedWritingValue) {
+    for (const root of roots) {
+      const dedicatedValue = [
+        root.writingText,
+        root.writing_text,
+        root.writingResponses,
+        root.writingAnswers,
+        root.writing_answers,
+        root.writingResponse,
+        root.writing_response,
+        root.writing_responses,
+        root.essayText,
+        root.essay_text,
+        root.essayResponse,
+        root.essay_response,
+        root.essayResponses,
+        root.essay_responses,
+        root.essayAnswers,
+        root.essay_answers,
+        root.essays,
+        root.essay,
+        root.writing,
+      ].find((value) => (typeof value === "string" && value.trim().length > 0) || isRecord(value));
+      const response = responseFromValue(dedicatedValue);
       if (response) return response;
     }
   }

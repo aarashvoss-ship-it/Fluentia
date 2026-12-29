@@ -2489,19 +2489,29 @@ export function SubmissionEvaluator({
               const taskInlineCorrection = getStageTaskValue(stages, inlineCorrections, activeStage.id, task.id);
               const quickScaleId = taskScaleId || effectiveStageRubricScales[activeStage.id];
               const quickScore = taskScore?.quick;
-              const quickStatus = quickScore !== undefined
-                ? quickEvaluationStatus(quickScore, quickScaleId)
-                : task.isCorrect === true ? "correct" : task.isCorrect === false ? "incorrect" : undefined;
+              const hasStudentResponse = Boolean(task.studentAnswer.trim())
+                && (!task.audioUrls?.length || Boolean(task.studentTranscript?.trim()));
               const normalizedAnswer = task.studentAnswer ? normalizeAnswer(task.studentAnswer) : "";
               const matchesCorrectAnswer = task.modelAnswer?.split(/[\/|]/).some(
                 (candidate) => normalizeAnswer(candidate) === normalizedAnswer,
               ) ?? false;
+              const quickStatus = quickScore !== undefined
+                ? quickEvaluationStatus(quickScore, quickScaleId)
+                : task.isCorrect === true
+                  ? "correct"
+                  : task.isCorrect === false
+                    ? "incorrect"
+                    : task.autoCheck === true && hasStudentResponse && Boolean(task.modelAnswer?.trim())
+                      ? matchesCorrectAnswer ? "correct" : "incorrect"
+                      : undefined;
               const isObjectiveAnswer = Boolean(task.studentAnswer?.trim())
                 && (task.isCorrect !== undefined || task.autoCheck === true);
-              const isCorrect = task.isCorrect !== undefined ? task.isCorrect : task.autoCheck === true && matchesCorrectAnswer;
+              const isCorrect = quickStatus !== undefined
+                ? quickStatus === "correct"
+                : task.isCorrect !== undefined
+                  ? task.isCorrect
+                  : task.autoCheck === true && hasStudentResponse && Boolean(task.modelAnswer?.trim()) && matchesCorrectAnswer;
               const canShowQuickMatch = task.isCorrect !== undefined || task.autoCheck === true;
-              const hasStudentResponse = Boolean(task.studentAnswer.trim())
-                && (!task.audioUrls?.length || Boolean(task.studentTranscript?.trim()));
               const responseBoxClass = isCorrect
                 ? "border-emerald-500/30 bg-emerald-500/5"
                 : isObjectiveAnswer
