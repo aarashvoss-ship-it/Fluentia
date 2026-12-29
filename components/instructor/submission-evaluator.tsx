@@ -83,6 +83,7 @@ interface SubmissionEvaluatorProps {
   reportCardStages?: UnifiedReportStage[];
   onUpdateEvaluation?: (evaluation: LessonEvaluation) => void;
   onSubmissionAnswersLoaded?: (answers: unknown, rawAnswers?: unknown) => void;
+  onRetryStageHydration?: (submissionId: string, stageId: string) => void | Promise<void>;
   useProvidedReportStages?: boolean;
   usePostgres?: boolean;
 }
@@ -226,6 +227,10 @@ function resolveEvaluationMode(
 
 function getTaskCardKey(stageId: string, taskId: string) {
   return JSON.stringify([stageId, taskId]);
+}
+
+function getStageHydrationKey(submissionId: string | null, stageId: string) {
+  return JSON.stringify([submissionId, stageId]);
 }
 
 function quickEvaluationScore(status: typeof QUICK_EVALUATION_OPTIONS[number]["id"], scaleId: string) {
@@ -701,6 +706,7 @@ export function SubmissionEvaluator({
   reportCardStages = [],
   onUpdateEvaluation,
   onSubmissionAnswersLoaded,
+  onRetryStageHydration,
   useProvidedReportStages = false,
   usePostgres = true,
 }: SubmissionEvaluatorProps) {
@@ -771,7 +777,6 @@ export function SubmissionEvaluator({
   const taskCardElementsRef = useRef(new Map<string, HTMLElement>());
   const activeTaskIdRef = useRef(activeTaskId);
   activeTaskIdRef.current = activeTaskId;
-  const hasManuallySelectedStageRef = useRef(false);
   const [expandedTaskFeedback, setExpandedTaskFeedback] = useState<Record<string, boolean>>({});
   const [pendingTaskOverrideIds, setPendingTaskOverrideIds] = useState<Record<string, boolean>>({});
   const [isEvaluationSidebarCollapsed, setIsEvaluationSidebarCollapsed] = useState(false);
@@ -831,6 +836,14 @@ export function SubmissionEvaluator({
   const [submissionLoadState, setSubmissionLoadState] = useState<
     "idle" | "loading" | "loaded" | "missing"
   >(usePostgres ? "idle" : "loaded");
+  const submissionLoadRequestRef = useRef(0);
+  const stageHydrationKeyRef = useRef(getStageHydrationKey(pendingSubmissionId || submissionId, activeStageId));
+  stageHydrationKeyRef.current = getStageHydrationKey(pendingSubmissionId || submissionId, activeStageId);
+  const stageHydrationRequestRef = useRef(0);
+  const [stageHydrationState, setStageHydrationState] = useState<{
+    key: string;
+    status: "loading" | "error";
+  } | null>(null);
 
   useEffect(() => {
     if (!hasUnsavedInstructorChanges) return;
@@ -845,14 +858,7 @@ export function SubmissionEvaluator({
   useEffect(() => {
     if (activeStageId === "report-card") return;
     const stage = stages.find((item) => item.id === activeStageId);
-    if (!stage) {
-      const primaryStage = stages[0];
-      if (primaryStage) {
-        setActiveStageId(primaryStage.id);
-        setActiveTaskId(primaryStage.tasks[0]?.id || "");
-      }
-      return;
-    }
+    if (!stage) return;
     if (activeTaskId === STAGE_SUMMARY_TASK_ID && isQuickDominatedStage(stage)) return;
     if (!stage.tasks.some((task) => task.id === activeTaskId)) {
       setActiveTaskId(stage.tasks[0]?.id || "");
@@ -950,39 +956,54 @@ export function SubmissionEvaluator({
   // Load the instructor's submission and saved evaluation through the authenticated API.
   useEffect(() => {
     let isCurrent = true;
+    const requestId = ++submissionLoadRequestRef.current;
     if (usePostgres && lessonId?.trim() && studentId?.trim()) {
-      void loadSubmissionData(() => isCurrent);
+      void loadSubmissionData(() => isCurrent && requestId === submissionLoadRequestRef.current);
     }
     return () => {
       isCurrent = false;
+      if (requestId === submissionLoadRequestRef.current) submissionLoadRequestRef.current += 1;
     };
   }, [lessonId, studentId, pendingSubmissionId, usePostgres]);
 
-  const loadSubmissionData = async (isCurrent: () => boolean) => {
+  const loadSubmissionData = async (
+    isCurrent: () => boolean,
+    preserveSubmissionId = false,
+    submissionIdOverride?: string,
+  ): Promise<boolean> => {
     const normalizedLessonId = lessonId?.trim() || "";
     const normalizedStudentId = studentId?.trim() || "";
+    const requestedSubmissionId = submissionIdOverride || pendingSubmissionId;
     setSubmitError(null);
     if (!UUID_PATTERN.test(normalizedLessonId)
       || !UUID_PATTERN.test(normalizedStudentId)
-      || (pendingSubmissionId !== undefined && !UUID_PATTERN.test(pendingSubmissionId))) {
+      || (requestedSubmissionId !== undefined && !UUID_PATTERN.test(requestedSubmissionId))) {
       console.warn("[instructor-evaluation-mapper] Submission lookup skipped because an identifier was invalid.", {
         hasLessonId: Boolean(normalizedLessonId),
         hasStudentId: Boolean(normalizedStudentId),
-        hasSubmissionId: Boolean(pendingSubmissionId),
+        hasSubmissionId: Boolean(requestedSubmissionId),
       });
-      setSubmissionId(null);
+      if (!preserveSubmissionId) setSubmissionId(null);
       setSubmissionLoadState("missing");
-      return;
+      return false;
     }
-    setSubmissionId(null);
+    if (!preserveSubmissionId) setSubmissionId(null);
     setSubmissionLoadState("loading");
     try {
-      const result = await getInstructorSubmissionData(
-        normalizedLessonId,
-        normalizedStudentId,
-        pendingSubmissionId,
-      );
-      if (!isCurrent()) return;
+      let timeoutId: number | undefined;
+      const result = await Promise.race([
+        getInstructorSubmissionData(
+          normalizedLessonId,
+          normalizedStudentId,
+          requestedSubmissionId,
+        ),
+        new Promise<never>((_, reject) => {
+          timeoutId = window.setTimeout(() => reject(new Error("Submission hydration timed out.")), 20000);
+        }),
+      ]).finally(() => {
+        if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      });
+      if (!isCurrent()) return false;
       const submission = result.submission;
       if (submission) {
         onSubmissionAnswersLoaded?.(submission.answers, submission.rawAnswers);
@@ -992,10 +1013,11 @@ export function SubmissionEvaluator({
         console.warn("[instructor-evaluation-mapper] Submission lookup returned no matching row.", {
           lessonId: normalizedLessonId,
           studentId: normalizedStudentId,
-          submissionId: pendingSubmissionId,
+          submissionId: requestedSubmissionId,
         });
         setSubmissionId(null);
         setSubmissionLoadState("missing");
+        return false;
       }
       const feedback = result.publishedFeedback;
       if (result.draftEvaluation) {
@@ -1029,8 +1051,9 @@ export function SubmissionEvaluator({
           published: Boolean(feedback.is_published),
         });
       }
+      return true;
     } catch (error) {
-      if (!isCurrent()) return;
+      if (!isCurrent()) return false;
       setSubmissionId(null);
       setSubmissionLoadState("missing");
       const message = error instanceof Error ? error.message : "Unable to load this submission.";
@@ -1038,9 +1061,10 @@ export function SubmissionEvaluator({
       console.error("Instructor evaluation submission mapping/fetch failed.", {
         lessonId: normalizedLessonId,
         studentId: normalizedStudentId,
-        submissionId: pendingSubmissionId,
+        submissionId: requestedSubmissionId,
         error,
       });
+      return false;
     }
   };
 
@@ -1173,14 +1197,75 @@ export function SubmissionEvaluator({
     ? reportStageIndex
     : Math.max(0, stages.findIndex((stage) => stage.id === activeStageId));
   const activeStage = stages[activeStageIndex];
-  const activeStageTitle = activeStage ? activeStage.title : "Report Card";
+  const activeStageTitle = activeStage ? activeStage.title : activeStageId === reportStageId ? "Report Card" : "Stage unavailable";
   const isStageSummaryTarget = activeTaskId === STAGE_SUMMARY_TASK_ID;
   const stageSummaryTarget = isStageSummaryTarget && activeStage && isQuickDominatedStage(activeStage)
     ? getAcademisStageSummaryTarget(activeStage)
     : undefined;
   const activeTask = isStageSummaryTarget
     ? stageSummaryTarget?.task
-    : activeStage?.tasks.find((task) => task.id === activeTaskId) || activeStage?.tasks[0];
+    : activeStage?.tasks.find((task) => task.id === activeTaskId);
+  const activeStageTaskIds = activeStage?.tasks.map((task) => task.id) || [];
+  const hasInvalidActiveStageTasks = Boolean(activeStage && (
+    activeStage.tasks.length === 0
+    || activeStageTaskIds.some((taskId) => !taskId.trim())
+    || new Set(activeStageTaskIds).size !== activeStageTaskIds.length
+    || activeStage.tasks.some((task) => (
+      (task.stageId && task.stageId !== activeStage.id)
+      || !(task.prompt?.trim() || task.promptText?.trim() || task.title?.trim())
+    ))
+  ));
+  const activeStageHydrationKey = getStageHydrationKey(pendingSubmissionId || submissionId, activeStageId);
+  const stageHydrationFailed = activeStageId !== reportStageId && (
+    !activeStage
+    || hasInvalidActiveStageTasks
+    || (usePostgres && submissionLoadState === "missing")
+    || stageHydrationState?.key === activeStageHydrationKey
+      && (stageHydrationState.status === "error" || stageHydrationState.status === "loading")
+  );
+  const isRetryingActiveStage = stageHydrationState?.key === activeStageHydrationKey
+    && stageHydrationState.status === "loading";
+  const retryActiveStageHydration = async () => {
+    const requestKey = activeStageHydrationKey;
+    const requestSubmissionId = pendingSubmissionId || submissionId;
+    const requestStageId = activeStageId;
+    const requestId = ++submissionLoadRequestRef.current;
+    stageHydrationRequestRef.current = requestId;
+    setStageHydrationState({ key: requestKey, status: "loading" });
+    if (requestSubmissionId) {
+      const stageReportCacheKey = JSON.stringify([requestSubmissionId, requestStageId]);
+      setAcademisLoadedStages((loaded) => ({ ...loaded, [stageReportCacheKey]: false }));
+    }
+    if (!usePostgres || !lessonId?.trim() || !studentId?.trim()) {
+      setStageHydrationState({ key: requestKey, status: "error" });
+      return;
+    }
+    try {
+      if (requestSubmissionId) await onRetryStageHydration?.(requestSubmissionId, requestStageId);
+      if (requestId !== submissionLoadRequestRef.current
+        || requestId !== stageHydrationRequestRef.current
+        || stageHydrationKeyRef.current !== requestKey
+        || activeStageIdRef.current !== requestStageId) return;
+      setSubmissionLoadState("loading");
+      const loaded = await loadSubmissionData(() => (
+        requestId === submissionLoadRequestRef.current
+      ), true, requestSubmissionId || undefined);
+      if (requestId !== submissionLoadRequestRef.current
+        || requestId !== stageHydrationRequestRef.current
+        || stageHydrationKeyRef.current !== requestKey
+        || activeStageIdRef.current !== requestStageId) return;
+      setStageHydrationState(loaded ? null : { key: requestKey, status: "error" });
+    } catch (error) {
+      if (requestId !== submissionLoadRequestRef.current
+        || requestId !== stageHydrationRequestRef.current) return;
+      setStageHydrationState({ key: requestKey, status: "error" });
+      console.error("Evaluation stage hydration retry failed:", {
+        submissionId: requestSubmissionId,
+        stageId: requestStageId,
+        error,
+      });
+    }
+  };
   const activeTaskEvaluationText = activeTask ? getTaskEvaluationText(activeTask) : undefined;
   const activeStageTaskSignature = activeStage?.tasks.map((task) => task.id).join("|") || "";
   const activeAcademisCacheKey = submissionId && activeStage && activeTask
@@ -1338,17 +1423,6 @@ export function SubmissionEvaluator({
     if (!preset) return;
     activateAcademisPreset(preset);
   };
-  useEffect(() => {
-    if (hasManuallySelectedStageRef.current || activeStageId === reportStageId) return;
-    const currentStage = stages.find((stage) => stage.id === activeStageId);
-    if (currentStage?.tasks.length) return;
-    const firstTaskStage = stages.find((stage) => stage.tasks.length > 0);
-    const firstTask = firstTaskStage?.tasks[0];
-    if (!firstTaskStage || !firstTask) return;
-    setActiveStageId(firstTaskStage.id);
-    setActiveTaskId(firstTask.id);
-    applyAcademisTaskPrompt(firstTaskStage.id, firstTask.id);
-  }, [stages, activeStageId, academisPresets]);
   const evaluationStatus = (stageId: string) => {
     if (evaluation?.published) return "Evaluated";
     const stage = stages.find((item) => item.id === stageId);
@@ -1478,7 +1552,7 @@ export function SubmissionEvaluator({
   };
 
   const changeActiveStage = (stageId: string) => {
-    hasManuallySelectedStageRef.current = true;
+    stageHydrationRequestRef.current += 1;
     const selectedStage = stages.find((stage) => stage.id === stageId);
     const firstTaskId = selectedStage?.tasks[0]?.id || "";
     setActiveStageId(stageId);
@@ -1522,6 +1596,17 @@ export function SubmissionEvaluator({
     </div>
     {activeStageId !== reportStageId && activeStage && <span className={`rounded-full border px-2.5 py-1 text-[10px] ${stageStatusClass(evaluationStatus(activeStage.id))}`}>{evaluationStatus(activeStage.id)}</span>}
   </header>;
+  const stageHydrationErrorCard = <div role="alert" className="rounded-lg border border-amber-500/25 bg-amber-500/[0.04] p-4">
+    <p className="text-sm text-stone-300">Content failed to load correctly; please try again.</p>
+    <button
+      type="button"
+      onClick={() => void retryActiveStageHydration()}
+      disabled={isRetryingActiveStage}
+      className="mt-3 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-stone-200 transition hover:border-amber-500/40 disabled:cursor-wait disabled:opacity-50"
+    >
+      {isRetryingActiveStage ? "Retrying..." : "Retry"}
+    </button>
+  </div>;
   const generateAcademisInsight = async (
     forceRefresh = false,
     selectionOverride?: AcademisModelOption,
@@ -1533,8 +1618,7 @@ export function SubmissionEvaluator({
       ? getAcademisStageSummaryTarget(selectedStage)
       : undefined;
     const selectedTask = stageSummaryTarget?.task
-      || selectedStage?.tasks.find((task) => task.id === activeTaskId)
-      || selectedStage?.tasks[0];
+      || selectedStage?.tasks.find((task) => task.id === activeTaskId);
     const taskPrompt = selectedTask && selectedStage
       ? getAcademisTaskPrompt(selectedTask, selectedStage)
       : "";
@@ -2347,7 +2431,7 @@ export function SubmissionEvaluator({
               {activeStage.referenceText && <p className="mt-3 whitespace-pre-wrap text-xs leading-relaxed text-stone-400">{stripMarkdown(activeStage.referenceText)}</p>}
               {activeStage.referenceAudioUrl && <div className="mt-3"><CustomAudioPlayer src={activeStage.referenceAudioUrl} label={`${activeStage.title} lesson reference audio`} /></div>}
             </details>}
-            {activeStage.tasks.length ? activeStage.tasks.map((task, index) => {
+            {stageHydrationFailed ? stageHydrationErrorCard : activeStage.tasks.length ? activeStage.tasks.map((task, index) => {
               const feedbackSectionId = `${activeStage.id}:${task.id}`;
               const isFeedbackExpanded = expandedTaskFeedback[feedbackSectionId] ?? false;
               const evaluationMode = resolveEvaluationMode(task, activeStage.id);
@@ -2759,7 +2843,7 @@ export function SubmissionEvaluator({
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-300">Stage Summary / Diagnostic Overview</p>
             <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-stone-200">{activeStageSummary}</p>
           </section>}
-        </div> : null}
+        </div> : <div className="min-w-0 space-y-5">{stageStepper}{stageHeading}{stageHydrationErrorCard}</div>}
 
         {feedbackError && <p role="alert" className="rounded-lg border border-red-700 bg-red-900/30 p-3 text-xs text-red-200">{feedbackError}</p>}
         {draftStatus && <p role="status" className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-300">{draftStatus}</p>}
@@ -2869,7 +2953,7 @@ export function SubmissionEvaluator({
                 setAcademisError(null);
                 setFreeQuotaRetryAfterText(null);
               }}
-              disabled={!activeStage?.tasks.length || isAcademisLoading || isAcademisLibraryLoading}
+              disabled={stageHydrationFailed || !activeStage?.tasks.length || isAcademisLoading || isAcademisLibraryLoading}
               aria-label={`Task to evaluate in ${activeStage?.title || "current stage"}`}
               className="mt-1.5 w-full rounded-md border border-border bg-[#0b0e13] px-2.5 py-2 text-xs text-stone-200 outline-none transition focus:border-amber-500/40 disabled:cursor-not-allowed disabled:opacity-60"
             >

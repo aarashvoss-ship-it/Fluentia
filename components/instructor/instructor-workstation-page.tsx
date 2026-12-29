@@ -8126,6 +8126,34 @@ export default function InstructorWorkstationPage({
                       },
                     }));
                   }}
+                  onRetryStageHydration={async (submissionId, stageId) => {
+                    if (reviewSubmissionIdRef.current !== submissionId
+                      || selectedReviewSubmission.id !== submissionId
+                      || !evaluationReviewStages.some((stage) => stage.id === stageId)) {
+                      throw new Error("The selected submission changed before stage hydration could retry.");
+                    }
+                    if (!reviewSubmissionLessonId
+                      || activeLessonIdRef.current !== reviewSubmissionLessonId
+                      || isDirty) {
+                      throw new Error("The lesson stage source is unavailable for retry.");
+                    }
+                    const lesson = await getLessonBaseById(reviewSubmissionLessonId);
+                    if (!lesson
+                      || lesson.id !== reviewSubmissionLessonId
+                      || reviewSubmissionIdRef.current !== submissionId
+                      || activeLessonIdRef.current !== lesson.id) {
+                      throw new Error("The selected submission lesson could not be refreshed.");
+                    }
+                    setCreatedLessons((current) => current.some((item) => item.id === lesson.id)
+                      ? current.map((item) => item.id === lesson.id ? lesson : item)
+                      : [...current, lesson]);
+                    if (activeLessonIdRef.current === lesson.id) {
+                      setWorkstationState((previous) => ({
+                        ...previous,
+                        content: lesson.content || {},
+                      }));
+                    }
+                  }}
                   onSaveDraft={async (feedback: FeedbackPayload) => {
                     const evaluation = {
                       ...workstationState.evaluation,
