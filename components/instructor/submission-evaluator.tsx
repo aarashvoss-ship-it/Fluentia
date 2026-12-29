@@ -2581,7 +2581,7 @@ export function SubmissionEvaluator({
                     <summary className="cursor-pointer text-xs font-medium text-amber-300">Shadowing source transcript</summary>
                     <p className="mt-2 whitespace-pre-wrap break-words py-1 text-sm leading-relaxed text-stone-200">{stripMarkdown(task.referenceTranscript)}</p>
                   </details>}
-                  {task.audioUrls?.length && !taskEvaluationText && <details open className="mt-2 rounded-md border border-border bg-surface px-3 py-2">
+                  {Boolean(task.audioUrls?.length) && !taskEvaluationText && <details open className="mt-2 rounded-md border border-border bg-surface px-3 py-2">
                     <summary className="cursor-pointer text-xs font-medium text-stone-300">Transcript</summary>
                     <p className="mt-2 py-1 text-sm italic text-stone-500">Audio response submitted; transcript unavailable.</p>
                   </details>}
