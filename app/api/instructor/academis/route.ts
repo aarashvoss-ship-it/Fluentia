@@ -1048,6 +1048,7 @@ export async function POST(request: Request) {
           error: process.env.NODE_ENV === "development"
             ? errorMessage
             : "Academis took too long to respond. Try again.",
+          code: "UPSTREAM_TIMEOUT",
           errorCode: "UPSTREAM_TIMEOUT",
           evaluation_status: evaluationStatus,
           grading_basis: gradingBasis,
@@ -1060,6 +1061,7 @@ export async function POST(request: Request) {
         error: process.env.NODE_ENV === "development"
           ? developmentMessage
           : "Academis could not connect to the grading service. Try again shortly.",
+        code: "UPSTREAM_CONNECTION_ERROR",
         errorCode: "UPSTREAM_CONNECTION_ERROR",
         evaluation_status: evaluationStatus,
         grading_basis: gradingBasis,
@@ -1089,10 +1091,14 @@ export async function POST(request: Request) {
       });
       return NextResponse.json({
         error: "The Google AI Studio free-tier quota has been reached.",
+        code: "FREE_QUOTA_EXCEEDED",
         evaluation_status: evaluationStatus,
         grading_basis: gradingBasis,
         errorCode: "FREE_QUOTA_EXCEEDED",
         retryAfterText,
+        provider: profile.provider,
+        model,
+        upstreamStatus: aiResponse.status,
         requestId,
       }, { status: 429 });
     }
@@ -1122,6 +1128,7 @@ export async function POST(request: Request) {
       });
       return NextResponse.json({
         error: "Academis could not complete the grading request. Try again shortly.",
+        code: "UPSTREAM_PROVIDER_ERROR",
         errorCode: "UPSTREAM_PROVIDER_ERROR",
         evaluation_status: evaluationStatus,
         grading_basis: gradingBasis,

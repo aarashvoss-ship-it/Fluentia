@@ -194,6 +194,14 @@ interface AcademisStoredReport {
   is_published: boolean;
 }
 
+interface AcademisErrorDetails {
+  code?: string;
+  requestId?: string;
+  provider?: string;
+  model?: string;
+  upstreamStatus?: number;
+}
+
 interface AcademisTaskResult {
   context: AcademisEvaluationContext;
   result: AcademisInsight;
@@ -830,6 +838,7 @@ export function SubmissionEvaluator({
   const [academisPublishNotice, setAcademisPublishNotice] = useState<string | null>(null);
   const [isAcademisLoading, setIsAcademisLoading] = useState(false);
   const [academisError, setAcademisError] = useState<string | null>(null);
+  const [academisErrorDetails, setAcademisErrorDetails] = useState<AcademisErrorDetails | null>(null);
   const [freeQuotaRetryAfterText, setFreeQuotaRetryAfterText] = useState<string | null>(null);
   const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -1751,6 +1760,7 @@ export function SubmissionEvaluator({
 
     setIsAcademisLoading(true);
     setAcademisError(null);
+    setAcademisErrorDetails(null);
     setAcademisInsight(null);
     setAcademisRequestContext(evaluationContext);
     setAcademisStudentSummary("");
@@ -1794,7 +1804,12 @@ export function SubmissionEvaluator({
         insightSaved?: boolean;
         reportSaved?: boolean;
         report?: unknown;
+        code?: string;
         errorCode?: string;
+        requestId?: string;
+        provider?: string;
+        model?: string;
+        upstreamStatus?: number;
         retryAfterText?: string;
         evaluation_status?: "completed" | "fallback" | "ungraded_missing_audio_transcript";
         grading_basis?: "text" | "audio_verified" | "text_transcript";
@@ -1807,7 +1822,12 @@ export function SubmissionEvaluator({
           insightSaved?: boolean;
           reportSaved?: boolean;
           report?: unknown;
+          code?: string;
           errorCode?: string;
+          requestId?: string;
+          provider?: string;
+          model?: string;
+          upstreamStatus?: number;
           retryAfterText?: string;
           evaluation_status?: "completed" | "fallback" | "ungraded_missing_audio_transcript";
           grading_basis?: "text" | "audio_verified" | "text_transcript";
@@ -1815,8 +1835,15 @@ export function SubmissionEvaluator({
       } catch {
         throw new Error("Academis returned an invalid response.");
       }
-      if (!response.ok && payload.errorCode === "FREE_QUOTA_EXCEEDED") {
+      if (!response.ok && (payload.code || payload.errorCode) === "FREE_QUOTA_EXCEEDED") {
         setFreeQuotaRetryAfterText(payload.retryAfterText || "an unknown time; try again later");
+        setAcademisErrorDetails({
+          ...(payload.code || payload.errorCode ? { code: payload.code || payload.errorCode } : {}),
+          ...(payload.requestId ? { requestId: payload.requestId } : {}),
+          ...(payload.provider ? { provider: payload.provider } : {}),
+          ...(payload.model ? { model: payload.model } : {}),
+          ...(typeof payload.upstreamStatus === "number" ? { upstreamStatus: payload.upstreamStatus } : {}),
+        });
         setAcademisError(null);
         return;
       }
@@ -1826,7 +1853,17 @@ export function SubmissionEvaluator({
           : payload.evaluation_status === "fallback"
             ? "Fallback · not a verified result"
             : null;
-        throw new Error(stateLabel ? `${stateLabel}: ${payload.error || "Academis could not complete the grading request."}` : payload.error || "Academis could not complete the grading request.");
+        setAcademisErrorDetails({
+          ...(payload.code || payload.errorCode ? { code: payload.code || payload.errorCode } : {}),
+          ...(payload.requestId ? { requestId: payload.requestId } : {}),
+          ...(payload.provider ? { provider: payload.provider } : {}),
+          ...(payload.model ? { model: payload.model } : {}),
+          ...(typeof payload.upstreamStatus === "number" ? { upstreamStatus: payload.upstreamStatus } : {}),
+        });
+        setAcademisError(stateLabel
+          ? `${stateLabel}: ${payload.error || "Academis could not complete the grading request."}`
+          : payload.error || "Academis could not complete the grading request.");
+        return;
       }
       if (!isAcademisInsight(payload.insight)) {
         throw new Error("Academis returned an incomplete grading result.");
@@ -1848,6 +1885,7 @@ export function SubmissionEvaluator({
         ? getAcademisPublishedEditorDraft(completedResult.report.published_content)
         : { format: "text", content: payload.insight.student_summary });
     } catch (error) {
+      setAcademisErrorDetails(null);
       setAcademisError(error instanceof Error ? error.message : "Academis could not complete the grading request.");
     } finally {
       setIsAcademisLoading(false);
@@ -2991,6 +3029,13 @@ export function SubmissionEvaluator({
             <p className="mt-1 text-[10px] leading-relaxed text-stone-400">
               Google AI Studio can be retried in {freeQuotaRetryAfterText}. No paid request was made.
             </p>
+            {academisErrorDetails && <dl className="mt-2 grid gap-x-3 gap-y-1 border-t border-amber-500/20 pt-2 text-[10px] text-stone-400 sm:grid-cols-[auto_1fr]">
+              {academisErrorDetails.code && <><dt>Code</dt><dd className="font-mono">{academisErrorDetails.code}</dd></>}
+              {academisErrorDetails.requestId && <><dt>Request ID</dt><dd className="break-all font-mono">{academisErrorDetails.requestId}</dd></>}
+              {academisErrorDetails.provider && <><dt>Provider</dt><dd>{academisErrorDetails.provider}</dd></>}
+              {academisErrorDetails.model && <><dt>Model</dt><dd>{academisErrorDetails.model}</dd></>}
+              {typeof academisErrorDetails.upstreamStatus === "number" && <><dt>Upstream status</dt><dd>{academisErrorDetails.upstreamStatus}</dd></>}
+            </dl>}
             <button
               type="button"
               onClick={retryWithPaidGemini}
@@ -3521,6 +3566,13 @@ export function SubmissionEvaluator({
 
           {!isAcademisLoading && academisError && <div role="alert" className="rounded-lg border border-red-500/30 bg-red-950/30 p-4 text-sm text-red-200">
             {academisError}
+            {academisErrorDetails && <dl className="mt-3 grid gap-x-3 gap-y-1 border-t border-red-500/20 pt-3 text-xs text-red-200/80 sm:grid-cols-[auto_1fr]">
+              {academisErrorDetails.code && <><dt>Code</dt><dd className="font-mono">{academisErrorDetails.code}</dd></>}
+              {academisErrorDetails.requestId && <><dt>Request ID</dt><dd className="break-all font-mono">{academisErrorDetails.requestId}</dd></>}
+              {academisErrorDetails.provider && <><dt>Provider</dt><dd>{academisErrorDetails.provider}</dd></>}
+              {academisErrorDetails.model && <><dt>Model</dt><dd>{academisErrorDetails.model}</dd></>}
+              {typeof academisErrorDetails.upstreamStatus === "number" && <><dt>Upstream status</dt><dd>{academisErrorDetails.upstreamStatus}</dd></>}
+            </dl>}
           </div>}
 
           {!isAcademisLoading && academisInsight && <>
