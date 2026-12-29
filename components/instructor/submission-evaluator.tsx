@@ -834,7 +834,7 @@ export function SubmissionEvaluator({
   const [voiceUploadError, setVoiceUploadError] = useState<string | null>(null);
   const [submissionId, setSubmissionId] = useState<string | null>(null);
   const [submissionLoadState, setSubmissionLoadState] = useState<
-    "idle" | "loading" | "loaded" | "missing"
+    "idle" | "loading" | "loaded" | "missing" | "error"
   >(usePostgres ? "idle" : "loaded");
   const submissionLoadRequestRef = useRef(0);
   const stageHydrationKeyRef = useRef(getStageHydrationKey(pendingSubmissionId || submissionId, activeStageId));
@@ -1055,7 +1055,7 @@ export function SubmissionEvaluator({
     } catch (error) {
       if (!isCurrent()) return false;
       setSubmissionId(null);
-      setSubmissionLoadState("missing");
+      setSubmissionLoadState("error");
       const message = error instanceof Error ? error.message : "Unable to load this submission.";
       setSubmitError(message);
       console.error("Instructor evaluation submission mapping/fetch failed.", {
@@ -1215,13 +1215,32 @@ export function SubmissionEvaluator({
       || !(task.prompt?.trim() || task.promptText?.trim() || task.title?.trim())
     ))
   ));
+  const hasValidActiveStageTaskData = Boolean(activeStage?.tasks.some((task) => (
+    Boolean(task.id.trim())
+    && (!task.stageId || task.stageId === activeStage.id)
+    && Boolean(
+      task.prompt?.trim()
+      || task.promptText?.trim()
+      || task.title?.trim()
+      || task.studentAnswer?.trim()
+      || task.studentTranscript?.trim()
+      || task.audioUrls?.some((url) => url.trim()),
+    )
+  )));
   const activeStageHydrationKey = getStageHydrationKey(pendingSubmissionId || submissionId, activeStageId);
+  const hasActiveStageHydrationFailure = (
+    (usePostgres && submissionLoadState === "error")
+    || (stageHydrationState?.key === activeStageHydrationKey
+      && (stageHydrationState.status === "error" || stageHydrationState.status === "loading"))
+  );
   const stageHydrationFailed = activeStageId !== reportStageId && (
-    !activeStage
-    || hasInvalidActiveStageTasks
-    || (usePostgres && submissionLoadState === "missing")
-    || stageHydrationState?.key === activeStageHydrationKey
-      && (stageHydrationState.status === "error" || stageHydrationState.status === "loading")
+    activeStageId === "writing"
+      ? !hasValidActiveStageTaskData && hasActiveStageHydrationFailure
+      : !activeStage
+        || hasInvalidActiveStageTasks
+        || (usePostgres && (submissionLoadState === "missing" || submissionLoadState === "error"))
+        || stageHydrationState?.key === activeStageHydrationKey
+          && (stageHydrationState.status === "error" || stageHydrationState.status === "loading")
   );
   const isRetryingActiveStage = stageHydrationState?.key === activeStageHydrationKey
     && stageHydrationState.status === "loading";
@@ -2843,7 +2862,7 @@ export function SubmissionEvaluator({
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-300">Stage Summary / Diagnostic Overview</p>
             <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-stone-200">{activeStageSummary}</p>
           </section>}
-        </div> : <div className="min-w-0 space-y-5">{stageStepper}{stageHeading}{stageHydrationErrorCard}</div>}
+        </div> : <div className="min-w-0 space-y-5">{stageStepper}{stageHeading}{stageHydrationFailed && stageHydrationErrorCard}</div>}
 
         {feedbackError && <p role="alert" className="rounded-lg border border-red-700 bg-red-900/30 p-3 text-xs text-red-200">{feedbackError}</p>}
         {draftStatus && <p role="status" className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-300">{draftStatus}</p>}
