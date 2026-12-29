@@ -1226,8 +1226,7 @@ export function SubmissionEvaluator({
     : activeStage?.tasks.find((task) => task.id === activeTaskId);
   const activeStageTaskIds = activeStage?.tasks.map((task) => task.id) || [];
   const hasInvalidActiveStageTasks = Boolean(activeStage && (
-    activeStage.tasks.length === 0
-    || activeStageTaskIds.some((taskId) => !taskId.trim())
+    activeStageTaskIds.some((taskId) => !taskId.trim())
     || new Set(activeStageTaskIds).size !== activeStageTaskIds.length
     || activeStage.tasks.some((task) => (
       (task.stageId && task.stageId !== activeStage.id)

@@ -575,6 +575,25 @@ export function buildCanonicalTasksFromLessonV2(
   return mappedLessonTasks.length ? mappedLessonTasks : mapExplicitTasks(lesson, false, options);
 }
 
+export function groupCanonicalTasksByStage(
+  tasks: readonly EvaluatableTaskContract[],
+): Array<{ id: string; title: string; tasks: EvaluatableTaskContract[] }> {
+  const stages = new Map<string, { id: string; title: string; tasks: EvaluatableTaskContract[] }>(
+    STAGE_ORDER.map((id) => [id, { id, title: STAGE_TITLES[id], tasks: [] }]),
+  );
+  for (const task of tasks) {
+    let stage = stages.get(task.stageId);
+    if (!stage) {
+      stage = { id: task.stageId, title: task.stageTitle || task.stageId, tasks: [] };
+      stages.set(task.stageId, stage);
+    } else if (task.stageTitle && stage.tasks.length === 0) {
+      stage.title = task.stageTitle;
+    }
+    stage.tasks.push(task);
+  }
+  return [...stages.values()];
+}
+
 function normalizePairs(value: unknown): CanonicalTaskResponse["pairs"] {
   if (typeof value === "string") {
     try {

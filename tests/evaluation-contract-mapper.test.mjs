@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildCanonicalTasksFromLessonV2,
+  groupCanonicalTasksByStage,
   resolveCanonicalResponse,
 } from "../lib/evaluation-contract-mapper.ts";
 import { formatMatchingAnswer, formatMatchingSelections } from "../lib/quiz-matching.ts";
@@ -47,6 +48,25 @@ test("resolves student quiz selections by question ID when the v2 task uses its 
     })?.text,
     "B",
   );
+});
+
+test("keeps taskless canonical stages in stable stage order", () => {
+  const tasks = buildCanonicalTasksFromLessonV2({
+    contractVersion: 2,
+    content: {
+      lesson: { questions: [question("lesson-q1")] },
+      reading: { questions: [question("reading-q1")] },
+      writing: { blocks: [{ id: "writing-task", type: "writing", prompt: "Write." }] },
+    },
+  });
+
+  const stages = groupCanonicalTasksByStage(tasks);
+  assert.deepEqual(
+    stages.map(({ id }) => id),
+    ["warm_up", "lesson", "listening", "reading", "writing", "speaking"],
+  );
+  assert.deepEqual(stages.find(({ id }) => id === "listening")?.tasks, []);
+  assert.equal(stages.find(({ id }) => id === "reading")?.tasks[0]?.taskId, "reading-q1");
 });
 
 test("resolves stage-scoped answers while rejecting ambiguous flat IDs across stages", () => {

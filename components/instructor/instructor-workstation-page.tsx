@@ -12,6 +12,7 @@ import { SubmissionEvaluator, FeedbackPayload } from "@/components/instructor/su
 import { getSubmissionById, updateSubmission } from "@/lib/evaluations";
 import {
   buildCanonicalTasksFromLessonV2,
+  groupCanonicalTasksByStage,
   isContractV2Module,
   resolveCanonicalResponse,
 } from "@/lib/evaluation-contract-mapper";
@@ -5421,7 +5422,12 @@ export default function InstructorWorkstationPage({
     const rawAnswers = canonicalSubmissionAnswers?.submissionId === reviewSubmissionId
       ? canonicalSubmissionAnswers.answers
       : undefined;
-    const stagesById = new Map<string, UnifiedReportStage>();
+    const stagesById = new Map<string, UnifiedReportStage>(
+      groupCanonicalTasksByStage(canonicalTasks).map((stage) => [
+        stage.id,
+        { id: stage.id, title: stage.title, tasks: [] },
+      ]),
+    );
     for (const task of canonicalTasks) {
       let stage = stagesById.get(task.stageId);
       if (!stage) {
