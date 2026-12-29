@@ -30,6 +30,12 @@ export interface CanonicalTaskMapperOptions {
   shortAnswerEvaluationMode?: CanonicalEvaluationMode;
 }
 
+export interface CanonicalResponseLookupOptions {
+  stageId?: string;
+  submissionKeys?: readonly string[];
+  tasks?: readonly Pick<EvaluatableTaskContract, "taskId" | "stageId" | "submissionKeys">[];
+}
+
 function isRecord(value: unknown): value is DataRecord {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -228,6 +234,21 @@ function promptText(source: DataRecord): string {
   return candidates.map(text).find(Boolean) || "";
 }
 
+function taskSubmissionKeys(source: DataRecord, taskId: string, additionalKeys: readonly unknown[] = []): string[] {
+  return [...new Set([
+    taskId,
+    source.id,
+    source.questionId,
+    source.question_id,
+    source.blockId,
+    source.block_id,
+    source.quizBlockId,
+    source.quiz_block_id,
+    ...(Array.isArray(source.submissionKeys) ? source.submissionKeys : []),
+    ...additionalKeys,
+  ].map(text).filter((key): key is string => Boolean(key)))];
+}
+
 function makeTask(
   source: DataRecord,
   taskId: string,
@@ -239,6 +260,7 @@ function makeTask(
   prompt = promptText(source),
   title = text(source.title),
   extraInstructions?: unknown,
+  additionalSubmissionKeys: readonly unknown[] = [],
 ): EvaluatableTaskContract {
   const task: EvaluatableTaskContract = {
     contractVersion: 2,
@@ -251,6 +273,8 @@ function makeTask(
     title: title || prompt || `${stageTitle} task ${orderIndex + 1}`,
     promptText: prompt,
   };
+  const submissionKeys = taskSubmissionKeys(source, taskId, additionalSubmissionKeys);
+  if (submissionKeys.length > 1) task.submissionKeys = submissionKeys.filter((key) => key !== taskId);
   const instructions = normalizeInstructions(source.instructions, source.guidance, extraInstructions);
   const modelAnswer = normalizeModelAnswer(
     source.modelAnswer,
@@ -303,6 +327,7 @@ function questionTask(
   options: CanonicalTaskMapperOptions,
   defaultType?: CanonicalTaskType,
   fallbackTitle?: string,
+  additionalSubmissionKeys: readonly unknown[] = [],
 ): EvaluatableTaskContract | undefined {
   const taskId = text(question.taskId ?? question.id);
   const taskType = normalizeTaskType(question.taskType ?? question.type ?? question.question_type) || defaultType;
@@ -317,6 +342,8 @@ function questionTask(
     options,
     promptText(question),
     text(question.title) || fallbackTitle,
+    undefined,
+    additionalSubmissionKeys,
   );
 }
 
@@ -332,7 +359,7 @@ function mapBlock(
   if (type === "quiz" && Array.isArray(block.questions)) {
     return block.questions.flatMap((question, index) => {
       if (!isRecord(question)) return [];
-      const task = questionTask(question, stageId, stageTitle, orderIndex + index, options, undefined, text(block.title));
+      const task = questionTask(question, stageId, stageTitle, orderIndex + index, options, undefined, text(block.title), [block.id]);
       return task ? [task] : [];
     });
   }
@@ -535,22 +562,151 @@ function normalizePairs(value: unknown): CanonicalTaskResponse["pairs"] {
 export function resolveCanonicalResponse(
   submissionsAnswers: unknown,
   taskId: string,
+  options: CanonicalResponseLookupOptions = {},
 ): CanonicalTaskResponse | undefined {
-  if (!isRecord(submissionsAnswers) || !isRecord(submissionsAnswers.taskResponses)) return undefined;
-  const taskResponses = submissionsAnswers.taskResponses;
-  if (!Object.prototype.hasOwnProperty.call(taskResponses, taskId)) return undefined;
-  const value = taskResponses[taskId];
-  if (typeof value === "string") return { taskId, text: value };
-  if (!isRecord(value)) return undefined;
+  if (!isRecord(submissionsAnswers)) return undefined;
+  const stageId = canonicalStageId(options.stageId);
+  const submissionKeys = [...new Set([taskId, ...(options.submissionKeys || [])].map(text).filter((key): key is string => Boolean(key)))];
+  const roots = [
+    submissionsAnswers,
+    ...(isRecord(submissionsAnswers.answers) ? [submissionsAnswers.answers] : []),
+  ];
+  const canonicalResponseMapNames = ["taskResponses", "task_responses"];
+  const legacyResponseMapNames = [
+    "stageResponses",
+    "stage_responses",
+    "answersByTask",
+    "answers_by_task",
+    "responses",
+    "quizSelections",
+    "quiz_selections",
+    "blockResponses",
+    "block_responses",
+  ];
 
-  const response: CanonicalTaskResponse = { taskId };
-  if (typeof value.text === "string") response.text = value.text;
-  if (typeof value.selectedOption === "string") response.selectedOption = value.selectedOption;
-  const pairs = normalizePairs(value.pairs);
-  if (pairs) response.pairs = pairs;
-  if (Array.isArray(value.blanks)) response.blanks = value.blanks.filter((blank): blank is string => typeof blank === "string");
-  const audioUrls = normalizeAudioUrls(value.audioUrls);
-  if (audioUrls.length) response.audioUrls = audioUrls;
-  if (typeof value.transcript === "string") response.transcript = value.transcript;
-  return response;
+  const keyIsUnambiguous = (key: string, scopedStageId?: string) => {
+    if (!options.tasks) return true;
+    let matches = 0;
+    for (const task of options.tasks) {
+      if (scopedStageId && canonicalStageId(task.stageId) !== scopedStageId) continue;
+      const taskKeys = new Set([task.taskId, ...(task.submissionKeys || [])]);
+      if (taskKeys.has(key)) matches += 1;
+    }
+    return matches === 1;
+  };
+  const matchesStage = (value: unknown) => {
+    if (!stageId || !isRecord(value)) return true;
+    const declaredStage = canonicalStageId(value.stageId ?? value.stage_id ?? value.stage ?? value.step);
+    return !declaredStage || declaredStage === stageId;
+  };
+  const responseFromValue = (value: unknown): CanonicalTaskResponse | undefined => {
+    if (!matchesStage(value)) return undefined;
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      return { taskId, text: String(value) };
+    }
+    if (Array.isArray(value)) {
+      const answer = answerText(value);
+      return answer === undefined ? undefined : { taskId, text: answer };
+    }
+    if (!isRecord(value)) return undefined;
+
+    const response: CanonicalTaskResponse = { taskId };
+    const answer = answerText(value.text ?? value.answer ?? value.response ?? value.value
+      ?? value.studentAnswer ?? value.student_answer);
+    if (answer !== undefined) response.text = answer;
+    const selectedOption = text(value.selectedOption ?? value.selected_option);
+    if (selectedOption) response.selectedOption = selectedOption;
+    const pairs = normalizePairs(value.pairs ?? value.matchingPairs ?? value.matching_pairs);
+    if (pairs) response.pairs = pairs;
+    const blanks = value.blanks ?? value.blankAnswers ?? value.blank_answers;
+    if (Array.isArray(blanks)) response.blanks = blanks.filter((blank): blank is string => typeof blank === "string");
+    const audioUrls = normalizeAudioUrls(value.audioUrls ?? value.audio_urls);
+    if (audioUrls.length) response.audioUrls = audioUrls;
+    const transcript = text(value.transcript ?? value.studentTranscript ?? value.student_transcript);
+    if (transcript) response.transcript = transcript;
+    return Object.keys(response).length > 1 ? response : undefined;
+  };
+  const nestedStageValues = (map: DataRecord, responseMapNames: readonly string[]): unknown[] => {
+    if (!stageId) return [];
+    const values: unknown[] = [];
+    for (const [rawStageId, stageValue] of Object.entries(map)) {
+      if (canonicalStageId(rawStageId) !== stageId || !isRecord(stageValue)) continue;
+      values.push(stageValue);
+      for (const nestedName of responseMapNames) {
+        if (isRecord(stageValue[nestedName])) values.push(stageValue[nestedName]);
+      }
+    }
+    return values;
+  };
+  const stageKeyAliases = (() => {
+    if (!stageId) return [];
+    const stageIndex = STAGE_ORDER.indexOf(stageId as (typeof STAGE_ORDER)[number]);
+    const title = STAGE_TITLES[stageId];
+    return [...new Set([
+      stageId,
+      stageId.replace(/_/g, ""),
+      title?.toLowerCase().replace(/[\s-]+/g, "_"),
+      stageIndex >= 0 ? `stage_${stageIndex + 1}` : undefined,
+      stageIndex >= 0 ? `step_${stageIndex}` : undefined,
+    ].filter((key): key is string => Boolean(key)))];
+  })();
+  const lookupInMap = (
+    map: DataRecord,
+    responseMapNames: readonly string[],
+    scopedOnly: boolean,
+  ): CanonicalTaskResponse | undefined => {
+    for (const bucket of nestedStageValues(map, responseMapNames)) {
+      if (!isRecord(bucket)) continue;
+      for (const key of submissionKeys) {
+        if (!keyIsUnambiguous(key, stageId)) continue;
+        if (Object.prototype.hasOwnProperty.call(bucket, key)) {
+          const response = responseFromValue(bucket[key]);
+          if (response) return response;
+        }
+      }
+    }
+    for (const stageAlias of stageKeyAliases) {
+      for (const key of submissionKeys) {
+        for (const separator of [":", "|", "/", "."]) {
+          const scopedKey = `${stageAlias}${separator}${key}`;
+          if (!keyIsUnambiguous(key, stageId)) continue;
+          if (!Object.prototype.hasOwnProperty.call(map, scopedKey)) continue;
+          const response = responseFromValue(map[scopedKey]);
+          if (response) return response;
+        }
+      }
+    }
+    if (scopedOnly) return undefined;
+    for (const key of submissionKeys) {
+      if (!Object.prototype.hasOwnProperty.call(map, key)) continue;
+      const value = map[key];
+      const declaredStage = isRecord(value)
+        ? canonicalStageId(value.stageId ?? value.stage_id ?? value.stage ?? value.step)
+        : undefined;
+      if (!keyIsUnambiguous(key) && (!stageId || declaredStage !== stageId)) continue;
+      const response = responseFromValue(value);
+      if (response) return response;
+    }
+    return undefined;
+  };
+
+  const rootsWithMaps = roots.map((root) => ({
+    canonicalMaps: canonicalResponseMapNames.map((name) => root[name]).filter(isRecord),
+    legacyMaps: legacyResponseMapNames.map((name) => root[name]).filter(isRecord),
+  }));
+  for (const { canonicalMaps } of rootsWithMaps) {
+    for (const map of canonicalMaps) {
+      const response = lookupInMap(map, canonicalResponseMapNames, true)
+        || lookupInMap(map, canonicalResponseMapNames, false);
+      if (response) return response;
+    }
+  }
+  for (const { legacyMaps } of rootsWithMaps) {
+    for (const map of legacyMaps) {
+      const response = lookupInMap(map, legacyResponseMapNames, true)
+        || lookupInMap(map, legacyResponseMapNames, false);
+      if (response) return response;
+    }
+  }
+  return undefined;
 }

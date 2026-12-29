@@ -19,6 +19,7 @@ export interface EvaluatableTaskContract {
   evaluationMode: CanonicalEvaluationMode;
   title: string;
   promptText: string;
+  submissionKeys?: string[];
   instructions?: string;
   modelAnswer?: string | null;
   referenceTranscript?: string | null;

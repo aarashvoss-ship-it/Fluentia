@@ -5423,7 +5423,11 @@ export default function InstructorWorkstationPage({
         stage = { id: task.stageId, title: task.stageTitle, tasks: [] };
         stagesById.set(task.stageId, stage);
       }
-      const response = resolveCanonicalResponse(rawAnswers, task.taskId);
+      const response = resolveCanonicalResponse(rawAnswers, task.taskId, {
+        stageId: task.stageId,
+        submissionKeys: task.submissionKeys,
+        tasks: canonicalTasks,
+      });
       const reportTask: UnifiedReportStage["tasks"][number] = {
         id: task.taskId,
         taskId: task.taskId,
