@@ -20,6 +20,10 @@ export interface EvaluatableTaskContract {
   title: string;
   promptText: string;
   submissionKeys?: string[];
+  matchingPairs?: Array<{
+    left: string;
+    right: string;
+  }>;
   instructions?: string;
   modelAnswer?: string | null;
   referenceTranscript?: string | null;

@@ -765,13 +765,18 @@ type DashboardActivity = {
 
 type InstructorReviewStage = UnifiedReportStage & { id: InstructorReviewStageId };
 
-function canonicalResponseText(response: CanonicalTaskResponse | undefined) {
+function canonicalResponseText(
+  response: CanonicalTaskResponse | undefined,
+  matchingPairs?: readonly { left: string; right: string }[],
+) {
   const text = response?.text?.trim();
-  if (text) return response?.text || "";
+  if (text) return matchingPairs?.length
+    ? formatMatchingAnswer(response?.text || "", matchingPairs)
+    : response?.text || "";
   const selectedOption = response?.selectedOption?.trim();
   if (selectedOption) return response?.selectedOption || "";
   if (response?.pairs?.length) {
-    return response.pairs.map(({ left, right }) => `${left}: ${right}`).join("\n");
+    return response.pairs.map(({ left, right }) => `${left} -> ${right}`).join("\n");
   }
   if (response?.blanks?.length) {
     return response.blanks.map((blank, index) => `Blank ${index + 1}: ${blank}`).join("\n");
@@ -5429,7 +5434,10 @@ export default function InstructorWorkstationPage({
         submissionKeys: task.submissionKeys,
         tasks: canonicalTasks,
       });
-      const studentAnswer = canonicalResponseText(response);
+      const studentAnswer = canonicalResponseText(response, task.matchingPairs);
+      const modelAnswer = task.matchingPairs?.length
+        ? formatMatchingSelections(task.matchingPairs.map((pair) => pair.right), task.matchingPairs)
+        : task.modelAnswer;
       const reportTask: UnifiedReportStage["tasks"][number] = {
         id: task.taskId,
         taskId: task.taskId,
@@ -5447,10 +5455,10 @@ export default function InstructorWorkstationPage({
         studentAnswer,
         studentTranscript: response?.transcript,
         audioUrls: response?.audioUrls,
-        modelAnswer: task.modelAnswer,
+        modelAnswer,
         evaluationMode: task.evaluationMode,
         autoCheck: ["mcq", "true_false_ng", "matching", "cloze"].includes(task.taskType)
-          && Boolean(task.modelAnswer?.trim()),
+          && Boolean(modelAnswer?.trim()),
         submissionKeys: [task.taskId],
       };
       stage.tasks.push(reportTask);

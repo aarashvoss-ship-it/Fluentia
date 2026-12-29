@@ -196,8 +196,17 @@ export function normalizeAudioUrls(value: unknown): string[] {
   const urls = candidates.flatMap((candidate) => {
     if (typeof candidate === "string") return [candidate.trim()];
     if (!isRecord(candidate)) return [];
-    const url = candidate.url ?? candidate.audioUrl ?? candidate.audio_url;
-    return typeof url === "string" ? [url.trim()] : [];
+    const url = candidate.url
+      ?? candidate.audioUrl
+      ?? candidate.audio_url
+      ?? candidate.recordingUrl
+      ?? candidate.recording_url
+      ?? candidate.upload_url
+      ?? candidate.src
+      ?? candidate.blob;
+    if (typeof url === "string") return [url.trim()];
+    if (isRecord(url)) return normalizeAudioUrls(url);
+    return [];
   });
   return [...new Set(urls.filter(Boolean))];
 }
@@ -274,7 +283,10 @@ function makeTask(
     title: title || prompt || `${stageTitle} task ${orderIndex + 1}`,
     promptText: prompt,
   };
-  const submissionKeys = taskSubmissionKeys(source, taskId, additionalSubmissionKeys);
+  const submissionKeys = taskSubmissionKeys(source, taskId, [
+    ...(stageId === "speaking" && taskType === "speaking_voice" ? ["speaking"] : []),
+    ...additionalSubmissionKeys,
+  ]);
   if (submissionKeys.length > 1) task.submissionKeys = submissionKeys.filter((key) => key !== taskId);
   const instructions = normalizeInstructions(source.instructions, source.guidance, extraInstructions);
   const modelAnswer = normalizeModelAnswer(
@@ -286,6 +298,10 @@ function makeTask(
     source.answer,
     source.answers,
   );
+  const matchingPairs = taskType === "matching"
+    ? normalizePairs(source.pairs ?? source.matchingPairs ?? source.matching_pairs ?? modelAnswer)
+    : undefined;
+  if (matchingPairs) task.matchingPairs = matchingPairs;
   const referenceTranscript = normalizeReferenceTranscript(
     source.referenceTranscript,
     source.reference_transcript,
@@ -331,7 +347,8 @@ function questionTask(
   additionalSubmissionKeys: readonly unknown[] = [],
 ): EvaluatableTaskContract | undefined {
   const taskId = text(question.taskId ?? question.id);
-  const taskType = normalizeTaskType(question.taskType ?? question.type ?? question.question_type) || defaultType;
+  const taskType = normalizeTaskType(question.taskType ?? question.type ?? question.question_type)
+    || (normalizePairs(question.pairs ?? question.matchingPairs ?? question.matching_pairs) ? "matching" : defaultType);
   if (!taskId || !taskType || question.enabled === false || question.is_active === false) return undefined;
   return makeTask(
     question,
@@ -374,7 +391,14 @@ function mapBlock(
     return [makeTask(block, taskId, stageId, stageTitle, "cloze", orderIndex, options)];
   }
   if (type === "question") {
-    const task = questionTask(block, stageId, stageTitle, orderIndex, options, "mcq");
+    const defaultType = normalizePairs(block.pairs ?? block.matchingPairs ?? block.matching_pairs)
+      ? "matching"
+      : block.question_type === "open_ended"
+      || !Array.isArray(block.options)
+      || block.options.length === 0
+      ? "short_answer"
+      : "mcq";
+    const task = questionTask(block, stageId, stageTitle, orderIndex, options, defaultType);
     return task ? [task] : [];
   }
   if (stageId === "speaking" && (type === "audio" || type === "text") && isVoiceResponseBlock(block)) {
@@ -527,7 +551,9 @@ function mapMarkedLesson(lesson: DataRecord, options: CanonicalTaskMapperOptions
         : [];
     for (const question of questions) {
       if (!isRecord(question)) continue;
-      const defaultType = Array.isArray(question.options) ? "mcq" : "short_answer";
+      const defaultType = normalizePairs(question.pairs ?? question.matchingPairs ?? question.matching_pairs)
+        ? "matching"
+        : Array.isArray(question.options) && question.options.length > 0 ? "mcq" : "short_answer";
       const task = questionTask(question, stage.id, stage.title, tasks.length, options, defaultType);
       if (task) tasks.push(task);
     }
@@ -550,11 +576,33 @@ export function buildCanonicalTasksFromLessonV2(
 }
 
 function normalizePairs(value: unknown): CanonicalTaskResponse["pairs"] {
+  if (typeof value === "string") {
+    try {
+      return normalizePairs(JSON.parse(value) as unknown);
+    } catch {
+      return undefined;
+    }
+  }
+  if (isRecord(value)) {
+    const directLeft = text(value.left ?? value.key);
+    const directRight = text(value.right ?? value.value ?? value.answer);
+    if (directLeft && directRight) return [{ left: directLeft, right: directRight }];
+    const nestedPairs = value.pairs ?? value.matchingPairs ?? value.matching_pairs;
+    if (nestedPairs !== undefined) return normalizePairs(nestedPairs);
+    const entries = Object.entries(value).filter(([key]) =>
+      !["stageId", "stage_id", "stage", "step", "taskId", "task_id"].includes(key),
+    );
+    const pairs = entries.flatMap(([left, right]) => {
+      const normalizedRight = text(right);
+      return normalizedRight ? [{ left, right: normalizedRight }] : [];
+    });
+    return pairs.length ? pairs : undefined;
+  }
   if (!Array.isArray(value)) return undefined;
   const pairs = value.flatMap((item) => {
     if (!isRecord(item)) return [];
-    const left = text(item.left);
-    const right = text(item.right);
+    const left = text(item.left ?? item.key);
+    const right = text(item.right ?? item.value ?? item.answer);
     return left && right ? [{ left, right }] : [];
   });
   return pairs.length ? pairs : undefined;
@@ -596,6 +644,13 @@ export function resolveCanonicalResponse(
     "essays",
     "essay",
     "writing",
+    "audioResponses",
+    "audio_responses",
+    "voiceResponses",
+    "voice_responses",
+    "recordings",
+    "audioUploads",
+    "audio_uploads",
   ];
 
   const keyIsUnambiguous = (key: string, scopedStageId?: string) => {
@@ -616,9 +671,23 @@ export function resolveCanonicalResponse(
   const responseFromValue = (value: unknown): CanonicalTaskResponse | undefined => {
     if (!matchesStage(value)) return undefined;
     if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      if (options.taskType === "speaking_voice"
+        && typeof value === "string"
+        && /^(?:https?:|blob:|data:)/i.test(value.trim())) {
+        return { taskId, audioUrls: normalizeAudioUrls(value) };
+      }
       return { taskId, text: String(value) };
     }
     if (Array.isArray(value)) {
+      if (options.taskType === "matching") {
+        const pairs = normalizePairs(value);
+        if (pairs) return { taskId, pairs };
+        return { taskId, text: JSON.stringify(value) };
+      }
+      if (options.taskType === "speaking_voice") {
+        const audioUrls = normalizeAudioUrls(value);
+        if (audioUrls.length) return { taskId, audioUrls };
+      }
       const answer = answerText(value);
       return answer === undefined ? undefined : { taskId, text: answer };
     }
@@ -634,11 +703,47 @@ export function resolveCanonicalResponse(
     if (pairs) response.pairs = pairs;
     const blanks = value.blanks ?? value.blankAnswers ?? value.blank_answers;
     if (Array.isArray(blanks)) response.blanks = blanks.filter((blank): blank is string => typeof blank === "string");
-    const audioUrls = normalizeAudioUrls(value.audioUrls ?? value.audio_urls);
+    const audioUrls = options.taskType === "speaking_voice"
+      ? normalizeAudioUrls(value.audioUrls ?? value.audio_urls ?? value.audioUrl ?? value.audio_url
+        ?? value.recordingUrl ?? value.recording_url ?? value.recording ?? value.audio
+        ?? value.upload_url ?? value.src ?? value.blob ?? value)
+      : normalizeAudioUrls(value.audioUrls ?? value.audio_urls);
     if (audioUrls.length) response.audioUrls = audioUrls;
     const transcript = text(value.transcript ?? value.studentTranscript ?? value.student_transcript);
     if (transcript) response.transcript = transcript;
+    if (options.taskType === "matching" && Object.keys(response).length === 1) {
+      const matchPayload = Object.fromEntries(Object.entries(value).filter(([key]) =>
+        !["stageId", "stage_id", "stage", "step", "taskId", "task_id"].includes(key),
+      ));
+      if (Object.keys(matchPayload).length) response.text = JSON.stringify(matchPayload);
+    }
     return Object.keys(response).length > 1 ? response : undefined;
+  };
+  const responseFromRecords = (value: unknown): CanonicalTaskResponse | undefined => {
+    if (!Array.isArray(value)) return undefined;
+    for (const record of value) {
+      if (!isRecord(record)) continue;
+      const responseKey = [
+        record.taskId,
+        record.task_id,
+        record.questionId,
+        record.question_id,
+        record.blockId,
+        record.block_id,
+        record.responseId,
+        record.response_id,
+        record.recordingId,
+        record.recording_id,
+        record.id,
+      ].find((candidate): candidate is string => typeof candidate === "string" && submissionKeys.includes(candidate));
+      if (!responseKey) continue;
+      const recordStage = canonicalStageId(record.stageId ?? record.stage_id ?? record.stage ?? record.step);
+      if (stageId && recordStage && recordStage !== stageId) continue;
+      if (!keyIsUnambiguous(responseKey, recordStage === stageId ? stageId : undefined)) continue;
+      const response = responseFromValue(record);
+      if (response) return response;
+    }
+    return undefined;
   };
   const nestedStageValues = (map: DataRecord, responseMapNames: readonly string[]): unknown[] => {
     if (!stageId) return [];
@@ -706,20 +811,30 @@ export function resolveCanonicalResponse(
 
   const rootsWithMaps = roots.map((root) => ({
     canonicalMaps: canonicalResponseMapNames.map((name) => root[name]).filter(isRecord),
+    canonicalRecords: canonicalResponseMapNames.map((name) => root[name]).filter(Array.isArray),
     legacyMaps: legacyResponseMapNames.map((name) => root[name]).filter(isRecord),
+    legacyRecords: legacyResponseMapNames.map((name) => root[name]).filter(Array.isArray),
     root,
   }));
-  for (const { canonicalMaps } of rootsWithMaps) {
+  for (const { canonicalMaps, canonicalRecords } of rootsWithMaps) {
     for (const map of canonicalMaps) {
       const response = lookupInMap(map, canonicalResponseMapNames, true)
         || lookupInMap(map, canonicalResponseMapNames, false);
       if (response) return response;
     }
+    for (const records of canonicalRecords) {
+      const response = responseFromRecords(records);
+      if (response) return response;
+    }
   }
-  for (const { legacyMaps, root } of rootsWithMaps) {
+  for (const { legacyMaps, legacyRecords, root } of rootsWithMaps) {
     for (const map of legacyMaps) {
       const response = lookupInMap(map, legacyResponseMapNames, true)
         || lookupInMap(map, legacyResponseMapNames, false);
+      if (response) return response;
+    }
+    for (const records of legacyRecords) {
+      const response = responseFromRecords(records);
       if (response) return response;
     }
     const directResponse = lookupInMap(root, [...canonicalResponseMapNames, ...legacyResponseMapNames], false);
@@ -753,6 +868,35 @@ export function resolveCanonicalResponse(
         root.writing,
       ].find((value) => (typeof value === "string" && value.trim().length > 0) || isRecord(value));
       const response = responseFromValue(dedicatedValue);
+      if (response) return response;
+    }
+  }
+  const speakingTaskCount = options.tasks?.filter((task) => task.taskType === "speaking_voice").length;
+  const mayUseDedicatedAudioValue = options.taskType === "speaking_voice"
+    && (speakingTaskCount === undefined || speakingTaskCount === 1);
+  if (mayUseDedicatedAudioValue) {
+    for (const root of roots) {
+      const dedicatedValue = [
+        root.speakingAudioUrl,
+        root.speaking_audio_url,
+        root.audioResponses,
+        root.audio_responses,
+        root.voiceResponses,
+        root.voice_responses,
+        root.recordings,
+        root.audioResponse,
+        root.audio_response,
+        root.voiceResponse,
+        root.voice_response,
+        root.audioUrl,
+        root.audio_url,
+        root.recordingUrl,
+        root.recording_url,
+        root.recording,
+      ].find((value) => typeof value === "string"
+        ? /^(?:https?:|blob:|data:)/i.test(value.trim())
+        : Array.isArray(value) || isRecord(value));
+      const response = responseFromValue(dedicatedValue) || responseFromRecords(dedicatedValue);
       if (response) return response;
     }
   }
