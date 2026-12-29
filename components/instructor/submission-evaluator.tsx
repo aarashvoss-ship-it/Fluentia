@@ -2468,7 +2468,7 @@ export function SubmissionEvaluator({
             </div>
             <textarea value={evaluation?.studyHubPrescription || ""} onChange={(event) => updateEvaluation({ studyHubPrescription: event.target.value })} rows={2} placeholder="Recommended study resource or topic..." className="w-full resize-y rounded-md border border-border bg-background p-3 text-xs text-stone-200 outline-none focus:border-amber-500/40" aria-label="Study Hub prescription" />
           </section>
-        </div> : activeStage ?         <div className="min-w-0 space-y-5">
+        </div> : activeStage ?         <div key={`${submissionId}:${activeStage.id}`} className="min-w-0 space-y-5">
           <div className="min-w-0 space-y-5">
             {stageStepper}
             {stageHeading}
@@ -2533,7 +2533,7 @@ export function SubmissionEvaluator({
                 : "";
               const taskReport = academisResultsByTask[taskReportCacheKey];
               return <article
-                key={getTaskCardKey(activeStage.id, task.id)}
+                key={`${submissionId}:${activeStage.id}:${task.id}:${index}`}
                 ref={(element) => {
                   const key = getTaskCardKey(activeStage.id, task.id);
                   if (element) taskCardElementsRef.current.set(key, element);
