@@ -71,6 +71,7 @@ export interface FeedbackPayload {
   taskOverrideAudit: NonNullable<LessonEvaluation["taskOverrideAudit"]>;
   globalRubricScale: RubricScale;
   reportCardScoreOverrides: Record<string, number>;
+  taskRubricFeedback: NonNullable<LessonEvaluation["taskRubricFeedback"]>;
   taskFeedback: Record<string, string>;
   inlineCorrections: Record<string, string>;
   stageVoiceFeedback: Record<string, string>;
@@ -735,6 +736,7 @@ export function SubmissionEvaluator({
   const taskOverrideAudit = evaluation?.taskOverrideAudit || {};
   const globalRubricScale = evaluation?.globalRubricScale || DEFAULT_RUBRIC_SCALE;
   const reportCardScoreOverrides = evaluation?.reportCardScoreOverrides || {};
+  const taskRubricFeedback = evaluation?.taskRubricFeedback || {};
   const sourceStages = reportCardStages.length || useProvidedReportStages
     ? reportCardStages
     : DEFAULT_REPORT_STAGES;
@@ -1058,6 +1060,7 @@ export function SubmissionEvaluator({
           taskOverrideAudit: feedback.criterion_feedback?.taskOverrideAudit || evaluation?.taskOverrideAudit || {},
           globalRubricScale: feedback.criterion_feedback?.globalRubricScale || evaluation?.globalRubricScale || DEFAULT_RUBRIC_SCALE,
           reportCardScoreOverrides: feedback.criterion_feedback?.reportCardScoreOverrides || evaluation?.reportCardScoreOverrides || {},
+          taskRubricFeedback: feedback.criterion_feedback?.taskRubricFeedback || evaluation?.taskRubricFeedback || {},
           taskFeedback: feedback.criterion_feedback?.taskFeedback || evaluation?.taskFeedback || {},
           inlineCorrections: feedback.criterion_feedback?.inlineCorrections || evaluation?.inlineCorrections || {},
           stageVoiceFeedback: feedback.criterion_feedback?.stageVoiceFeedback || evaluation?.stageVoiceFeedback || {},
@@ -1147,6 +1150,7 @@ export function SubmissionEvaluator({
       taskOverrideAudit,
       globalRubricScale,
       reportCardScoreOverrides,
+      taskRubricFeedback,
       taskFeedback,
       inlineCorrections,
       stageVoiceFeedback,
@@ -1216,6 +1220,18 @@ export function SubmissionEvaluator({
       taskOverrideAudit: markTaskOverrideField(stageId, taskId, "scores"),
     });
     setPendingTaskOverrideIds((current) => ({ ...current, [taskKey]: true }));
+  };
+
+  const updateTaskRubricFeedback = (
+    taskId: string,
+    stageId: string,
+    updater: (current: NonNullable<LessonEvaluation["taskRubricFeedback"]>[string]) => NonNullable<LessonEvaluation["taskRubricFeedback"]>[string],
+  ) => {
+    const taskKey = getEvaluationTaskKey(stageId, taskId);
+    const current = getStageTaskValue(stages, taskRubricFeedback, stageId, taskId) || {};
+    updateEvaluation({
+      taskRubricFeedback: { ...taskRubricFeedback, [taskKey]: updater(current) },
+    });
   };
 
   const totalScore = overallAggregation.totalScore;
@@ -1496,6 +1512,7 @@ export function SubmissionEvaluator({
     taskOverrideAudit,
     globalRubricScale,
     reportCardScoreOverrides,
+    taskRubricFeedback,
     taskFeedback,
     inlineCorrections,
     stageVoiceFeedback,
@@ -1574,6 +1591,7 @@ export function SubmissionEvaluator({
         taskOverrideAudit,
         globalRubricScale,
         reportCardScoreOverrides,
+        taskRubricFeedback,
         taskFeedback,
         inlineCorrections,
         stageVoiceFeedback,
@@ -2524,6 +2542,7 @@ export function SubmissionEvaluator({
               const taskAudit = getStageTaskValue(stages, taskOverrideAudit, activeStage.id, task.id);
               const taskFeedbackText = getStageTaskValue(stages, taskFeedback, activeStage.id, task.id);
               const taskInlineCorrection = getStageTaskValue(stages, inlineCorrections, activeStage.id, task.id);
+              const taskRubricFeedbackForTask = getStageTaskValue(stages, taskRubricFeedback, activeStage.id, task.id);
               const quickScaleId = taskScaleId || effectiveStageRubricScales[activeStage.id];
               const quickScore = taskScore?.quick;
               const hasStudentResponse = Boolean(task.studentAnswer.trim())
@@ -2739,6 +2758,63 @@ export function SubmissionEvaluator({
                         </div>
                       </div>;
                     })}
+                  </div>
+                  <div className="mt-3 space-y-2 border-t border-border pt-3">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-400">Criterion feedback</p>
+                    <label className="grid grid-cols-[72px_minmax(0,1fr)] items-center gap-2">
+                      <span className="text-[10px] text-stone-500">Tier</span>
+                      <input
+                        type="text"
+                        value={taskRubricFeedbackForTask?.tier || ""}
+                        disabled={isSavingDraft}
+                        onChange={(event) => updateTaskRubricFeedback(task.id, activeStage.id, (current) => ({ ...current, tier: event.target.value }))}
+                        aria-label={`${task.title || task.prompt || "Task"} feedback tier`}
+                        placeholder="Optional tier"
+                        className="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-stone-200 outline-none focus:border-amber-500/40"
+                      />
+                    </label>
+                    {RUBRIC_CRITERIA.map((criterion) => {
+                      const criterionNote = taskRubricFeedbackForTask?.criteria?.[criterion.id];
+                      return <div key={criterion.id} className="grid gap-1.5 sm:grid-cols-[minmax(120px,0.7fr)_minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
+                        <span className="text-[10px] text-stone-500">{criterion.label}</span>
+                        <input
+                          type="text"
+                          value={criterionNote?.strength || ""}
+                          disabled={isSavingDraft}
+                          onChange={(event) => updateTaskRubricFeedback(task.id, activeStage.id, (current) => ({
+                            ...current,
+                            criteria: { ...current.criteria, [criterion.id]: { ...current.criteria?.[criterion.id], strength: event.target.value } },
+                          }))}
+                          aria-label={`${task.title || task.prompt || "Task"} ${criterion.label} strength`}
+                          placeholder="+ Strength"
+                          className="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-emerald-200 outline-none focus:border-emerald-500/40"
+                        />
+                        <input
+                          type="text"
+                          value={criterionNote?.gapFix || ""}
+                          disabled={isSavingDraft}
+                          onChange={(event) => updateTaskRubricFeedback(task.id, activeStage.id, (current) => ({
+                            ...current,
+                            criteria: { ...current.criteria, [criterion.id]: { ...current.criteria?.[criterion.id], gapFix: event.target.value } },
+                          }))}
+                          aria-label={`${task.title || task.prompt || "Task"} ${criterion.label} gap or fix`}
+                          placeholder="- Gap / fix"
+                          className="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-rose-200 outline-none focus:border-rose-500/40"
+                        />
+                      </div>;
+                    })}
+                    <label className="block">
+                      <span className="text-[10px] text-stone-500">Optional instructor note</span>
+                      <textarea
+                        value={taskRubricFeedbackForTask?.extraNote || ""}
+                        disabled={isSavingDraft}
+                        onChange={(event) => updateTaskRubricFeedback(task.id, activeStage.id, (current) => ({ ...current, extraNote: event.target.value }))}
+                        rows={2}
+                        aria-label={`${task.title || task.prompt || "Task"} optional instructor note`}
+                        placeholder="Add context for this task..."
+                        className="mt-1 w-full resize-y rounded-md border border-border bg-surface p-2 text-xs text-stone-200 outline-none focus:border-amber-500/40"
+                      />
+                    </label>
                   </div>
                 </div>}
                 {pendingTaskOverrideIds[taskKey] && <button

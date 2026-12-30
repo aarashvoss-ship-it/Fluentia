@@ -1892,6 +1892,7 @@ export default function LessonPage() {
                 taskOverrideAudit={evaluation?.taskOverrideAudit || {}}
                 globalRubricScale={evaluation?.globalRubricScale}
                 reportCardScoreOverrides={evaluation?.reportCardScoreOverrides || {}}
+                taskRubricFeedback={evaluation?.taskRubricFeedback || {}}
                 taskFeedback={evaluation?.taskFeedback || {}}
                 inlineCorrections={evaluation?.inlineCorrections || {}}
                 stageVoiceFeedback={evaluation?.stageVoiceFeedback || {}}

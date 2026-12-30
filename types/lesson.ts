@@ -441,6 +441,17 @@ export type StrictStepContent = InstructorLessonMock["content"] & {
   ambientTracks?: Array<{ title: string; url: string }>;
 };
 
+export interface TaskRubricCriterionFeedback {
+  strength?: string;
+  gapFix?: string;
+}
+
+export interface TaskRubricFeedback {
+  tier?: string;
+  criteria?: Record<string, TaskRubricCriterionFeedback>;
+  extraNote?: string;
+}
+
 export interface LessonEvaluation {
   scores: Record<string, number>;
   totalScore?: number;
@@ -460,6 +471,7 @@ export interface LessonEvaluation {
   }>;
   globalRubricScale?: "standard-5" | "standard-10" | "ielts" | "percentage";
   reportCardScoreOverrides?: Record<string, number>;
+  taskRubricFeedback?: Record<string, TaskRubricFeedback>;
   taskFeedback?: Record<string, string>;
   inlineCorrections?: Record<string, string>;
   stageVoiceFeedback?: Record<string, string>;

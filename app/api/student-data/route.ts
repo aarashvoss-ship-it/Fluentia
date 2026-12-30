@@ -99,6 +99,7 @@ function mapEvaluation(row: JsonRecord | undefined) {
     taskOverrideAudit: isRecord(details.taskOverrideAudit) ? details.taskOverrideAudit : {},
     globalRubricScale: typeof details.globalRubricScale === "string" ? details.globalRubricScale : "percentage",
     reportCardScoreOverrides: isRecord(details.reportCardScoreOverrides) ? details.reportCardScoreOverrides : {},
+    taskRubricFeedback: isRecord(details.taskRubricFeedback) ? details.taskRubricFeedback : {},
     taskFeedback: isRecord(details.taskFeedback) ? details.taskFeedback : {},
     inlineCorrections: isRecord(details.inlineCorrections) ? details.inlineCorrections : {},
     stageVoiceFeedback: isRecord(details.stageVoiceFeedback) ? details.stageVoiceFeedback : {},

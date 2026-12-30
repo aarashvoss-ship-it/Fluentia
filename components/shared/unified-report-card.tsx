@@ -49,6 +49,7 @@ export interface UnifiedReportCardProps {
   taskOverrideAudit?: Record<string, { fields: string[]; editedAt: string; instructorId?: string }>;
   globalRubricScale?: string;
   reportCardScoreOverrides?: Record<string, number>;
+  taskRubricFeedback?: Record<string, import("@/types/lesson").TaskRubricFeedback>;
   taskFeedback?: Record<string, string>;
   inlineCorrections?: Record<string, string>;
   stageVoiceFeedback?: Record<string, string>;
@@ -184,6 +185,7 @@ export function UnifiedReportCard({
   taskOverrideAudit = {},
   globalRubricScale = DEFAULT_RUBRIC_SCALE,
   reportCardScoreOverrides = {},
+  taskRubricFeedback = {},
   taskFeedback = {},
   inlineCorrections = {},
   stageVoiceFeedback = {},
@@ -352,7 +354,18 @@ export function UnifiedReportCard({
         </div>
       </div>
       <div className="flex w-full min-w-0 flex-col gap-4">
-        {displayStages.filter((stage) => isInstructorView || stage.id === activeStudentStage?.id).map((stage) => <section key={stage.id} className="w-full min-w-0 space-y-3 rounded-xl border border-border bg-surface/60 p-5">
+        {displayStages.filter((stage) => isInstructorView || stage.id === activeStudentStage?.id).map((stage) => {
+          const stageHasTaskReview = stage.tasks.some((task) => {
+            const taskScoresForStage = getStageTaskValue(displayStages, taskScores, stage.id, task.id);
+            const taskNotes = getStageTaskValue(displayStages, taskRubricFeedback, stage.id, task.id);
+            return Boolean((taskScoresForStage && Object.keys(taskScoresForStage).length > 0)
+              || getStageTaskValue(displayStages, taskFeedback, stage.id, task.id)?.trim()
+              || getStageTaskValue(displayStages, inlineCorrections, stage.id, task.id)?.trim()
+              || taskNotes?.tier?.trim()
+              || taskNotes?.extraNote?.trim()
+              || Object.values(taskNotes?.criteria || {}).some((note) => note.strength?.trim() || note.gapFix?.trim()));
+          });
+          return <section key={stage.id} className="w-full min-w-0 space-y-3 rounded-xl border border-border bg-surface/60 p-5">
           <div className="border-b border-border pb-3">
             <h3 className="text-sm font-semibold uppercase tracking-[0.12em] text-amber-400">{stage.title}</h3>
             {stage.prompt && <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-stone-400">{stripMarkdown(stage.prompt)}</p>}
@@ -396,8 +409,13 @@ export function UnifiedReportCard({
               const taskAudit = getStageTaskValue(displayStages, taskOverrideAudit, stage.id, task.id);
               const taskFeedbackText = getStageTaskValue(displayStages, taskFeedback, stage.id, task.id);
               const taskInlineCorrection = getStageTaskValue(displayStages, inlineCorrections, stage.id, task.id);
+              const taskRubricFeedbackForStage = getStageTaskValue(displayStages, taskRubricFeedback, stage.id, task.id);
               const taskScoresForStage = getStageTaskValue(displayStages, taskScores, stage.id, task.id);
               const taskScaleForStage = getStageTaskValue(displayStages, taskRubricScales, stage.id, task.id);
+              const hasTaskFeedback = Boolean(combineTaskFeedback(taskFeedbackText, taskInlineCorrection, 3)
+                || taskRubricFeedbackForStage?.tier?.trim()
+                || taskRubricFeedbackForStage?.extraNote?.trim()
+                || Object.values(taskRubricFeedbackForStage?.criteria || {}).some((note) => note.strength?.trim() || note.gapFix?.trim()));
               return <article key={getEvaluationTaskKey(stage.id, task.id)} className="w-full min-w-0 rounded-lg border border-border bg-background p-4">
               <div className="rounded-md border border-zinc-800 bg-zinc-900/90 p-3">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-500">Task Prompt</p>
@@ -410,22 +428,34 @@ export function UnifiedReportCard({
                 {task.audioUrls?.map((url, mediaIndex) => <div key={`${url}-${mediaIndex}`} className="mt-2 min-w-0 max-w-full overflow-hidden"><CustomAudioPlayer src={url} label={`${stripMarkdown(taskPrompt)} recording`} /></div>)}
                 {task.fileUrls?.map((url, mediaIndex) => <a key={`${url}-${mediaIndex}`} href={url} target="_blank" rel="noreferrer" className="mt-2 inline-flex max-w-full break-all text-sm text-amber-300 underline underline-offset-2 hover:text-amber-200">Open uploaded file</a>)}
               </div>
-              {!isInstructorView && combineTaskFeedback(taskFeedbackText, taskInlineCorrection, 3) && <div className="mt-3 rounded-md border border-border bg-surface p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-300">INSTRUCTOR FEEDBACK &amp; CORRECTION</p>
-                <TiptapEditor value={combineTaskFeedback(taskFeedbackText, taskInlineCorrection, 3)} onChange={() => {}} ariaLabel={`${stripMarkdown(taskPrompt)} instructor feedback`} readOnly />
-              </div>}
               {task.modelAnswer && <div className={`mt-3 rounded-md border p-4 ${modelCardClass}`}>
                 <p className={`text-[10px] font-semibold uppercase tracking-wider ${modelLabelClass}`}>Correct / Model Answer</p>
                 {isInstructorView && taskAudit?.fields.includes("modelAnswer") && <span className="mt-1 inline-block rounded-full border border-amber-500/30 px-2 py-0.5 text-[9px] font-semibold text-amber-300">Instructor Override</span>}
                 <p className={`mt-2 whitespace-pre-wrap break-words py-2 text-sm leading-relaxed ${modelTextClass}`}>{stripMarkdown(task.modelAnswer)}</p>
               </div>}
-              {!isInstructorView && taskScoresForStage && <div className="mt-3 rounded-md border border-amber-500/20 bg-amber-500/5 p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-200">Task rubric scores</p>
-                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {RUBRIC_CRITERIA.map((criterion) => <p key={criterion.id} className="text-[10px] text-stone-400">
-                    {criterion.label}<span className="float-right text-amber-200">{formatRubricScore(roundRubricScoreForScale(taskScoresForStage[criterion.id] || 0, taskScaleForStage || effectiveStageRubricScales[stage.id]))}/{getRubricScale(taskScaleForStage || effectiveStageRubricScales[stage.id]).max}</span>
-                  </p>)}
-                </div>
+              {!isInstructorView && (taskScoresForStage || hasTaskFeedback) && <div className="mt-3 rounded-md border border-amber-500/20 bg-amber-500/5 p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-200">Task rubric &amp; feedback</p>
+                {taskScoresForStage && <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {RUBRIC_CRITERIA.map((criterion) => {
+                    const criterionNote = taskRubricFeedbackForStage?.criteria?.[criterion.id];
+                    const scaleId = taskScaleForStage || effectiveStageRubricScales[stage.id];
+                    return <div key={criterion.id} className="rounded-md border border-border/70 bg-background/70 px-2.5 py-2">
+                      <p className="text-[10px] text-stone-400">{criterion.label}<span className="float-right text-amber-200">{formatRubricScore(roundRubricScoreForScale(taskScoresForStage[criterion.id] || 0, scaleId))}/{getRubricScale(scaleId).max}</span></p>
+                      {(criterionNote?.strength?.trim() || criterionNote?.gapFix?.trim()) && <div className="mt-1.5 space-y-1 text-[10px] leading-relaxed">
+                        {criterionNote.strength?.trim() && <p className="whitespace-pre-wrap break-words text-emerald-300">+ {criterionNote.strength.trim()}</p>}
+                        {criterionNote.gapFix?.trim() && <p className="whitespace-pre-wrap break-words text-rose-300">- {criterionNote.gapFix.trim()}</p>}
+                      </div>}
+                    </div>;
+                  })}
+                </div>}
+                {(taskRubricFeedbackForStage?.tier?.trim() || taskRubricFeedbackForStage?.extraNote?.trim()) && <div className="mt-2 space-y-1 text-xs">
+                  {taskRubricFeedbackForStage.tier?.trim() && <p className="text-stone-400"><span className="font-medium text-stone-300">Tier:</span> {taskRubricFeedbackForStage.tier.trim()}</p>}
+                  {taskRubricFeedbackForStage.extraNote?.trim() && <p className="whitespace-pre-wrap break-words text-stone-300"><span className="font-medium text-stone-400">Instructor note:</span> {taskRubricFeedbackForStage.extraNote.trim()}</p>}
+                </div>}
+                {combineTaskFeedback(taskFeedbackText, taskInlineCorrection, 3) && <div className="mt-3 border-t border-border pt-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-300">Instructor feedback &amp; correction</p>
+                  <TiptapEditor value={combineTaskFeedback(taskFeedbackText, taskInlineCorrection, 3)} onChange={() => {}} ariaLabel={`${stripMarkdown(taskPrompt)} instructor feedback`} readOnly />
+                </div>}
               </div>}
               {task.explanation && <div className="mt-3 border-t border-border pt-3">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-500">Explanation</p>
@@ -437,7 +467,7 @@ export function UnifiedReportCard({
             <p className="text-sm font-medium text-stone-300">{stage.id === "speaking" ? "No speaking recording submitted" : "Instructional Step Completed"}</p>
             {stage.id !== "speaking" && <p className="mt-1 text-xs leading-relaxed text-stone-500">This stage focused on learning content and required no interactive response.</p>}
           </div>}
-          <div className={`rounded-lg border p-4 ${isInstructorView ? "border-border bg-background" : "border-border bg-surface"}`}>
+          {(isInstructorView || stageFeedback[stage.id]?.trim() || !stageHasTaskReview) && <div className={`rounded-lg border p-4 ${isInstructorView ? "border-border bg-background" : "border-border bg-surface"}`}>
             <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-500">Instructor Task Feedback</p>
             {isInstructorView ? <textarea
               value={stageFeedback[stage.id] || ""}
@@ -445,8 +475,8 @@ export function UnifiedReportCard({
               placeholder="Add feedback for this section (optional)..."
               rows={3}
               className="mt-2 w-full resize-y rounded-md border border-border bg-surface p-3 text-sm text-stone-200 outline-none focus:border-amber-500/40"
-            /> : stageFeedback[stage.id]?.trim() ? <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-stone-300">{stageFeedback[stage.id]}</p> : <p className="mt-1 text-sm text-stone-500">{isEvaluated ? "No comment provided." : "Pending Instructor Review"}</p>}
-          </div>
+            /> : stageFeedback[stage.id]?.trim() ? <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-stone-300">{stageFeedback[stage.id]}</p> : !stageHasTaskReview && <p className="mt-1 text-sm text-stone-500">{isEvaluated ? "No comment provided." : "Pending Instructor Review"}</p>}
+          </div>}
           {!isInstructorView && Object.keys(effectiveStageScores[stage.id] || {}).length > 0 && <div className="grid gap-2 sm:grid-cols-3">
             {Object.entries(effectiveStageScores[stage.id] || {}).map(([criterion, score]) => {
               const scaleId = effectiveStageRubricScales[stage.id];
@@ -473,7 +503,8 @@ export function UnifiedReportCard({
             <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-500">Instructor voice feedback</p>
             <CustomAudioPlayer src={stageVoiceFeedback[stage.id]} label={`${stage.title} instructor voice feedback`} />
           </div>}
-        </section>)}
+        </section>;
+        })}
       </div>
     </section>}
 
