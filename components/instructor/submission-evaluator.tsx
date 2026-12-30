@@ -9,6 +9,7 @@ import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
 import { MarkdownContent } from "@/components/study-room/markdown-content";
 import { AudioRecorder } from "@/components/shared/audio-recorder";
 import { TiptapEditor } from "@/components/shared/tiptap-editor";
+import { RubricFeedbackCard, TASK_RUBRIC_CRITERIA as RUBRIC_CRITERIA } from "@/components/shared/rubric-feedback-card";
 import { type UnifiedReportStage } from "@/components/shared/unified-report-card";
 import { combineTaskFeedback } from "@/lib/evaluation-feedback";
 import {
@@ -44,7 +45,6 @@ import {
   displayRubricScore,
   formatOverallRubricTotal,
   formatRubricScore,
-  getRubricTier,
   getRubricScale,
   normalizeRubricScore,
   roundRubricScoreForScale,
@@ -95,12 +95,6 @@ interface SubmissionEvaluatorProps {
   usePostgres?: boolean;
 }
 
-const RUBRIC_CRITERIA = [
-  { id: "task", label: "Task Achievement & Depth", max: 5 },
-  { id: "coherence", label: "Coherence & Flow", max: 5 },
-  { id: "lexical", label: "Lexical Precision & Range", max: 5 },
-  { id: "grammar", label: "Grammatical Accuracy", max: 5 },
-];
 const STAGE_RUBRIC_CRITERIA = RUBRIC_CRITERIA;
 const MAX_INSTRUCTOR_PROMPT_LENGTH = 2500;
 const MAX_ACADEMIS_TASK_PROMPT_LENGTH = 6000;
@@ -2600,18 +2594,6 @@ export function SubmissionEvaluator({
                 : "";
               const taskReport = academisResultsByTask[taskReportCacheKey];
               const rubricScaleId = taskScaleId || effectiveStageRubricScales[activeStage.id];
-              const percentageScores = RUBRIC_CRITERIA.map(({ id }) => {
-                const score = taskScore?.[id];
-                return typeof score === "number" && Number.isFinite(score)
-                  ? convertRubricScore(score, rubricScaleId, "percentage")
-                  : undefined;
-              });
-              const scoredPercentageScores = percentageScores.filter(
-                (score): score is number => score !== undefined,
-              );
-              const averageTaskScore = scoredPercentageScores.length
-                ? Math.round(scoredPercentageScores.reduce((total, score) => total + score, 0) / scoredPercentageScores.length)
-                : undefined;
               return <article
                 key={`${submissionId}:${activeStage.id}:${task.id}:${index}`}
                 ref={(element) => {
@@ -2729,110 +2711,21 @@ export function SubmissionEvaluator({
                       {option.label}
                     </button>)}
                   </div>
-                </div> : <div className="rounded-md border border-amber-500/20 bg-amber-500/5 p-3">
-                  {taskAudit?.fields.includes("scores") && <span className="mb-2 inline-block rounded-full border border-amber-500/30 px-2 py-0.5 text-[9px] font-semibold text-amber-300">Instructor Override</span>}
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[720px] table-fixed border-collapse text-left">
-                      <colgroup><col className="w-[23%]" /><col className="w-[49%]" /><col className="w-[14%]" /><col className="w-[14%]" /></colgroup>
-                      <thead>
-                        <tr className="border-b border-border text-[9px] font-semibold uppercase tracking-[0.1em] text-stone-500">
-                          <th className="px-2 py-1.5">CRITERION</th>
-                          <th className="px-2 py-1.5">Diagnostic Notes</th>
-                          <th className="px-2 py-1.5">Tier</th>
-                          <th className="px-2 py-1.5">Score</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {RUBRIC_CRITERIA.map((criterion, criterionIndex) => {
-                          const criterionNote = taskRubricFeedbackForTask?.criteria?.[criterion.id];
-                          const score = percentageScores[criterionIndex];
-                          return <tr key={criterion.id}>
-                            <th scope="row" className="px-2 py-2 text-[10px] font-medium leading-relaxed text-stone-300">{criterion.label}</th>
-                            <td className="px-2 py-2">
-                              <div className="grid grid-cols-2 gap-1.5">
-                                <textarea
-                                  value={criterionNote?.strength || ""}
-                                  disabled={isSavingDraft}
-                                  onChange={(event) => updateTaskRubricFeedback(task.id, activeStage.id, (current) => ({
-                                    ...current,
-                                    criteria: { ...current.criteria, [criterion.id]: { ...current.criteria?.[criterion.id], strength: event.target.value } },
-                                  }))}
-                                  aria-label={`${task.title || task.prompt || "Task"} ${criterion.label} strength`}
-                                  placeholder="+ Strength"
-                                  rows={2}
-                                  className="w-full resize-y rounded-md border border-border bg-surface px-2 py-1.5 text-[11px] leading-relaxed text-emerald-200 outline-none focus:border-emerald-500/40"
-                                />
-                                <textarea
-                                  value={criterionNote?.gapFix || ""}
-                                  disabled={isSavingDraft}
-                                  onChange={(event) => updateTaskRubricFeedback(task.id, activeStage.id, (current) => ({
-                                    ...current,
-                                    criteria: { ...current.criteria, [criterion.id]: { ...current.criteria?.[criterion.id], gapFix: event.target.value } },
-                                  }))}
-                                  aria-label={`${task.title || task.prompt || "Task"} ${criterion.label} gap or fix`}
-                                  placeholder="- Gap / fix"
-                                  rows={2}
-                                  className="w-full resize-y rounded-md border border-border bg-surface px-2 py-1.5 text-[11px] leading-relaxed text-rose-200 outline-none focus:border-rose-500/40"
-                                />
-                              </div>
-                            </td>
-                            <td className="px-2 py-2">
-                              <span className="inline-flex rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-1 text-[10px] font-medium text-amber-200">
-                                {score === undefined ? "—" : getRubricTier(score)}
-                              </span>
-                            </td>
-                            <td className="px-2 py-2">
-                              <div className="flex items-center gap-1">
-                                <input
-                                  id={`task-score-${taskKey}-${criterion.id}`}
-                                  type="number"
-                                  min={0}
-                                  max={100}
-                                  step={1}
-                                  value={score ?? ""}
-                                  disabled={isSavingDraft}
-                                  onChange={(event) => {
-                                    if (event.target.value === "") return;
-                                    const value = Number(event.target.value);
-                                    if (Number.isFinite(value) && value >= 0 && value <= 100) {
-                                      updateTaskCriterionScore(task.id, activeStage.id, criterion.id, value);
-                                    }
-                                  }}
-                                  aria-label={`${task.title || task.prompt || "Task"} ${criterion.label} score`}
-                                  className="w-full min-w-0 rounded-md border border-border bg-surface px-2 py-1.5 text-center text-xs text-amber-300 outline-none focus:border-amber-500/40"
-                                />
-                                <span className="shrink-0 text-[10px] text-stone-500">/100</span>
-                              </div>
-                            </td>
-                          </tr>;
-                        })}
-                      </tbody>
-                      <tfoot>
-                        <tr className="border-t border-amber-500/20 bg-amber-500/5">
-                          <th colSpan={2} className="px-2 py-2 text-left text-[10px] font-semibold text-stone-300">Average Score</th>
-                          <td className="px-2 py-2">
-                            <span className="inline-flex rounded-full border border-amber-500/25 px-2 py-1 text-[10px] font-medium text-amber-200">
-                              {averageTaskScore === undefined ? "—" : getRubricTier(averageTaskScore)}
-                            </span>
-                          </td>
-                          <td className="px-2 py-2 text-xs font-semibold text-amber-200">{averageTaskScore === undefined ? "—" : `${averageTaskScore}/100`}</td>
-                        </tr>
-                      </tfoot>
-                    </table>
-                  </div>
-                  <label className="mt-2 block">
-                    <span className="text-[10px] text-stone-500">Optional instructor note</span>
-                    <textarea
-                        value={taskRubricFeedbackForTask?.extraNote || ""}
-                        disabled={isSavingDraft}
-                        onChange={(event) => updateTaskRubricFeedback(task.id, activeStage.id, (current) => ({ ...current, extraNote: event.target.value }))}
-                        rows={2}
-                        aria-label={`${task.title || task.prompt || "Task"} optional instructor note`}
-                        placeholder="Optional note for the student..."
-                        className="mt-1 w-full resize-y rounded-md border border-border bg-surface p-2 text-xs text-stone-200 outline-none focus:border-amber-500/40"
-                    />
-                  </label>
-                </div>}
+                </div> : <RubricFeedbackCard
+                  mode="instructor"
+                  taskLabel={task.title || task.prompt || "Task"}
+                  scores={taskScore}
+                  scaleId={rubricScaleId}
+                  feedback={taskRubricFeedbackForTask}
+                  disabled={isSavingDraft}
+                  instructorOverride={taskAudit?.fields.includes("scores")}
+                  onScoreChange={(criterionId, score) => updateTaskCriterionScore(task.id, activeStage.id, criterionId, score)}
+                  onCriterionNoteChange={(criterionId, field, value) => updateTaskRubricFeedback(task.id, activeStage.id, (current) => ({
+                    ...current,
+                    criteria: { ...current.criteria, [criterionId]: { ...current.criteria?.[criterionId], [field]: value } },
+                  }))}
+                  onExtraNoteChange={(value) => updateTaskRubricFeedback(task.id, activeStage.id, (current) => ({ ...current, extraNote: value }))}
+                />}
                 {pendingTaskOverrideIds[taskKey] && <button
                   type="button"
                   onClick={() => void handleSaveDraft()}

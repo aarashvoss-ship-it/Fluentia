@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
 import { TiptapEditor } from "@/components/shared/tiptap-editor";
+import { RubricFeedbackCard, TASK_RUBRIC_CRITERIA as RUBRIC_CRITERIA } from "@/components/shared/rubric-feedback-card";
 import { combineTaskFeedback } from "@/lib/evaluation-feedback";
 import {
   applyTaskEvaluationOverrides,
@@ -24,9 +25,7 @@ import {
   type ReportCardTestSummary,
   formatOverallRubricTotal,
   formatRubricScore,
-  getRubricTier,
   getRubricScale,
-  convertRubricScore,
   normalizeRubricScore,
   roundRubricScoreForScale,
 } from "@/lib/rubric-scoring";
@@ -69,13 +68,6 @@ export interface UnifiedReportCardProps {
   submitError?: string | null;
   testSummary?: ReportCardTestSummary | ReportCardTestSummary[];
 }
-
-const RUBRIC_CRITERIA = [
-  { id: "task", label: "Task Achievement & Depth" },
-  { id: "coherence", label: "Coherence & Flow" },
-  { id: "lexical", label: "Lexical Precision & Range" },
-  { id: "grammar", label: "Grammatical Accuracy" },
-];
 
 const STUDENT_REPORT_TABS = [
   { id: "warm-up", title: "Warm-up", aliases: ["warm-up", "warm_up", "warmup"] },
@@ -433,60 +425,20 @@ export function UnifiedReportCard({
                 {isInstructorView && taskAudit?.fields.includes("modelAnswer") && <span className="mt-1 inline-block rounded-full border border-amber-500/30 px-2 py-0.5 text-[9px] font-semibold text-amber-300">Instructor Override</span>}
                 <p className={`mt-2 whitespace-pre-wrap break-words py-2 text-sm leading-relaxed ${modelTextClass}`}>{stripMarkdown(task.modelAnswer)}</p>
               </div>}
-              {!isInstructorView && (taskScoresForStage || hasTaskFeedback) && <div className="mt-3 rounded-md border border-amber-500/20 bg-amber-500/5 p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-200">Task rubric &amp; feedback</p>
-                {(taskScoresForStage || taskRubricFeedbackForStage?.criteria) && <div className="mt-2 overflow-x-auto">
-                  <table className="w-full min-w-[620px] table-fixed border-collapse text-left">
-                    <colgroup><col className="w-[34%]" /><col className="w-[15%]" /><col className="w-[15%]" /><col className="w-[18%]" /><col className="w-[18%]" /></colgroup>
-                    <thead>
-                      <tr className="border-b border-border text-[9px] font-semibold uppercase tracking-[0.1em] text-stone-500">
-                        <th className="px-2 py-1.5">Criterion</th>
-                        <th className="px-2 py-1.5">Score</th>
-                        <th className="px-2 py-1.5">Tier</th>
-                        <th className="px-2 py-1.5">+</th>
-                        <th className="px-2 py-1.5">-</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/60">
-                    {RUBRIC_CRITERIA.map((criterion) => {
-                    const criterionNote = taskRubricFeedbackForStage?.criteria?.[criterion.id];
-                    const scaleId = taskScaleForStage || effectiveStageRubricScales[stage.id];
-                    const rawScore = taskScoresForStage?.[criterion.id];
-                    const score = typeof rawScore === "number" && Number.isFinite(rawScore)
-                      ? convertRubricScore(rawScore, scaleId, "percentage")
-                      : undefined;
-                    return <tr key={criterion.id}>
-                      <th scope="row" className="px-2 py-2 text-[10px] font-medium leading-relaxed text-stone-300">{criterion.label}</th>
-                      <td className="px-2 py-2 text-xs text-amber-200">{score === undefined ? "—" : `${formatRubricScore(score)}/100`}</td>
-                      <td className="px-2 py-2">{score === undefined ? <span className="text-[10px] text-stone-500">—</span> : <span className="inline-flex rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-1 text-[10px] font-medium text-amber-200">{getRubricTier(score)}</span>}</td>
-                      <td className="whitespace-pre-wrap break-words px-2 py-2 text-[10px] leading-relaxed text-emerald-300">{criterionNote?.strength?.trim() || "—"}</td>
-                      <td className="whitespace-pre-wrap break-words px-2 py-2 text-[10px] leading-relaxed text-rose-300">{criterionNote?.gapFix?.trim() || "—"}</td>
-                    </tr>;
-                  })}
-                    </tbody>
-                    {(() => {
-                      const scores = RUBRIC_CRITERIA
-                        .map(({ id }) => taskScoresForStage?.[id])
-                        .filter((score): score is number => typeof score === "number" && Number.isFinite(score))
-                        .map((score) => convertRubricScore(score, taskScaleForStage || effectiveStageRubricScales[stage.id], "percentage"));
-                      const average = scores.length
-                        ? Math.round(scores.reduce((total, score) => total + score, 0) / scores.length)
-                        : undefined;
-                      return <tfoot>
-                        <tr className="border-t border-amber-500/20 bg-amber-500/5">
-                          <th colSpan={2} className="px-2 py-2 text-left text-[10px] font-semibold text-stone-300">Average Score {average === undefined ? "—" : `${average}/100`}</th>
-                          <td colSpan={3} className="px-2 py-2 text-[10px] font-medium text-amber-200">{average === undefined ? "—" : getRubricTier(average)}</td>
-                        </tr>
-                      </tfoot>;
-                    })()}
-                  </table>
-                </div>}
-                {taskRubricFeedbackForStage?.extraNote?.trim() && <p className="mt-2 whitespace-pre-wrap break-words border-t border-border pt-2 text-xs text-stone-300"><span className="font-medium text-stone-400">Instructor note:</span> {taskRubricFeedbackForStage.extraNote.trim()}</p>}
+              {!isInstructorView && (taskScoresForStage || hasTaskFeedback) && <>
+                {(taskScoresForStage || taskRubricFeedbackForStage?.criteria || taskRubricFeedbackForStage?.extraNote?.trim()) && <RubricFeedbackCard
+                  mode="student"
+                  className="mt-3"
+                  taskLabel={stripMarkdown(taskPrompt)}
+                  scores={taskScoresForStage}
+                  scaleId={taskScaleForStage || effectiveStageRubricScales[stage.id]}
+                  feedback={taskRubricFeedbackForStage}
+                />}
                 {combineTaskFeedback(taskFeedbackText, taskInlineCorrection, 3) && <div className="mt-3 border-t border-border pt-2">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-300">Instructor feedback &amp; correction</p>
                   <TiptapEditor value={combineTaskFeedback(taskFeedbackText, taskInlineCorrection, 3)} onChange={() => {}} ariaLabel={`${stripMarkdown(taskPrompt)} instructor feedback`} readOnly />
                 </div>}
-              </div>}
+              </>}
               {task.explanation && <div className="mt-3 border-t border-border pt-3">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-500">Explanation</p>
                 <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-stone-400">{stripMarkdown(task.explanation)}</p>

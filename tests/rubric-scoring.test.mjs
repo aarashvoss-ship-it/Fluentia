@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   aggregateOverallRubric,
   aggregateTaskRubricScoresForStage,
+  calculateRubricFeedbackSummary,
   calculateStageOverallScore,
   convertRubricScore,
   getRubricTier,
@@ -88,4 +89,22 @@ test("derives rubric tiers from percentage scores at their band boundaries", () 
   assert.equal(getRubricTier(75), "Strong");
   assert.equal(getRubricTier(90), "Band-Ready");
   assert.equal(convertRubricScore(4, "standard-5", "percentage"), 80);
+});
+
+test("shares row tiers and a one-decimal average for task rubric feedback", () => {
+  const summary = calculateRubricFeedbackSummary({
+    task: 76,
+    coherence: 77,
+    lexical: 76,
+    ignored: 100,
+  }, ["task", "coherence", "lexical", "grammar"], "percentage");
+
+  assert.deepEqual(summary.criterionScores, { task: 76, coherence: 77, lexical: 76 });
+  assert.deepEqual(summary.criterionTiers, {
+    task: "Strong",
+    coherence: "Strong",
+    lexical: "Strong",
+  });
+  assert.equal(summary.averageScore, 76.3);
+  assert.equal(summary.overallTier, "Strong");
 });

@@ -115,6 +115,42 @@ export function convertRubricScore(score: number, fromScaleId: string | undefine
   return Math.min(target.max, Math.max(target.min, Math.round(converted / target.step) * target.step));
 }
 
+export interface RubricFeedbackSummary {
+  criterionScores: Record<string, number>;
+  criterionTiers: Record<string, RubricTier>;
+  averageScore?: number;
+  overallTier?: RubricTier;
+}
+
+export function calculateRubricFeedbackSummary(
+  scores: Record<string, number> | undefined,
+  criterionIds: string[],
+  scaleId?: string,
+): RubricFeedbackSummary {
+  const criterionScores: Record<string, number> = {};
+  const criterionTiers: Record<string, RubricTier> = {};
+
+  for (const criterionId of criterionIds) {
+    const score = scores?.[criterionId];
+    if (typeof score !== "number" || !Number.isFinite(score)) continue;
+    const percentageScore = convertRubricScore(score, scaleId, "percentage");
+    criterionScores[criterionId] = percentageScore;
+    criterionTiers[criterionId] = getRubricTier(percentageScore);
+  }
+
+  const scoredValues = Object.values(criterionScores);
+  const averageScore = scoredValues.length
+    ? Math.round((scoredValues.reduce((total, score) => total + score, 0) / scoredValues.length + Number.EPSILON) * 10) / 10
+    : undefined;
+
+  return {
+    criterionScores,
+    criterionTiers,
+    averageScore,
+    overallTier: averageScore === undefined ? undefined : getRubricTier(averageScore),
+  };
+}
+
 export function overallRubricScaleId(
   stageScores: Record<string, Record<string, number>>,
   stageRubricScales: Record<string, string>,
