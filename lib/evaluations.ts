@@ -171,6 +171,17 @@ export async function saveInstructorEvaluation(
   });
 }
 
+export async function setInstructorEvaluationStatus(
+  submissionId: string,
+  status: "published" | "archived",
+): Promise<EvaluationRow> {
+  const result = await apiRequest<{ evaluation: EvaluationRow }>("/api/evaluations", {
+    method: "PATCH",
+    body: JSON.stringify({ submissionId, status }),
+  });
+  return result.evaluation;
+}
+
 export async function createEvaluation(input: CreateEvaluationInput): Promise<EvaluationRow> {
   const result = await apiRequest<{ record?: EvaluationRow }>("/api/evaluations", {
     method: "POST",

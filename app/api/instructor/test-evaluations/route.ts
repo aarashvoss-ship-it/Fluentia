@@ -79,7 +79,9 @@ function evaluationPayload(row: Record<string, unknown>, definition: TestDefinit
     totalScore: Number(row.total_score ?? totals.totalScore),
     maxScore: Number(row.max_score ?? totals.maxScore),
     overallFeedback: typeof row.overall_feedback === "string" ? row.overall_feedback : "",
-    status: row.status === "published" ? "published" : "draft",
+    status: row.status === "archived" ? "archived" : row.status === "published" ? "published" : "draft",
+    archivedAt: row.archived_at || null,
+    archivedBy: row.archived_by || null,
     publishedAt: row.published_at || null,
     evaluatedBy: row.evaluated_by || null,
     complete: totals.complete,
@@ -97,7 +99,8 @@ export async function GET() {
               evaluations.question_scores, evaluations.section_scores,
               evaluations.auto_score, evaluations.manual_score, evaluations.total_score,
               evaluations.max_score, evaluations.overall_feedback, evaluations.status,
-              evaluations.evaluated_by::text, evaluations.published_at
+              evaluations.evaluated_by::text, evaluations.published_at,
+              evaluations.archived_at, evaluations.archived_by::text
        FROM public.instructor_test_attempts AS attempts
        JOIN public.instructor_tests AS tests ON tests.id = attempts.test_id
        LEFT JOIN public.instructor_test_evaluations AS evaluations
@@ -203,12 +206,32 @@ export async function POST(request: Request) {
          total_score = EXCLUDED.total_score,
          max_score = EXCLUDED.max_score,
          overall_feedback = EXCLUDED.overall_feedback,
-         status = EXCLUDED.status,
+         status = CASE
+           WHEN instructor_test_evaluations.status = 'archived' AND EXCLUDED.status = 'draft'
+             THEN 'archived'
+           ELSE EXCLUDED.status
+         END,
          evaluated_by = EXCLUDED.evaluated_by,
-         published_at = EXCLUDED.published_at,
+         archived_at = CASE
+           WHEN instructor_test_evaluations.status = 'archived' AND EXCLUDED.status = 'draft'
+             THEN instructor_test_evaluations.archived_at
+           ELSE NULL
+         END,
+         archived_by = CASE
+           WHEN instructor_test_evaluations.status = 'archived' AND EXCLUDED.status = 'draft'
+             THEN instructor_test_evaluations.archived_by
+           ELSE NULL
+         END,
+         published_at = CASE
+           WHEN EXCLUDED.status = 'published' THEN EXCLUDED.published_at
+           WHEN instructor_test_evaluations.status = 'archived' AND EXCLUDED.status = 'draft'
+             THEN instructor_test_evaluations.published_at
+           ELSE NULL
+         END,
          updated_at = now()
        RETURNING question_scores, section_scores, auto_score, manual_score,
-                 total_score, max_score, overall_feedback, status, evaluated_by, published_at`,
+                 total_score, max_score, overall_feedback, status, evaluated_by,
+                 archived_at, archived_by, published_at`,
       [
         attemptId,
         attempt.test_id,
@@ -228,5 +251,61 @@ export async function POST(request: Request) {
   } catch (error) {
     logDatabaseError("Instructor test evaluation save failed:", error);
     return NextResponse.json({ error: "Unable to save this test evaluation." }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  const context = await getInstructorTestsContext();
+  if (!context.ok) return NextResponse.json({ error: context.message }, { status: context.status });
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Provide a valid test evaluation archive action." }, { status: 400 });
+  }
+  if (!isRecord(body)) return NextResponse.json({ error: "Provide a valid test evaluation archive action." }, { status: 400 });
+  const attemptId = typeof body.attemptId === "string" ? body.attemptId : "";
+  const status = body.status;
+  if (!UUID_PATTERN.test(attemptId) || (status !== "published" && status !== "archived")) {
+    return NextResponse.json({ error: "Provide a test attempt identifier and valid evaluation status." }, { status: 400 });
+  }
+
+  try {
+    const currentResult = await context.pool.query<{ status: string }>(
+      `SELECT evaluations.status
+       FROM public.instructor_test_evaluations AS evaluations
+       JOIN public.instructor_tests AS tests ON tests.id = evaluations.test_id
+       WHERE evaluations.attempt_id = $1::uuid
+         AND ($2::boolean OR tests.created_by = $3::uuid)`,
+      [attemptId, context.isAdmin, context.userId],
+    );
+    const current = currentResult.rows[0];
+    if (!current) return NextResponse.json({ error: "Test evaluation not found." }, { status: 404 });
+    if ((status === "archived" && current.status !== "published")
+      || (status === "published" && current.status !== "archived" && current.status !== "published")) {
+      return NextResponse.json({ error: "Only published test evaluations can be archived, and only archived evaluations can be restored." }, { status: 409 });
+    }
+    if (current.status === status) return NextResponse.json({ status });
+
+    const updated = await context.pool.query(
+      `UPDATE public.instructor_test_evaluations AS evaluations
+       SET status = $2,
+           archived_at = CASE WHEN $2 = 'archived' THEN now() ELSE NULL END,
+           archived_by = CASE WHEN $2 = 'archived' THEN $3::uuid ELSE NULL END,
+           updated_at = now()
+       FROM public.instructor_tests AS tests
+       WHERE evaluations.attempt_id = $1::uuid
+         AND evaluations.test_id = tests.id
+         AND evaluations.status = $5
+         AND ($4::boolean OR tests.created_by = $3::uuid)`,
+      [attemptId, status, context.userId, context.isAdmin, current.status],
+    );
+    if (!updated.rowCount) {
+      return NextResponse.json({ error: "The test evaluation status changed. Reload before trying again." }, { status: 409 });
+    }
+    return NextResponse.json({ status });
+  } catch (error) {
+    logDatabaseError("Instructor test evaluation archive update failed:", error);
+    return NextResponse.json({ error: "Unable to update this test evaluation status." }, { status: 500 });
   }
 }

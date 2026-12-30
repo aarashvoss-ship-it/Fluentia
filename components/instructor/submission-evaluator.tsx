@@ -1035,7 +1035,15 @@ export function SubmissionEvaluator({
       }
       const feedback = result.publishedFeedback;
       if (result.draftEvaluation) {
-        onUpdateEvaluation?.({ ...result.draftEvaluation, published: false });
+        onUpdateEvaluation?.({
+          ...result.draftEvaluation,
+          published: false,
+          evaluationStatus: feedback?.status === "archived" || feedback?.status === "published"
+            ? feedback.status
+            : result.draftEvaluation.evaluationStatus || "pending",
+          archivedAt: feedback?.archived_at || null,
+          archivedBy: feedback?.archived_by || null,
+        });
       } else if (feedback) {
         const rubricScores = feedback.rubric_scores || feedback.scores || feedback.criterion_feedback?.scores || {};
         onUpdateEvaluation?.({
@@ -1063,7 +1071,14 @@ export function SubmissionEvaluator({
           areasToImprove: feedback.areas_to_improve || undefined,
           studyHubPrescription: feedback.study_hub_prescription || undefined,
           voiceFeedbackUrl: feedback.voice_feedback_url || undefined,
-          published: Boolean(feedback.is_published),
+          published: feedback.status === "published" || Boolean(feedback.is_published),
+          evaluationStatus: feedback.status === "archived"
+            ? "archived"
+            : feedback.status === "published" || feedback.is_published
+              ? "published"
+              : "pending",
+          archivedAt: feedback.archived_at || null,
+          archivedBy: feedback.archived_by || null,
         });
       }
       return true;
@@ -1561,6 +1576,8 @@ export function SubmissionEvaluator({
   const handleSubmit = async () => {
     setPublishNotice(null);
     setSubmitError(null);
+    if (evaluation?.evaluationStatus === "archived"
+      && !window.confirm("Republish this archived evaluation so it is visible to the student again?")) return;
     if (!onSubmitFeedback && (!usePostgres || !lessonId || !studentId || !submissionId)) {
       const message = "Missing required data for submission";
       setSubmitError(message);
@@ -1591,6 +1608,9 @@ export function SubmissionEvaluator({
         inlineCorrections,
         stageVoiceFeedback,
         published: true,
+        evaluationStatus: "published",
+        archivedAt: null,
+        archivedBy: null,
       };
       if (onSubmitFeedback) {
         await onSubmitFeedback({ ...payload, totalScore });

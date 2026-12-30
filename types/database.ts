@@ -63,6 +63,9 @@ export interface EvaluationRow {
   feedback: string | null;
   score: number | null;
   evaluated_at: string;
+  status?: "pending" | "published" | "archived";
+  archived_at?: string | null;
+  archived_by?: string | null;
 }
 
 export interface Feedback {

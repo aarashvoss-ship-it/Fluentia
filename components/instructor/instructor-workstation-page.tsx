@@ -9,7 +9,7 @@ import { LessonBuilderSidebar, LessonTailorEditor } from "@/components/instructo
 import { InstructorBannerManager, type BannerPosition } from "@/components/instructor/banner-manager";
 import { normalizeBannerDimness } from "@/lib/banner-position";
 import { SubmissionEvaluator, FeedbackPayload } from "@/components/instructor/submission-evaluator";
-import { getSubmissionById, updateSubmission } from "@/lib/evaluations";
+import { getSubmissionById, setInstructorEvaluationStatus, updateSubmission } from "@/lib/evaluations";
 import {
   buildCanonicalTasksFromLessonV2,
   groupCanonicalTasksByStage,
@@ -674,7 +674,23 @@ type PendingReviewSubmission = {
   studentId: string;
   submittedAt: string | null;
   status: string;
+  evaluationStatus: "pending" | "published" | "archived";
+  evaluationScore?: number | null;
+  evaluationArchivedAt?: string | null;
   submission: StudentSubmission;
+};
+
+type EvaluationArchiveEntry = {
+  submission_id: string;
+  student_id: string;
+  assignment_id: string;
+  title: string;
+  submitted_at: string | null;
+  status: "published" | "archived";
+  assignment_type: "lesson" | "test";
+  average_score: number | string | null;
+  max_score: number | string | null;
+  archived_at: string | null;
 };
 
 function isRecordValue(value: unknown): value is Record<string, unknown> {
@@ -1203,6 +1219,7 @@ export default function InstructorWorkstationPage({
     answers: unknown;
   } | null>(null);
   const [submittedAssignments, setSubmittedAssignments] = useState<PendingReviewSubmission[]>([]);
+  const [evaluationArchiveEntries, setEvaluationArchiveEntries] = useState<EvaluationArchiveEntry[]>([]);
   const [pendingSubmissionCount, setPendingSubmissionCount] = useState(0);
   const [pendingSubmissions, setPendingSubmissions] = useState<PendingReviewSubmission[]>([]);
   const [pendingSubmissionError, setPendingSubmissionError] = useState<string | null>(null);
@@ -1215,6 +1232,10 @@ export default function InstructorWorkstationPage({
   const [lessonStatus, setLessonStatus] = useState<"draft" | "published">("published");
   const [activeTab, setActiveTab] = useState<InstructorWorkspaceTab>(getWorkspaceTabFromUrl);
   const [evaluationSubTab, setEvaluationSubTab] = useState<"lessons" | "tests">("lessons");
+  const [evaluationStatusFilter, setEvaluationStatusFilter] = useState<"pending" | "published" | "archived" | "all">("pending");
+  const [evaluationSearch, setEvaluationSearch] = useState("");
+  const [requestedTestAttemptId, setRequestedTestAttemptId] = useState<string | null>(null);
+  const [requestedTestAttemptStatus, setRequestedTestAttemptStatus] = useState<"published" | "archived" | undefined>(undefined);
   const [directoryTab, setDirectoryTab] = useState<"students" | "instructors">(getDirectoryTabFromUrl);
   const [studentLevelFilter, setStudentLevelFilter] = useState<"All" | StudentCefrLevel>("All");
   const [studentInstructorFilter, setStudentInstructorFilter] = useState("All instructors");
@@ -2765,6 +2786,7 @@ export default function InstructorWorkstationPage({
         candidate.id === loadedSubmission.student_id || candidate.token === loadedSubmission.student_id,
       );
       if (!student) throw new Error("The student for this submission could not be found.");
+      const currentSubmissionMeta = submittedAssignments.find((item) => item.id === loadedSubmission.id);
 
       const answers = normalizeSubmissionAnswers(
         loadedSubmission.answers,
@@ -2776,6 +2798,9 @@ export default function InstructorWorkstationPage({
         studentId: loadedSubmission.student_id,
         submittedAt: loadedSubmission.submitted_at,
         status: loadedSubmission.status,
+        evaluationStatus: currentSubmissionMeta?.evaluationStatus || "pending",
+        evaluationScore: currentSubmissionMeta?.evaluationScore ?? null,
+        evaluationArchivedAt: currentSubmissionMeta?.evaluationArchivedAt ?? null,
         submission: {
           status: (loadedSubmission.status === "completed"
             ? "pending_evaluation"
@@ -2824,9 +2849,17 @@ export default function InstructorWorkstationPage({
         studentProfile: student.profile,
         evaluation: reviewSubmissionIdRef.current === hydratedSubmission.id
           ? previous.evaluation
-          : { scores: { task: 4, coherence: 4, lexical: 3, grammar: 4 }, comments: "", criterionFeedback: {}, published: false },
+          : {
+            scores: { task: 4, coherence: 4, lexical: 3, grammar: 4 },
+            comments: "",
+            criterionFeedback: {},
+            published: hydratedSubmission.evaluationStatus === "published",
+            evaluationStatus: hydratedSubmission.evaluationStatus,
+            archivedAt: hydratedSubmission.evaluationArchivedAt || null,
+          },
       }));
       setIsPendingSubmissionsExpanded(false);
+      setEvaluationSubTab("lessons");
       setActiveTab("evaluation");
     } catch (error) {
       if (requestId !== submissionOpenRequestRef.current) return;
@@ -2837,6 +2870,62 @@ export default function InstructorWorkstationPage({
     } finally {
       if (requestId === submissionOpenRequestRef.current) setOpeningSubmissionId(null);
     }
+  };
+
+  const updateLessonEvaluationArchiveStatus = async (
+    submission: PendingReviewSubmission,
+    status: "published" | "archived",
+  ) => {
+    if (status === "archived") {
+      const studentName = students.find((student) => student.id === submission.studentId || student.token === submission.studentId)?.name || "this student";
+      const lessonTitle = createdLessons.find((lesson) => lesson.id === submission.lessonId)?.title || "this assignment";
+      if (!window.confirm(`Archive the published evaluation for ${studentName} · ${lessonTitle}? The record and feedback will be retained.`)) return;
+    }
+
+    setPendingSubmissionError(null);
+    try {
+      const result = await setInstructorEvaluationStatus(submission.id, status);
+      const nextStatus = result.status === "archived" ? "archived" : "published";
+      setSubmittedAssignments((current) => current.map((item) => item.lessonId === submission.lessonId && item.studentId === submission.studentId
+          ? { ...item, evaluationStatus: nextStatus, evaluationScore: result.score, evaluationArchivedAt: result.archived_at || null }
+        : item));
+      setWorkstationState((current) => reviewSubmissionIdRef.current === submission.id
+        ? {
+          ...current,
+          evaluation: {
+            ...current.evaluation,
+            evaluationStatus: nextStatus,
+            published: nextStatus === "published",
+            archivedAt: result.archived_at || null,
+            archivedBy: result.archived_by || null,
+          },
+        }
+        : current);
+      setPendingSubmissions((current) => current.filter((item) => (
+        item.lessonId !== submission.lessonId || item.studentId !== submission.studentId
+      )));
+      setEvaluationArchiveEntries((current) => current.map((entry) => (
+        entry.assignment_type === "lesson"
+          && entry.assignment_id === submission.lessonId
+          && entry.student_id === submission.studentId
+          ? { ...entry, status: nextStatus, archived_at: nextStatus === "archived" ? new Date().toISOString() : null }
+          : entry
+      )));
+    } catch (error) {
+      setPendingSubmissionError(error instanceof Error ? error.message : "Unable to update the evaluation archive status.");
+    }
+  };
+
+  const openEvaluationArchiveEntry = (entry: EvaluationArchiveEntry) => {
+    if (entry.assignment_type === "lesson") {
+      setEvaluationStatusFilter(entry.status);
+      void openSubmissionForReview(entry.submission_id);
+      return;
+    }
+    setRequestedTestAttemptId(entry.submission_id);
+    setRequestedTestAttemptStatus(entry.status);
+    setEvaluationSubTab("tests");
+    setActiveTab("evaluation");
   };
 
   const clearEvaluationSelection = () => {
@@ -3959,7 +4048,11 @@ export default function InstructorWorkstationPage({
             submitted_at: string;
             answers: unknown;
             allow_resubmission: boolean;
+            evaluation_status?: "pending" | "published" | "archived";
+            evaluation_score?: number | null;
+            evaluation_archived_at?: string | null;
           }>;
+          evaluationArchive?: EvaluationArchiveEntry[];
           publishedLessonCount?: number;
           draftLessonCount?: number;
         };
@@ -3974,6 +4067,11 @@ export default function InstructorWorkstationPage({
             studentId: row.student_id,
             submittedAt: row.submitted_at,
             status: row.status,
+            evaluationStatus: row.evaluation_status === "published" || row.evaluation_status === "archived"
+              ? row.evaluation_status
+              : "pending",
+            evaluationScore: row.evaluation_score ?? null,
+            evaluationArchivedAt: row.evaluation_archived_at ?? null,
             submission: {
               status: submissionStatus as StudentSubmission["status"],
               allowResubmission: row.allow_resubmission === true,
@@ -3998,10 +4096,12 @@ export default function InstructorWorkstationPage({
         }
         setSubmittedAssignments(allAssignments);
         const nextPendingSubmissions = allAssignments.filter((submission) =>
-          submission.status === "submitted" || submission.status === "pending_evaluation" || submission.status === "completed",
+          submission.evaluationStatus === "pending"
+            && (submission.status === "submitted" || submission.status === "pending_evaluation" || submission.status === "completed"),
         );
         setPendingSubmissions(nextPendingSubmissions);
         setPendingSubmissionCount(nextPendingSubmissions.length);
+        setEvaluationArchiveEntries(summary.evaluationArchive || []);
         setPendingSubmissionError(null);
         setPublishedLessonCount(summary.publishedLessonCount || 0);
         setDraftLessonCount(summary.draftLessonCount || 0);
@@ -4595,7 +4695,13 @@ export default function InstructorWorkstationPage({
     void saveLessonChanges("draft");
   };
 
-  const submissionState = workstationState.submission?.status === "reviewed" || workstationState.submission?.status === "evaluated" || workstationState.evaluation.published
+  const lifecycleStatus = workstationState.evaluation.evaluationStatus
+    || (workstationState.evaluation.published ? "published" : "pending");
+  const submissionState = lifecycleStatus === "archived"
+    ? "Archived"
+    : lifecycleStatus === "published"
+      ? "Published"
+      : workstationState.submission?.status === "reviewed" || workstationState.submission?.status === "evaluated"
     ? "Evaluated"
     : workstationState.submission?.status === "submitted" || workstationState.submission?.status === "pending_evaluation"
       ? "Pending Evaluation"
@@ -4604,6 +4710,10 @@ export default function InstructorWorkstationPage({
         : "Not Started";
   const submissionStateClass = submissionState === "Evaluated"
     ? "border-amber-500/40 bg-amber-500/20 text-amber-400"
+    : submissionState === "Published"
+      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+      : submissionState === "Archived"
+        ? "border-slate-500/30 bg-slate-500/10 text-slate-300"
     : submissionState === "Pending Evaluation"
       ? "border-amber-500/40 bg-amber-500/20 text-amber-400"
       : "border-border bg-surface text-stone-400";
@@ -5731,6 +5841,16 @@ export default function InstructorWorkstationPage({
     && selectedStudent
     && (submission.studentId === selectedStudent.id || submission.studentId === selectedStudent.token),
   ) || null;
+  const evaluationSearchTerm = evaluationSearch.trim().toLocaleLowerCase();
+  const filteredEvaluationSubmissions = submittedAssignments
+    .filter((submission) => evaluationStatusFilter === "all" || submission.evaluationStatus === evaluationStatusFilter)
+    .filter((submission) => {
+      if (!evaluationSearchTerm) return true;
+      const studentName = students.find((student) => student.id === submission.studentId || student.token === submission.studentId)?.name || "";
+      const lessonTitle = createdLessons.find((lesson) => lesson.id === submission.lessonId)?.title || "";
+      return `${studentName} ${lessonTitle}`.toLocaleLowerCase().includes(evaluationSearchTerm);
+    })
+    .sort((first, second) => (second.submittedAt || "").localeCompare(first.submittedAt || ""));
   const selectedReviewLesson = selectedReviewSubmission
     ? createdLessons.find((lesson) => lesson.id === selectedReviewSubmission.lessonId)
     : undefined;
@@ -6384,6 +6504,9 @@ export default function InstructorWorkstationPage({
               const isSaving = savingProfileStudentId === student.id;
               const isSaved = saveMessage === "Profile saved successfully!";
               const hasSaveError = Boolean(saveMessage) && !isSaved;
+              const studentEvaluationArchive = evaluationArchiveEntries
+                .filter((entry) => entry.student_id === student.id || entry.student_id === student.token)
+                .sort((first, second) => (second.submitted_at || second.archived_at || "").localeCompare(first.submitted_at || first.archived_at || ""));
               return <article key={student.id} className="w-full overflow-hidden rounded-xl border border-border bg-[#141a23] shadow-sm shadow-black/10">
                 <button type="button" onClick={() => toggleStudentProfile(student.id)} aria-expanded={isExpanded} aria-controls={`student-profile-${student.id}`} className="flex w-full flex-col gap-3 px-4 py-4 text-left transition-colors hover:bg-white/[0.025] sm:flex-row sm:items-center sm:justify-between sm:px-5">
                   <span className="flex w-full min-w-0 flex-col gap-1.5 sm:flex-1">
@@ -6429,6 +6552,31 @@ export default function InstructorWorkstationPage({
                           {isSaving ? "Saving..." : "Save Changes"}
                         </button>
                       </div>
+                      <section className="mt-6 border-t border-border pt-5" aria-label={`${student.name} evaluations and archive`}>
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-stone-300">Evaluations &amp; Archive</h3>
+                          <span className="text-[11px] text-stone-500">{studentEvaluationArchive.length} published or archived</span>
+                        </div>
+                        {studentEvaluationArchive.length ? <ul className="divide-y divide-border rounded-lg border border-border bg-background/50">
+                          {studentEvaluationArchive.map((entry) => {
+                            const averageScore = entry.average_score === null ? null : Number(entry.average_score);
+                            const scoreLabel = averageScore !== null && Number.isFinite(averageScore) ? `${averageScore.toFixed(1)} / 100` : "Score unavailable";
+                            const statusClass = entry.status === "published"
+                              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                              : "border-slate-500/30 bg-slate-500/10 text-slate-300";
+                            return <li key={`${entry.assignment_type}-${entry.submission_id}`} className="flex flex-wrap items-center justify-between gap-3 px-3 py-3">
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="truncate text-xs font-medium text-stone-200">{entry.assignment_type === "test" ? "Test" : "Lesson"} · {entry.title}</p>
+                                  <span className={`rounded-full border px-2 py-0.5 text-[10px] capitalize ${statusClass}`}>{entry.status}</span>
+                                </div>
+                                <p className="mt-1 text-[11px] text-stone-500">{entry.submitted_at ? new Date(entry.submitted_at).toLocaleDateString() : entry.archived_at ? new Date(entry.archived_at).toLocaleDateString() : "Date unavailable"} · Average {scoreLabel}</p>
+                              </div>
+                              <button type="button" onClick={() => openEvaluationArchiveEntry(entry)} className="rounded-md border border-amber-500/30 px-3 py-1.5 text-[11px] text-amber-300 transition hover:bg-amber-500/10">Open in Evaluation</button>
+                            </li>;
+                          })}
+                        </ul> : <p className="rounded-lg border border-dashed border-border px-3 py-4 text-xs text-stone-500">No published or archived evaluations.</p>}
+                      </section>
                     </div>
                   </div>
                 </div>
@@ -7953,7 +8101,11 @@ export default function InstructorWorkstationPage({
                 type="button"
                 role="tab"
                 aria-selected={evaluationSubTab === "tests"}
-                onClick={() => setEvaluationSubTab("tests")}
+                onClick={() => {
+                  setRequestedTestAttemptId(null);
+                  setRequestedTestAttemptStatus(undefined);
+                  setEvaluationSubTab("tests");
+                }}
                 className={`border-b-2 px-4 py-3 text-xs transition ${evaluationSubTab === "tests" ? "border-amber-500/40 text-amber-300" : "border-transparent text-stone-500 hover:text-stone-200"}`}
               >
                 Test Evaluations
@@ -8056,15 +8208,41 @@ export default function InstructorWorkstationPage({
                     <p className="mt-1 text-sm text-stone-400">Select a student submission to open its evaluation workspace.</p>
                   </div>
                   <span className="flex shrink-0 items-center gap-3">
-                    <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-300">{pendingSubmissions.length} pending</span>
+                    <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-300">{filteredEvaluationSubmissions.length} {evaluationStatusFilter}</span>
                     <ChevronDown className={`h-4 w-4 text-stone-400 transition-transform ${isPendingSubmissionsExpanded ? "rotate-180" : ""}`} aria-hidden="true" />
                   </span>
                 </button>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-4">
+                  <div className="flex flex-wrap gap-2" role="tablist" aria-label="Evaluation status filter">
+                    {(["pending", "published", "archived", "all"] as const).map((status) => (
+                      <button
+                        key={status}
+                        type="button"
+                        role="tab"
+                        aria-selected={evaluationStatusFilter === status}
+                        onClick={() => setEvaluationStatusFilter(status)}
+                        className={`rounded-md border px-3 py-1.5 text-xs capitalize transition ${evaluationStatusFilter === status ? "border-amber-500/40 bg-amber-500/10 text-amber-300" : "border-border text-stone-400 hover:text-stone-200"}`}
+                      >
+                        {status === "all" ? "All" : status}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="min-w-[220px] flex-1 sm:max-w-sm">
+                    <span className="sr-only">Search student or lesson</span>
+                    <input
+                      type="search"
+                      value={evaluationSearch}
+                      onChange={(event) => setEvaluationSearch(event.target.value)}
+                      placeholder="Search student or lesson..."
+                      className="h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-stone-200 outline-none placeholder:text-stone-600 focus:border-amber-500/40"
+                    />
+                  </label>
+                </div>
                 {isPendingSubmissionsExpanded && <div id="evaluation-pending-submissions-list" className="pointer-events-auto max-h-[380px] overflow-y-auto overscroll-contain">
                 {pendingSubmissionError && <p role="alert" className="mt-4 text-sm text-red-300">{pendingSubmissionError}</p>}
-                {pendingSubmissions.length > 0 ? (
+                {filteredEvaluationSubmissions.length > 0 ? (
                   <ul className="divide-y divide-border">
-                    {pendingSubmissions.map((submission) => {
+                    {filteredEvaluationSubmissions.map((submission) => {
                       const studentName = students.find((student) => student.id === submission.studentId || student.token === submission.studentId)?.name || "Student";
                       const lessonTitle = createdLessons.find((lesson) => lesson.id === submission.lessonId)?.title || "Lesson submission";
                       return (
@@ -8073,13 +8251,18 @@ export default function InstructorWorkstationPage({
                             <p className="truncate text-sm font-medium text-stone-200">{studentName}</p>
                             <p className="truncate text-xs text-stone-400">{lessonTitle}</p>
                             <p className="mt-1 text-[10px] text-stone-500">{submission.submittedAt ? new Date(submission.submittedAt).toLocaleString() : "Submission date unavailable"}</p>
+                            <span className={`mt-2 inline-flex rounded-full border px-2 py-0.5 text-[10px] capitalize ${submission.evaluationStatus === "published" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : submission.evaluationStatus === "archived" ? "border-slate-500/30 bg-slate-500/10 text-slate-300" : "border-amber-500/30 bg-amber-500/10 text-amber-300"}`}>{submission.evaluationStatus}</span>
                           </div>
-                          <button type="button" onClick={() => void openSubmissionForReview(submission.id)} disabled={openingSubmissionId !== null} className="shrink-0 rounded-md border border-amber-500/40 px-3 py-2 text-xs text-amber-400 transition hover:bg-amber-500/20 disabled:cursor-wait disabled:opacity-50">{openingSubmissionId === submission.id ? "Loading..." : "Review"}</button>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button type="button" onClick={() => void openSubmissionForReview(submission.id)} disabled={openingSubmissionId !== null} className="shrink-0 rounded-md border border-amber-500/40 px-3 py-2 text-xs text-amber-400 transition hover:bg-amber-500/20 disabled:cursor-wait disabled:opacity-50">{openingSubmissionId === submission.id ? "Loading..." : submission.evaluationStatus === "pending" ? "Review" : "Re-open"}</button>
+                            {submission.evaluationStatus === "published" && <button type="button" onClick={() => void updateLessonEvaluationArchiveStatus(submission, "archived")} className="shrink-0 rounded-md border border-border px-3 py-2 text-xs text-stone-300 transition hover:border-rose-500/40 hover:text-rose-300">Archive</button>}
+                            {submission.evaluationStatus === "archived" && evaluationStatusFilter === "archived" && <button type="button" onClick={() => void updateLessonEvaluationArchiveStatus(submission, "published")} className="shrink-0 rounded-md border border-emerald-500/30 px-3 py-2 text-xs text-emerald-300 transition hover:bg-emerald-500/10">Restore / Unarchive</button>}
+                          </div>
                         </li>
                       );
                     })}
                   </ul>
-                ) : !pendingSubmissionError ? <p className="mt-4 text-sm text-stone-500">There are no pending submissions to review.</p> : null}
+                ) : !pendingSubmissionError ? <p className="mt-4 text-sm text-stone-500">No {evaluationStatusFilter === "all" ? "" : `${evaluationStatusFilter} `}evaluations match this search.</p> : null}
                 </div>}
               </div>
             ) : selectedReviewSubmission && selectedStudent && (
@@ -8231,12 +8414,57 @@ export default function InstructorWorkstationPage({
                     const saved = await saveInstructorFeedback(selectedReviewSubmission.lessonId, selectedStudent.id, evaluation, selectedReviewSubmission.id);
                     if (reviewSubmissionIdRef.current !== selectedReviewSubmission.id) return;
                     setWorkstationState((previous) => ({ ...previous, submission: saved.submission || previous.submission, evaluation: saved.evaluation }));
+                    const rubricValues = ["task", "coherence", "lexical", "grammar"]
+                      .map((criterion) => Number(feedback.scores[criterion]))
+                      .filter(Number.isFinite);
+                    const averageScore = rubricValues.length
+                      ? Number((rubricValues.reduce((total, score) => total + score, 0) / rubricValues.length * 20).toFixed(1))
+                      : null;
+                    const pendingRecordsResolved = pendingSubmissions.filter((item) => (
+                      item.lessonId === selectedReviewSubmission.lessonId
+                      && item.studentId === selectedReviewSubmission.studentId
+                    )).length;
+                    setSubmittedAssignments((current) => current.map((item) => item.lessonId === selectedReviewSubmission.lessonId
+                      && item.studentId === selectedReviewSubmission.studentId
+                      ? { ...item, evaluationStatus: "published", evaluationScore: evaluation.totalScore ?? null, evaluationArchivedAt: null }
+                      : item));
+                    setPendingSubmissions((current) => current.filter((item) => (
+                      item.lessonId !== selectedReviewSubmission.lessonId
+                      || item.studentId !== selectedReviewSubmission.studentId
+                    )));
+                    setPendingSubmissionCount((current) => Math.max(0, current - pendingRecordsResolved));
+                    setEvaluationArchiveEntries((current) => {
+                      const entry: EvaluationArchiveEntry = {
+                        submission_id: selectedReviewSubmission.id,
+                        student_id: selectedReviewSubmission.studentId,
+                        assignment_id: selectedReviewSubmission.lessonId,
+                        title: createdLessons.find((lesson) => lesson.id === selectedReviewSubmission.lessonId)?.title || "Lesson",
+                        submitted_at: selectedReviewSubmission.submittedAt,
+                        status: "published",
+                        assignment_type: "lesson",
+                        average_score: averageScore,
+                        max_score: null,
+                        archived_at: null,
+                      };
+                      return [entry, ...current.filter((item) => (
+                        item.assignment_type !== "lesson"
+                        || item.assignment_id !== entry.assignment_id
+                        || item.student_id !== entry.student_id
+                      ))];
+                    });
                     setPublishStatus("Strengths, study plan, and evaluation synced with student view!");
                   }}
                 />
               </div>
             )}
-            </div> : <TestEvaluationPanel students={students.map((student) => ({ id: student.id, name: student.name }))} />}
+            </div> : <TestEvaluationPanel
+              students={students.map((student) => ({ id: student.id, name: student.name }))}
+              initialAttemptId={requestedTestAttemptId}
+              initialAttemptStatus={requestedTestAttemptStatus}
+              onEvaluationArchiveChange={(entry, attemptId) => setEvaluationArchiveEntries((current) => entry
+                ? [entry, ...current.filter((item) => item.submission_id !== attemptId)]
+                : current.filter((item) => item.submission_id !== attemptId))}
+            />}
           </section>
         )}
       </div>

@@ -59,6 +59,11 @@ async function getSubmissionContext(submissionId: string, user: SessionUser, cli
 function mapEvaluation(row: Record<string, any>, submissionId: string) {
   const details = row.criterion_feedback && typeof row.criterion_feedback === "object" ? row.criterion_feedback : {};
   const comments = typeof details.overallComments === "string" ? details.overallComments : row.comments || "";
+  const status = row.status === "archived"
+    ? "archived"
+    : row.status === "published" || row.is_published === true
+      ? "published"
+      : "pending";
   return {
     id: row.id,
     submission_id: submissionId,
@@ -69,6 +74,10 @@ function mapEvaluation(row: Record<string, any>, submissionId: string) {
     taskAnswerOverrides: hasObjectValue(details.taskAnswerOverrides) ? details.taskAnswerOverrides : {},
     taskModelAnswerOverrides: hasObjectValue(details.taskModelAnswerOverrides) ? details.taskModelAnswerOverrides : {},
     taskOverrideAudit: hasObjectValue(details.taskOverrideAudit) ? details.taskOverrideAudit : {},
+    status,
+    archived_at: row.archived_at || null,
+    archived_by: row.archived_by || null,
+    published: status === "published",
   };
 }
 
@@ -127,8 +136,12 @@ export async function GET(request: Request) {
       if ("response" in context) return context.response;
       submission = context.submission;
     } else if (evaluationId) {
+      const visibility = user.role === "student"
+        ? "status = 'published' AND is_published = true"
+        : "status IN ('published', 'archived')";
       const result = await getPostgresPool().query<{ id: string; lesson_id: string; student_id: string }>(
-        "SELECT id, lesson_id::text, student_id::text FROM public.instructor_feedback WHERE id = $1::uuid AND is_published = true",
+        `SELECT id, lesson_id::text, student_id::text FROM public.instructor_feedback
+         WHERE id = $1::uuid AND ${visibility}`,
         [evaluationId],
       );
       const feedback = result.rows[0];
@@ -147,7 +160,7 @@ export async function GET(request: Request) {
       const context = await getSubmissionContext(submission.id, user);
       if ("response" in context) return context.response;
       const resultEvaluation = await getPostgresPool().query(
-        "SELECT * FROM public.instructor_feedback WHERE id = $1::uuid AND is_published = true",
+        `SELECT * FROM public.instructor_feedback WHERE id = $1::uuid AND ${visibility}`,
         [evaluationId],
       );
       return NextResponse.json({ evaluation: mapEvaluation(resultEvaluation.rows[0], submission.id) });
@@ -192,7 +205,7 @@ export async function GET(request: Request) {
            WHERE lesson_id = feedback.lesson_id AND student_id = feedback.student_id
            ORDER BY submitted_at DESC LIMIT 1
          ) AS submissions ON true
-         WHERE feedback.is_published = true
+         WHERE feedback.status IN ('published', 'archived')
            AND ($1::text = 'admin' OR lessons.instructor_id::text = $2)
            AND ($3::text IS NULL OR feedback.lesson_id::text = $3)
          ORDER BY feedback.updated_at DESC`,
@@ -211,9 +224,12 @@ export async function GET(request: Request) {
        WHERE submission_id = $1::uuid AND ($2::text = 'admin' OR instructor_id::text = $3)`,
       [submission.id, user.role, user.id],
     );
+    const feedbackVisibility = user.role === "student"
+      ? "status = 'published' AND is_published = true"
+      : "status IN ('published', 'archived')";
     const published = await getPostgresPool().query(
       `SELECT * FROM public.instructor_feedback
-       WHERE lesson_id = $1::uuid AND student_id = $2::uuid AND is_published = true`,
+       WHERE lesson_id = $1::uuid AND student_id = $2::uuid AND ${feedbackVisibility}`,
       [submission.lesson_id, submission.student_id],
     );
     const feedback = published.rows[0]
@@ -276,12 +292,14 @@ export async function POST(request: Request) {
         await client.query("ROLLBACK");
         return NextResponse.json({ error: "Student wallet not found." }, { status: 404 });
       }
-      const existingFeedback = await client.query<{ is_published: boolean }>(
-        `SELECT is_published FROM public.instructor_feedback
+      const existingFeedback = await client.query<{ status: string }>(
+        `SELECT status FROM public.instructor_feedback
          WHERE lesson_id = $1::uuid AND student_id = $2::uuid FOR UPDATE`,
         [submission.lesson_id, submission.student_id],
       );
-      if (wallet.balance < 0 || (!existingFeedback.rows[0]?.is_published && wallet.balance <= 0)) {
+      const hasPublishedHistory = existingFeedback.rows[0]?.status === "published"
+        || existingFeedback.rows[0]?.status === "archived";
+      if (wallet.balance < 0 || (!hasPublishedHistory && wallet.balance <= 0)) {
         await client.query("COMMIT");
         return NextResponse.json({
           code: wallet.balance < 0 ? "CREDITS_NEGATIVE" : "CREDITS_DEPLETED",
@@ -331,9 +349,9 @@ export async function POST(request: Request) {
       `INSERT INTO public.instructor_feedback
          (lesson_id, student_id, instructor_id, scores, rubric_scores, total_score,
           criterion_feedback, comments, strengths, areas_to_improve, study_hub_prescription,
-          voice_feedback_url, is_published, updated_at)
+          voice_feedback_url, is_published, status, archived_at, archived_by, updated_at)
        VALUES ($1::uuid, $2::uuid, $3::uuid, $4::jsonb, $4::jsonb, $5,
-               $6::jsonb, $7, $8, $9, $10, $11, true, now())
+               $6::jsonb, $7, $8, $9, $10, $11, true, 'published', NULL, NULL, now())
        ON CONFLICT (lesson_id, student_id) DO UPDATE SET
          instructor_id = EXCLUDED.instructor_id,
          scores = EXCLUDED.scores,
@@ -346,6 +364,9 @@ export async function POST(request: Request) {
          study_hub_prescription = EXCLUDED.study_hub_prescription,
          voice_feedback_url = EXCLUDED.voice_feedback_url,
          is_published = true,
+         status = 'published',
+         archived_at = NULL,
+         archived_by = NULL,
          updated_at = now()
        RETURNING *`,
       [
@@ -362,7 +383,13 @@ export async function POST(request: Request) {
     await client.query("COMMIT");
     const result = feedback.rows[0];
     return NextResponse.json({
-      evaluation: { ...savedEvaluation, published: true },
+      evaluation: {
+        ...savedEvaluation,
+        published: true,
+        evaluationStatus: "published",
+        archivedAt: null,
+        archivedBy: null,
+      },
       saved: true,
       record: {
         id: result.id,
@@ -373,6 +400,76 @@ export async function POST(request: Request) {
         evaluated_at: result.updated_at,
       },
     });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    return databaseError(error);
+  } finally {
+    client.release();
+  }
+}
+
+export async function PATCH(request: Request) {
+  const access = await authorizedUser();
+  if ("response" in access) return access.response;
+  const { user } = access;
+  if (user.role !== "instructor" && user.role !== "admin") {
+    return NextResponse.json({ error: "Only instructors can archive or restore evaluations." }, { status: 403 });
+  }
+  const body = await parseBody(request);
+  if (body instanceof NextResponse) return body;
+  const submissionId = typeof body.submissionId === "string" ? body.submissionId : "";
+  const status = body.status;
+  if (!uuidPattern.test(submissionId) || (status !== "published" && status !== "archived")) {
+    return NextResponse.json({ error: "Provide a submission identifier and valid evaluation status." }, { status: 400 });
+  }
+
+  const client = await getPostgresPool().connect();
+  try {
+    await initializeDatabase();
+    await client.query("BEGIN");
+    const context = await getSubmissionContext(submissionId, user, client);
+    if ("response" in context) {
+      await client.query("ROLLBACK");
+      return context.response;
+    }
+    const currentResult = await client.query<Record<string, any>>(
+      `SELECT * FROM public.instructor_feedback
+       WHERE lesson_id = $1::uuid AND student_id = $2::uuid
+       FOR UPDATE`,
+      [context.submission.lesson_id, context.submission.student_id],
+    );
+    const current = currentResult.rows[0];
+    if (!current) {
+      await client.query("ROLLBACK");
+      return NextResponse.json({ error: "Evaluation not found." }, { status: 404 });
+    }
+    const currentStatus = current.status === "archived"
+      ? "archived"
+      : current.status === "published" || current.is_published
+        ? "published"
+        : "pending";
+    if ((status === "archived" && currentStatus !== "published")
+      || (status === "published" && currentStatus !== "archived" && currentStatus !== "published")) {
+      await client.query("ROLLBACK");
+      return NextResponse.json({ error: "Only published evaluations can be archived, and only archived evaluations can be restored." }, { status: 409 });
+    }
+    if (currentStatus === status) {
+      await client.query("COMMIT");
+      return NextResponse.json({ evaluation: mapEvaluation(current, submissionId) });
+    }
+    const updated = await client.query<Record<string, any>>(
+      `UPDATE public.instructor_feedback
+       SET status = $2,
+           is_published = ($2 = 'published'),
+           archived_at = CASE WHEN $2 = 'archived' THEN now() ELSE NULL END,
+           archived_by = CASE WHEN $2 = 'archived' THEN $3::uuid ELSE NULL END,
+           updated_at = now()
+       WHERE id = $1::uuid
+       RETURNING *`,
+      [current.id, status, user.id],
+    );
+    await client.query("COMMIT");
+    return NextResponse.json({ evaluation: mapEvaluation(updated.rows[0], submissionId) });
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
     return databaseError(error);

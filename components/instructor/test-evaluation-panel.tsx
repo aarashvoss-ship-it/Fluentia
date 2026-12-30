@@ -15,7 +15,9 @@ interface EvaluationData {
   totalScore: number;
   maxScore: number;
   overallFeedback: string;
-  status: "draft" | "published";
+  status: "draft" | "published" | "archived";
+  archivedAt?: string | null;
+  archivedBy?: string | null;
   complete: boolean;
 }
 
@@ -32,9 +34,23 @@ interface TestReviewAttempt {
 
 interface TestEvaluationPanelProps {
   students: Array<{ id: string; name: string }>;
+  initialAttemptId?: string | null;
+  initialAttemptStatus?: "published" | "archived";
+  onEvaluationArchiveChange?: (entry: {
+    submission_id: string;
+    student_id: string;
+    assignment_id: string;
+    title: string;
+    submitted_at: string | null;
+    status: "published" | "archived";
+    assignment_type: "test";
+    average_score: number | null;
+    max_score: number;
+    archived_at: string | null;
+  } | null, attemptId: string) => void;
 }
 
-export function TestEvaluationPanel({ students }: TestEvaluationPanelProps) {
+export function TestEvaluationPanel({ students, initialAttemptId, initialAttemptStatus, onEvaluationArchiveChange }: TestEvaluationPanelProps) {
   const [attempts, setAttempts] = useState<TestReviewAttempt[]>([]);
   const [selectedAttemptId, setSelectedAttemptId] = useState("");
   const [questionScores, setQuestionScores] = useState<Record<string, TestQuestionScore>>({});
@@ -43,6 +59,8 @@ export function TestEvaluationPanel({ students }: TestEvaluationPanelProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"pending" | "published" | "archived" | "all">(initialAttemptStatus || "pending");
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -53,7 +71,12 @@ export function TestEvaluationPanel({ students }: TestEvaluationPanelProps) {
         if (active) {
           const nextAttempts = result.attempts || [];
           setAttempts(nextAttempts);
-          setSelectedAttemptId((current) => current || nextAttempts[0]?.id || "");
+          setSelectedAttemptId((current) => (
+            (initialAttemptId && nextAttempts.some((attempt) => attempt.id === initialAttemptId) && initialAttemptId)
+            || (current && nextAttempts.some((attempt) => attempt.id === current) && current)
+            || nextAttempts[0]?.id
+            || ""
+          ));
         }
       })
       .catch((loadError: unknown) => {
@@ -61,7 +84,7 @@ export function TestEvaluationPanel({ students }: TestEvaluationPanelProps) {
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [initialAttemptId, initialAttemptStatus]);
 
   const selectedAttempt = attempts.find((attempt) => attempt.id === selectedAttemptId) || null;
 
@@ -75,6 +98,8 @@ export function TestEvaluationPanel({ students }: TestEvaluationPanelProps) {
 
   async function saveEvaluation(status: "draft" | "published") {
     if (!selectedAttempt) return;
+    if (status === "published" && selectedAttempt.evaluation.status === "archived"
+      && !window.confirm("Republish this archived test evaluation so it is visible to the student again?")) return;
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -94,9 +119,74 @@ export function TestEvaluationPanel({ students }: TestEvaluationPanelProps) {
       setAttempts((current) => current.map((attempt) => attempt.id === selectedAttempt.id
         ? { ...attempt, evaluation: result.evaluation! }
         : attempt));
+      if (result.evaluation.status === "published" || result.evaluation.status === "archived") {
+        onEvaluationArchiveChange?.({
+          submission_id: selectedAttempt.id,
+          student_id: selectedAttempt.studentId,
+          assignment_id: selectedAttempt.testId,
+          title: selectedAttempt.testTitle,
+          submitted_at: selectedAttempt.submittedAt,
+          status: result.evaluation.status,
+          assignment_type: "test",
+          average_score: result.evaluation.maxScore > 0
+            ? Number((result.evaluation.totalScore / result.evaluation.maxScore * 100).toFixed(1))
+            : null,
+          max_score: 100,
+          archived_at: result.evaluation.archivedAt || null,
+        }, selectedAttempt.id);
+      } else {
+        onEvaluationArchiveChange?.(null, selectedAttempt.id);
+      }
       setNotice(status === "published" ? "Results published to the student." : "Evaluation draft saved.");
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Unable to save this evaluation.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function updateArchiveStatus(attempt: TestReviewAttempt, status: "published" | "archived") {
+    if (status === "archived"
+      && !window.confirm(`Archive ${attempt.testTitle}'s published evaluation? The result and feedback will be retained.`)) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/instructor/test-evaluations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ attemptId: attempt.id, status }),
+      });
+      const result = await response.json() as { error?: string; status?: "published" | "archived" };
+      if (!response.ok || !result.status) throw new Error(result.error || "Unable to update this evaluation status.");
+      setAttempts((current) => current.map((item) => item.id === attempt.id
+        ? {
+          ...item,
+          evaluation: {
+            ...item.evaluation,
+            status: result.status!,
+            archivedAt: result.status === "archived" ? new Date().toISOString() : null,
+            archivedBy: result.status === "archived" ? item.evaluation.archivedBy : null,
+          },
+        }
+        : item));
+      onEvaluationArchiveChange?.({
+        submission_id: attempt.id,
+        student_id: attempt.studentId,
+        assignment_id: attempt.testId,
+        title: attempt.testTitle,
+        submitted_at: attempt.submittedAt,
+        status: result.status,
+        assignment_type: "test",
+        average_score: attempt.evaluation.maxScore > 0
+          ? Number((attempt.evaluation.totalScore / attempt.evaluation.maxScore * 100).toFixed(1))
+          : null,
+        max_score: 100,
+        archived_at: result.status === "archived" ? new Date().toISOString() : null,
+      }, attempt.id);
+      setNotice(status === "archived" ? "Evaluation archived; its result and feedback remain available." : "Evaluation restored and published to the student.");
+    } catch (statusError) {
+      setError(statusError instanceof Error ? statusError.message : "Unable to update this evaluation status.");
     } finally {
       setSaving(false);
     }
@@ -117,6 +207,19 @@ export function TestEvaluationPanel({ students }: TestEvaluationPanelProps) {
   ), 0);
   const currentMax = Object.values(questionScores).reduce((total, item) => total + item.maxScore, 0);
   const manualComplete = Object.values(questionScores).every((item) => !item.manualRequired || item.manualScore !== null);
+  const searchTerm = search.trim().toLocaleLowerCase();
+  const visibleAttempts = attempts.filter((attempt) => {
+    const matchesStatus = statusFilter === "all"
+      || (statusFilter === "pending" ? attempt.evaluation.status === "draft" : attempt.evaluation.status === statusFilter);
+    const studentName = students.find((student) => student.id === attempt.studentId)?.name || "";
+    return matchesStatus && (!searchTerm || `${studentName} ${attempt.testTitle}`.toLocaleLowerCase().includes(searchTerm));
+  });
+
+  useEffect(() => {
+    if (visibleAttempts.length && !visibleAttempts.some((attempt) => attempt.id === selectedAttemptId)) {
+      setSelectedAttemptId(visibleAttempts[0].id);
+    }
+  }, [selectedAttemptId, visibleAttempts]);
 
   return (
     <section className="space-y-5" aria-label="Test evaluation workspace">
@@ -127,14 +230,28 @@ export function TestEvaluationPanel({ students }: TestEvaluationPanelProps) {
         </div>
         {selectedAttempt && <div className="text-right text-xs text-stone-400">
           <p>{currentScore.toFixed(0)} / {currentMax.toFixed(0)} points</p>
-          <span className={`mt-1 inline-flex rounded-full border px-2.5 py-1 text-[10px] font-medium uppercase ${selectedAttempt.evaluation.status === "published" ? "border-emerald-500/30 bg-emerald-500/[0.06] text-emerald-300" : "border-amber-500/30 bg-amber-500/[0.06] text-amber-300"}`}>
-            {selectedAttempt.evaluation.status === "published" ? "Published" : "Draft"}
+          <span className={`mt-1 inline-flex rounded-full border px-2.5 py-1 text-[10px] font-medium uppercase ${selectedAttempt.evaluation.status === "published" ? "border-emerald-500/30 bg-emerald-500/[0.06] text-emerald-300" : selectedAttempt.evaluation.status === "archived" ? "border-slate-500/30 bg-slate-500/[0.06] text-slate-300" : "border-amber-500/30 bg-amber-500/[0.06] text-amber-300"}`}>
+            {selectedAttempt.evaluation.status === "draft" ? "Pending" : selectedAttempt.evaluation.status}
           </span>
         </div>}
       </header>
 
       {error && <p role="alert" aria-live="assertive" className="rounded-md border border-rose-500/30 bg-rose-500/[0.06] px-3 py-2 text-sm text-rose-200">{error}</p>}
       {notice && <p role="status" aria-live="polite" className="rounded-md border border-emerald-500/25 bg-emerald-500/[0.06] px-3 py-2 text-sm text-emerald-200">{notice}</p>}
+
+      {!loading && attempts.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Test evaluation status filter">
+          {(["pending", "published", "archived", "all"] as const).map((status) => (
+            <button key={status} type="button" role="tab" aria-selected={statusFilter === status} onClick={() => setStatusFilter(status)} className={`rounded-md border px-3 py-1.5 text-xs capitalize transition ${statusFilter === status ? "border-amber-500/40 bg-amber-500/10 text-amber-300" : "border-border text-stone-400 hover:text-stone-200"}`}>
+              {status === "all" ? "All" : status}
+            </button>
+          ))}
+        </div>
+        <label className="min-w-[220px] flex-1 sm:max-w-sm">
+          <span className="sr-only">Search student or test</span>
+          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search student or test..." className="h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-stone-200 outline-none placeholder:text-stone-600 focus:border-amber-500/40" />
+        </label>
+      </div>}
 
       {loading ? (
         <p className="py-10 text-center text-sm text-stone-400">Loading submitted tests...</p>
@@ -143,12 +260,15 @@ export function TestEvaluationPanel({ students }: TestEvaluationPanelProps) {
           <p className="text-sm font-medium text-stone-200">No test submissions to review</p>
           <p className="mt-1 text-xs text-stone-500">Submitted assigned tests will appear here.</p>
         </div>
+      ) : visibleAttempts.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-border px-5 py-10 text-center text-sm text-stone-500">No {statusFilter === "all" ? "" : `${statusFilter} `}test evaluations match this search.</p>
       ) : (
         <div className="grid gap-5 xl:grid-cols-[minmax(240px,0.8fr)_minmax(0,2fr)]">
           <aside className="max-h-[70vh] overflow-y-auto rounded-lg border border-border bg-surface/50">
             <ul className="divide-y divide-border">
-              {attempts.map((attempt) => {
+              {visibleAttempts.map((attempt) => {
                 const studentName = students.find((student) => student.id === attempt.studentId)?.name || "Student";
+                const attemptStatus = attempt.evaluation.status === "draft" ? "pending" : attempt.evaluation.status;
                 return <li key={attempt.id}>
                   <button
                     type="button"
@@ -161,8 +281,8 @@ export function TestEvaluationPanel({ students }: TestEvaluationPanelProps) {
                     <span className="mt-1 block text-[10px] text-stone-500">
                       {attempt.submittedAt ? new Date(attempt.submittedAt).toLocaleString() : "Submission date unavailable"}
                     </span>
-                    <span className={`mt-2 inline-flex rounded-sm border px-2 py-0.5 text-[10px] uppercase ${attempt.evaluation.status === "published" ? "border-emerald-500/30 text-emerald-300" : "border-amber-500/30 text-amber-300"}`}>
-                      {attempt.evaluation.status}
+                    <span className={`mt-2 inline-flex rounded-sm border px-2 py-0.5 text-[10px] uppercase ${attemptStatus === "published" ? "border-emerald-500/30 text-emerald-300" : attemptStatus === "archived" ? "border-slate-500/30 text-slate-300" : "border-amber-500/30 text-amber-300"}`}>
+                      {attemptStatus}
                     </span>
                   </button>
                 </li>;
@@ -183,8 +303,10 @@ export function TestEvaluationPanel({ students }: TestEvaluationPanelProps) {
                 </button>
                 <button type="button" onClick={() => void saveEvaluation("published")} disabled={saving || !manualComplete} className="inline-flex items-center gap-2 rounded-md bg-amber-500 px-3 py-2 text-xs font-semibold text-stone-950 hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50">
                   {saving ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                  Publish results
+                  {selectedAttempt.evaluation.status === "archived" ? "Republish results" : "Publish results"}
                 </button>
+                {selectedAttempt.evaluation.status === "published" && <button type="button" onClick={() => void updateArchiveStatus(selectedAttempt, "archived")} disabled={saving} className="rounded-md border border-border px-3 py-2 text-xs text-stone-300 transition hover:border-rose-500/40 hover:text-rose-300 disabled:opacity-50">Archive</button>}
+                {selectedAttempt.evaluation.status === "archived" && statusFilter === "archived" && <button type="button" onClick={() => void updateArchiveStatus(selectedAttempt, "published")} disabled={saving} className="rounded-md border border-emerald-500/30 px-3 py-2 text-xs text-emerald-300 transition hover:bg-emerald-500/10 disabled:opacity-50">Restore / Unarchive</button>}
               </div>
             </div>
 
@@ -266,6 +388,7 @@ export function TestEvaluationPanel({ students }: TestEvaluationPanelProps) {
             </label>
             {!manualComplete && <p className="text-xs text-amber-300">Score each manual-review question before publishing.</p>}
             {selectedAttempt.evaluation.status === "published" && <p className="flex items-center gap-1.5 text-xs text-emerald-300"><Check className="h-3.5 w-3.5" />Published results are visible to the student.</p>}
+            {selectedAttempt.evaluation.status === "archived" && <p className="text-xs text-slate-300">This evaluation is archived and hidden from the student until republished.</p>}
           </div>}
         </div>
       )}

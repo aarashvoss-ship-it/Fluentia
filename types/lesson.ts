@@ -480,6 +480,9 @@ export interface LessonEvaluation {
   studyHubPrescription?: string;
   voiceFeedbackUrl?: string;
   published?: boolean;
+  evaluationStatus?: "pending" | "published" | "archived";
+  archivedAt?: string | null;
+  archivedBy?: string | null;
 }
 
 export interface UnifiedReportTask {
