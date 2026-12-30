@@ -157,75 +157,153 @@ async function loadSubmissionSummary(
   }
 }
 
-async function loadLessonEvaluationArchive(pool: ReturnType<typeof getPostgresPool>, role: string, userId: string) {
-  const result = await pool.query(
-    `SELECT submissions.id::text AS submission_id,
-            submissions.student_id::text AS student_id,
-            lessons.id::text AS assignment_id,
-            lessons.title,
-            submissions.submitted_at,
-            CASE WHEN feedback.status = 'archived' THEN 'archived' ELSE 'published' END AS status,
-            'lesson'::text AS assignment_type,
-            score_summary.average_score,
-            NULL::numeric AS max_score,
-            feedback.archived_at
-     FROM public.instructor_feedback AS feedback
-     JOIN public.lessons AS lessons ON lessons.id = feedback.lesson_id
-     JOIN LATERAL (
-       SELECT id, submitted_at
-       FROM public.submissions
-       WHERE lesson_id = feedback.lesson_id
-         AND student_id = feedback.student_id
-         AND (status IS NULL OR status NOT IN (${NON_REVIEWABLE_SUBMISSION_STATUSES}))
-       ORDER BY submitted_at DESC NULLS LAST, id DESC
-       LIMIT 1
-     ) AS submissions ON true
-     LEFT JOIN LATERAL (
-       SELECT ROUND(AVG((item.value)::numeric * 20), 1) AS average_score
-       FROM jsonb_each_text(
-         CASE WHEN jsonb_typeof(feedback.scores) = 'object'
-           THEN feedback.scores ELSE '{}'::jsonb
-         END
-       ) AS item
-       WHERE item.key IN ('task', 'coherence', 'lexical', 'grammar')
-         AND item.value ~ '^-?[0-9]+([.][0-9]+)?$'
-     ) AS score_summary ON true
-     WHERE (feedback.status IN ('published', 'archived') OR feedback.is_published = true)
-       AND ($1::text = 'admin' OR lessons.instructor_id = $2::uuid)`,
-    [role, userId],
-  );
-  return result.rows;
+async function loadLessonEvaluationArchive(
+  pool: ReturnType<typeof getPostgresPool>,
+  role: string,
+  userId: string,
+  warnings: SummaryWarning[],
+) {
+  try {
+    const result = await pool.query(
+      `SELECT submissions.id::text AS submission_id,
+              submissions.student_id::text AS student_id,
+              lessons.id::text AS assignment_id,
+              lessons.title,
+              submissions.submitted_at,
+              CASE WHEN feedback.status = 'archived' THEN 'archived' ELSE 'published' END AS status,
+              'lesson'::text AS assignment_type,
+              score_summary.average_score,
+              NULL::numeric AS max_score,
+              feedback.archived_at
+       FROM public.instructor_feedback AS feedback
+       JOIN public.lessons AS lessons ON lessons.id = feedback.lesson_id
+       JOIN LATERAL (
+         SELECT id, student_id, submitted_at
+         FROM public.submissions
+         WHERE lesson_id = feedback.lesson_id
+           AND student_id = feedback.student_id
+         ORDER BY submitted_at DESC NULLS LAST, id DESC
+         LIMIT 1
+       ) AS submissions ON true
+       LEFT JOIN LATERAL (
+         SELECT ROUND(AVG((item.value)::numeric * 20), 1) AS average_score
+         FROM jsonb_each_text(
+           CASE WHEN jsonb_typeof(feedback.scores) = 'object'
+             THEN feedback.scores ELSE '{}'::jsonb
+           END
+         ) AS item
+         WHERE item.key IN ('task', 'coherence', 'lexical', 'grammar')
+           AND item.value ~ '^-?[0-9]+([.][0-9]+)?$'
+       ) AS score_summary ON true
+       WHERE (feedback.status IN ('published', 'archived') OR feedback.is_published = true)
+         AND ($1::text = 'admin' OR lessons.instructor_id = $2::uuid)`,
+      [role, userId],
+    );
+    return result.rows;
+  } catch (error) {
+    if (databaseErrorCode(error) !== "42703") throw error;
+    logSummaryFailure("lesson evaluation archive metadata; published fallback", error, warnings);
+    const result = await pool.query(
+      `SELECT submissions.id::text AS submission_id,
+              submissions.student_id::text AS student_id,
+              lessons.id::text AS assignment_id,
+              lessons.title,
+              submissions.submitted_at,
+              'published'::text AS status,
+              'lesson'::text AS assignment_type,
+              score_summary.average_score,
+              NULL::numeric AS max_score,
+              NULL::timestamptz AS archived_at
+       FROM public.instructor_feedback AS feedback
+       JOIN public.lessons AS lessons ON lessons.id = feedback.lesson_id
+       JOIN LATERAL (
+         SELECT id, student_id, submitted_at
+         FROM public.submissions
+         WHERE lesson_id = feedback.lesson_id
+           AND student_id = feedback.student_id
+         ORDER BY submitted_at DESC NULLS LAST, id DESC
+         LIMIT 1
+       ) AS submissions ON true
+       LEFT JOIN LATERAL (
+         SELECT ROUND(AVG((item.value)::numeric * 20), 1) AS average_score
+         FROM jsonb_each_text(
+           CASE WHEN jsonb_typeof(feedback.scores) = 'object'
+             THEN feedback.scores ELSE '{}'::jsonb
+           END
+         ) AS item
+         WHERE item.key IN ('task', 'coherence', 'lexical', 'grammar')
+           AND item.value ~ '^-?[0-9]+([.][0-9]+)?$'
+       ) AS score_summary ON true
+       WHERE feedback.is_published = true
+         AND ($1::text = 'admin' OR lessons.instructor_id = $2::uuid)`,
+      [role, userId],
+    );
+    return result.rows;
+  }
 }
 
-async function loadTestEvaluationArchive(pool: ReturnType<typeof getPostgresPool>, role: string, userId: string) {
-  const result = await pool.query(
-    `SELECT attempts.id::text AS submission_id,
-            attempts.student_id::text AS student_id,
-            tests.id::text AS assignment_id,
-            tests.title,
-            attempts.submitted_at,
-            CASE
-              WHEN evaluations.status = 'archived' OR evaluations.archived_at IS NOT NULL THEN 'archived'
-              ELSE 'published'
-            END AS status,
-            'test'::text AS assignment_type,
-            CASE WHEN evaluations.max_score > 0
-              THEN ROUND(evaluations.total_score / evaluations.max_score * 100, 1)
-              ELSE NULL
-            END AS average_score,
-            100::numeric AS max_score,
-            evaluations.archived_at
-     FROM public.instructor_test_evaluations AS evaluations
-     JOIN public.instructor_test_attempts AS attempts ON attempts.id = evaluations.attempt_id
-     JOIN public.instructor_tests AS tests ON tests.id = evaluations.test_id
-     WHERE (evaluations.status IN ('published', 'archived')
-        OR evaluations.published_at IS NOT NULL
-        OR evaluations.archived_at IS NOT NULL)
-       AND ($1::text = 'admin' OR tests.created_by = $2::uuid)
-     ORDER BY attempts.submitted_at DESC NULLS LAST`,
-    [role, userId],
-  );
-  return result.rows;
+async function loadTestEvaluationArchive(
+  pool: ReturnType<typeof getPostgresPool>,
+  role: string,
+  userId: string,
+  warnings: SummaryWarning[],
+) {
+  try {
+    const result = await pool.query(
+      `SELECT attempts.id::text AS submission_id,
+              attempts.student_id::text AS student_id,
+              tests.id::text AS assignment_id,
+              tests.title,
+              attempts.submitted_at,
+              CASE
+                WHEN evaluations.status = 'archived' OR evaluations.archived_at IS NOT NULL THEN 'archived'
+                ELSE 'published'
+              END AS status,
+              'test'::text AS assignment_type,
+              CASE WHEN evaluations.max_score > 0
+                THEN ROUND(evaluations.total_score / evaluations.max_score * 100, 1)
+                ELSE NULL
+              END AS average_score,
+              100::numeric AS max_score,
+              evaluations.archived_at
+       FROM public.instructor_test_evaluations AS evaluations
+       JOIN public.instructor_test_attempts AS attempts ON attempts.id = evaluations.attempt_id
+       JOIN public.instructor_tests AS tests ON tests.id = evaluations.test_id
+       WHERE (evaluations.status IN ('published', 'archived')
+          OR evaluations.published_at IS NOT NULL
+          OR evaluations.archived_at IS NOT NULL)
+         AND ($1::text = 'admin' OR tests.created_by = $2::uuid)
+       ORDER BY attempts.submitted_at DESC NULLS LAST`,
+      [role, userId],
+    );
+    return result.rows;
+  } catch (error) {
+    if (databaseErrorCode(error) !== "42703") throw error;
+    logSummaryFailure("test evaluation archive metadata; status fallback", error, warnings);
+    const result = await pool.query(
+      `SELECT attempts.id::text AS submission_id,
+              attempts.student_id::text AS student_id,
+              tests.id::text AS assignment_id,
+              tests.title,
+              attempts.submitted_at,
+              CASE WHEN evaluations.status = 'archived' THEN 'archived' ELSE 'published' END AS status,
+              'test'::text AS assignment_type,
+              CASE WHEN evaluations.max_score > 0
+                THEN ROUND(evaluations.total_score / evaluations.max_score * 100, 1)
+                ELSE NULL
+              END AS average_score,
+              100::numeric AS max_score,
+              NULL::timestamptz AS archived_at
+       FROM public.instructor_test_evaluations AS evaluations
+       JOIN public.instructor_test_attempts AS attempts ON attempts.id = evaluations.attempt_id
+       JOIN public.instructor_tests AS tests ON tests.id = evaluations.test_id
+       WHERE evaluations.status IN ('published', 'archived')
+         AND ($1::text = 'admin' OR tests.created_by = $2::uuid)
+       ORDER BY attempts.submitted_at DESC NULLS LAST`,
+      [role, userId],
+    );
+    return result.rows;
+  }
 }
 
 export async function GET() {
@@ -294,13 +372,13 @@ export async function GET() {
       captureSummarySection(
         "lesson evaluation archive",
         [],
-        () => loadLessonEvaluationArchive(pool, user.role, user.id),
+        () => loadLessonEvaluationArchive(pool, user.role, user.id, warnings),
         warnings,
       ),
       captureSummarySection(
         "test evaluation archive",
         [],
-        () => loadTestEvaluationArchive(pool, user.role, user.id),
+        () => loadTestEvaluationArchive(pool, user.role, user.id, warnings),
         warnings,
       ),
     ]);
