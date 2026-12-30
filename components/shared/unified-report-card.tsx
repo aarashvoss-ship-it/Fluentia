@@ -24,7 +24,9 @@ import {
   type ReportCardTestSummary,
   formatOverallRubricTotal,
   formatRubricScore,
+  getRubricTier,
   getRubricScale,
+  convertRubricScore,
   normalizeRubricScore,
   roundRubricScoreForScale,
 } from "@/lib/rubric-scoring";
@@ -361,7 +363,6 @@ export function UnifiedReportCard({
             return Boolean((taskScoresForStage && Object.keys(taskScoresForStage).length > 0)
               || getStageTaskValue(displayStages, taskFeedback, stage.id, task.id)?.trim()
               || getStageTaskValue(displayStages, inlineCorrections, stage.id, task.id)?.trim()
-              || taskNotes?.tier?.trim()
               || taskNotes?.extraNote?.trim()
               || Object.values(taskNotes?.criteria || {}).some((note) => note.strength?.trim() || note.gapFix?.trim()));
           });
@@ -413,7 +414,6 @@ export function UnifiedReportCard({
               const taskScoresForStage = getStageTaskValue(displayStages, taskScores, stage.id, task.id);
               const taskScaleForStage = getStageTaskValue(displayStages, taskRubricScales, stage.id, task.id);
               const hasTaskFeedback = Boolean(combineTaskFeedback(taskFeedbackText, taskInlineCorrection, 3)
-                || taskRubricFeedbackForStage?.tier?.trim()
                 || taskRubricFeedbackForStage?.extraNote?.trim()
                 || Object.values(taskRubricFeedbackForStage?.criteria || {}).some((note) => note.strength?.trim() || note.gapFix?.trim()));
               return <article key={getEvaluationTaskKey(stage.id, task.id)} className="w-full min-w-0 rounded-lg border border-border bg-background p-4">
@@ -435,23 +435,53 @@ export function UnifiedReportCard({
               </div>}
               {!isInstructorView && (taskScoresForStage || hasTaskFeedback) && <div className="mt-3 rounded-md border border-amber-500/20 bg-amber-500/5 p-3">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-200">Task rubric &amp; feedback</p>
-                {taskScoresForStage && <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                  {RUBRIC_CRITERIA.map((criterion) => {
+                {(taskScoresForStage || taskRubricFeedbackForStage?.criteria) && <div className="mt-2 overflow-x-auto">
+                  <table className="w-full min-w-[620px] table-fixed border-collapse text-left">
+                    <colgroup><col className="w-[34%]" /><col className="w-[15%]" /><col className="w-[15%]" /><col className="w-[18%]" /><col className="w-[18%]" /></colgroup>
+                    <thead>
+                      <tr className="border-b border-border text-[9px] font-semibold uppercase tracking-[0.1em] text-stone-500">
+                        <th className="px-2 py-1.5">Criterion</th>
+                        <th className="px-2 py-1.5">Score</th>
+                        <th className="px-2 py-1.5">Tier</th>
+                        <th className="px-2 py-1.5">+</th>
+                        <th className="px-2 py-1.5">-</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/60">
+                    {RUBRIC_CRITERIA.map((criterion) => {
                     const criterionNote = taskRubricFeedbackForStage?.criteria?.[criterion.id];
                     const scaleId = taskScaleForStage || effectiveStageRubricScales[stage.id];
-                    return <div key={criterion.id} className="rounded-md border border-border/70 bg-background/70 px-2.5 py-2">
-                      <p className="text-[10px] text-stone-400">{criterion.label}<span className="float-right text-amber-200">{formatRubricScore(roundRubricScoreForScale(taskScoresForStage[criterion.id] || 0, scaleId))}/{getRubricScale(scaleId).max}</span></p>
-                      {(criterionNote?.strength?.trim() || criterionNote?.gapFix?.trim()) && <div className="mt-1.5 space-y-1 text-[10px] leading-relaxed">
-                        {criterionNote.strength?.trim() && <p className="whitespace-pre-wrap break-words text-emerald-300">+ {criterionNote.strength.trim()}</p>}
-                        {criterionNote.gapFix?.trim() && <p className="whitespace-pre-wrap break-words text-rose-300">- {criterionNote.gapFix.trim()}</p>}
-                      </div>}
-                    </div>;
+                    const rawScore = taskScoresForStage?.[criterion.id];
+                    const score = typeof rawScore === "number" && Number.isFinite(rawScore)
+                      ? convertRubricScore(rawScore, scaleId, "percentage")
+                      : undefined;
+                    return <tr key={criterion.id}>
+                      <th scope="row" className="px-2 py-2 text-[10px] font-medium leading-relaxed text-stone-300">{criterion.label}</th>
+                      <td className="px-2 py-2 text-xs text-amber-200">{score === undefined ? "—" : `${formatRubricScore(score)}/100`}</td>
+                      <td className="px-2 py-2">{score === undefined ? <span className="text-[10px] text-stone-500">—</span> : <span className="inline-flex rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-1 text-[10px] font-medium text-amber-200">{getRubricTier(score)}</span>}</td>
+                      <td className="whitespace-pre-wrap break-words px-2 py-2 text-[10px] leading-relaxed text-emerald-300">{criterionNote?.strength?.trim() || "—"}</td>
+                      <td className="whitespace-pre-wrap break-words px-2 py-2 text-[10px] leading-relaxed text-rose-300">{criterionNote?.gapFix?.trim() || "—"}</td>
+                    </tr>;
                   })}
+                    </tbody>
+                    {(() => {
+                      const scores = RUBRIC_CRITERIA
+                        .map(({ id }) => taskScoresForStage?.[id])
+                        .filter((score): score is number => typeof score === "number" && Number.isFinite(score))
+                        .map((score) => convertRubricScore(score, taskScaleForStage || effectiveStageRubricScales[stage.id], "percentage"));
+                      const average = scores.length
+                        ? Math.round(scores.reduce((total, score) => total + score, 0) / scores.length)
+                        : undefined;
+                      return <tfoot>
+                        <tr className="border-t border-amber-500/20 bg-amber-500/5">
+                          <th colSpan={2} className="px-2 py-2 text-left text-[10px] font-semibold text-stone-300">Average Score {average === undefined ? "—" : `${average}/100`}</th>
+                          <td colSpan={3} className="px-2 py-2 text-[10px] font-medium text-amber-200">{average === undefined ? "—" : getRubricTier(average)}</td>
+                        </tr>
+                      </tfoot>;
+                    })()}
+                  </table>
                 </div>}
-                {(taskRubricFeedbackForStage?.tier?.trim() || taskRubricFeedbackForStage?.extraNote?.trim()) && <div className="mt-2 space-y-1 text-xs">
-                  {taskRubricFeedbackForStage.tier?.trim() && <p className="text-stone-400"><span className="font-medium text-stone-300">Tier:</span> {taskRubricFeedbackForStage.tier.trim()}</p>}
-                  {taskRubricFeedbackForStage.extraNote?.trim() && <p className="whitespace-pre-wrap break-words text-stone-300"><span className="font-medium text-stone-400">Instructor note:</span> {taskRubricFeedbackForStage.extraNote.trim()}</p>}
-                </div>}
+                {taskRubricFeedbackForStage?.extraNote?.trim() && <p className="mt-2 whitespace-pre-wrap break-words border-t border-border pt-2 text-xs text-stone-300"><span className="font-medium text-stone-400">Instructor note:</span> {taskRubricFeedbackForStage.extraNote.trim()}</p>}
                 {combineTaskFeedback(taskFeedbackText, taskInlineCorrection, 3) && <div className="mt-3 border-t border-border pt-2">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-300">Instructor feedback &amp; correction</p>
                   <TiptapEditor value={combineTaskFeedback(taskFeedbackText, taskInlineCorrection, 3)} onChange={() => {}} ariaLabel={`${stripMarkdown(taskPrompt)} instructor feedback`} readOnly />

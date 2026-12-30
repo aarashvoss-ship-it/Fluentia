@@ -36,6 +36,16 @@ export function normalizeRubricScoreToPercentage(score: number, scaleId?: string
   return Math.round(ratio * 10000) / 100;
 }
 
+export type RubricTier = "Weak" | "Developing" | "Satisfactory" | "Strong" | "Band-Ready";
+
+export function getRubricTier(score: number): RubricTier {
+  if (score < 40) return "Weak";
+  if (score < 60) return "Developing";
+  if (score < 75) return "Satisfactory";
+  if (score < 90) return "Strong";
+  return "Band-Ready";
+}
+
 export interface ReportCardTestSummary {
   attemptId?: string;
   title: string;
