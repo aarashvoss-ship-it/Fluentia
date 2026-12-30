@@ -46,6 +46,10 @@ export function getRubricTier(score: number): RubricTier {
   return "Band-Ready";
 }
 
+export function normalizeRubricDiagnosticNote(value: string) {
+  return value.replace(/^\s*(?:[+\-−]\s*)+/, "");
+}
+
 export interface ReportCardTestSummary {
   attemptId?: string;
   title: string;

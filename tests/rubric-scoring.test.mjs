@@ -7,6 +7,7 @@ import {
   calculateStageOverallScore,
   convertRubricScore,
   getRubricTier,
+  normalizeRubricDiagnosticNote,
 } from "../lib/rubric-scoring.ts";
 import {
   applyTaskEvaluationOverrides,
@@ -107,4 +108,10 @@ test("shares row tiers and a one-decimal average for task rubric feedback", () =
   });
   assert.equal(summary.averageScore, 76.3);
   assert.equal(summary.overallTier, "Strong");
+});
+
+test("normalizes imported duplicate diagnostic markers without changing note content", () => {
+  assert.equal(normalizeRubricDiagnosticNote("++ Strength worth keeping"), "Strength worth keeping");
+  assert.equal(normalizeRubricDiagnosticNote(" - − Fix the verb tense"), "Fix the verb tense");
+  assert.equal(normalizeRubricDiagnosticNote("Use + in the middle"), "Use + in the middle");
 });

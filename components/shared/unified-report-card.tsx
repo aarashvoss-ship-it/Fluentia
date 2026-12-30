@@ -435,7 +435,6 @@ export function UnifiedReportCard({
                   feedback={taskRubricFeedbackForStage}
                 />}
                 {combineTaskFeedback(taskFeedbackText, taskInlineCorrection, 3) && <div className="mt-3 border-t border-border pt-2">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-300">Instructor feedback &amp; correction</p>
                   <TiptapEditor value={combineTaskFeedback(taskFeedbackText, taskInlineCorrection, 3)} onChange={() => {}} ariaLabel={`${stripMarkdown(taskPrompt)} instructor feedback`} readOnly />
                 </div>}
               </>}

@@ -2734,7 +2734,7 @@ export function SubmissionEvaluator({
                 >
                   {isSavingDraft ? "Saving Changes..." : "Save Changes"}
                 </button>}
-                <div>
+                <div className="border-t border-border/70 pt-3">
                   <button
                     type="button"
                     aria-expanded={isFeedbackExpanded}
