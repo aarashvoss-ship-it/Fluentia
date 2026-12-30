@@ -79,7 +79,11 @@ function evaluationPayload(row: Record<string, unknown>, definition: TestDefinit
     totalScore: Number(row.total_score ?? totals.totalScore),
     maxScore: Number(row.max_score ?? totals.maxScore),
     overallFeedback: typeof row.overall_feedback === "string" ? row.overall_feedback : "",
-    status: row.status === "archived" ? "archived" : row.status === "published" ? "published" : "draft",
+    status: row.status === "archived" || row.archived_at
+      ? "archived"
+      : row.status === "published" || row.published_at
+        ? "published"
+        : "draft",
     archivedAt: row.archived_at || null,
     archivedBy: row.archived_by || null,
     publishedAt: row.published_at || null,

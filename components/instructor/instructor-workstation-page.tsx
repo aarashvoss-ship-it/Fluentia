@@ -680,6 +680,20 @@ type PendingReviewSubmission = {
   submission: StudentSubmission;
 };
 
+const REVIEWABLE_SUBMISSION_STATUSES = new Set([
+  "submitted",
+  "pending_evaluation",
+  "completed",
+  "reviewed",
+  "evaluated",
+]);
+
+function normalizeReviewSubmissionStatus(status: unknown) {
+  return typeof status === "string" && REVIEWABLE_SUBMISSION_STATUSES.has(status)
+    ? status
+    : "pending_evaluation";
+}
+
 type EvaluationArchiveEntry = {
   submission_id: string;
   student_id: string;
@@ -4044,7 +4058,7 @@ export default function InstructorWorkstationPage({
             id: string;
             lesson_id: string;
             student_id: string;
-            status: string;
+            status: string | null;
             submitted_at: string;
             answers: unknown;
             allow_resubmission: boolean;
@@ -4060,13 +4074,14 @@ export default function InstructorWorkstationPage({
         const allAssignments: PendingReviewSubmission[] = [];
         for (const row of summary.submissions || []) {
           const answers = normalizeSubmissionAnswers(row.answers, `instructor summary submission ${row.id}`);
-          const submissionStatus = row.status === "completed" ? "pending_evaluation" : row.status;
+          const normalizedStatus = normalizeReviewSubmissionStatus(row.status);
+          const submissionStatus = normalizedStatus === "completed" ? "pending_evaluation" : normalizedStatus;
           allAssignments.push({
             id: row.id,
             lessonId: row.lesson_id,
             studentId: row.student_id,
             submittedAt: row.submitted_at,
-            status: row.status,
+            status: normalizedStatus,
             evaluationStatus: row.evaluation_status === "published" || row.evaluation_status === "archived"
               ? row.evaluation_status
               : "pending",
@@ -4095,10 +4110,7 @@ export default function InstructorWorkstationPage({
           });
         }
         setSubmittedAssignments(allAssignments);
-        const nextPendingSubmissions = allAssignments.filter((submission) =>
-          submission.evaluationStatus === "pending"
-            && (submission.status === "submitted" || submission.status === "pending_evaluation" || submission.status === "completed"),
-        );
+        const nextPendingSubmissions = allAssignments.filter((submission) => submission.evaluationStatus === "pending");
         setPendingSubmissions(nextPendingSubmissions);
         setPendingSubmissionCount(nextPendingSubmissions.length);
         setEvaluationArchiveEntries(summary.evaluationArchive || []);
@@ -5832,7 +5844,7 @@ export default function InstructorWorkstationPage({
       },
     }] : []),
   ].sort((first, second) => second.timestamp - first.timestamp).slice(0, 5);
-  const selectedStudentSubmissions = submittedAssignments.filter((submission) =>
+  const selectedStudentEvaluationSubmissions = submittedAssignments.filter((submission) =>
     selectedStudent && (submission.studentId === selectedStudent.id || submission.studentId === selectedStudent.token),
   );
   const selectedReviewSubmission = submittedAssignments.find((submission) =>
@@ -8168,12 +8180,12 @@ export default function InstructorWorkstationPage({
                   className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm text-stone-200 [color-scheme:dark] disabled:cursor-not-allowed disabled:opacity-50"
                   aria-label="Select submitted assignment"
                 >
-                  <option value="">{selectedStudentSubmissions.length ? "Select a submission" : "No submissions for this student"}</option>
-                  {selectedStudentSubmissions.map((submission) => {
+                  <option value="">{selectedStudentEvaluationSubmissions.length ? "Select a submission" : "No submissions for this student"}</option>
+                  {selectedStudentEvaluationSubmissions.map((submission) => {
                     const lessonTitle = createdLessons.find((lesson) => lesson.id === submission.lessonId)?.title || "Lesson";
                     const submittedDate = submission.submittedAt ? new Date(submission.submittedAt).toLocaleString() : "Date unavailable";
                     const statusLabel = submission.status.replace(/_/g, " ");
-                    return <option key={submission.id} value={submission.id}>{lessonTitle} ({submittedDate}) · {statusLabel}</option>;
+                    return <option key={submission.id} value={submission.id}>{lessonTitle} ({submittedDate}) · {submission.evaluationStatus} · {statusLabel}</option>;
                   })}
                 </select>
               </label>

@@ -9,6 +9,14 @@ import { normalizeSubmissionAnswers } from "@/lib/submission-answers";
 export const runtime = "nodejs";
 
 const SUBMITTED_ASSIGNMENT_STATUSES = "'submitted', 'pending_evaluation', 'completed', 'reviewed', 'evaluated'";
+const NON_REVIEWABLE_SUBMISSION_STATUSES = "'draft', 'not_started', 'in_progress'";
+const REVIEWABLE_SUBMISSION_STATUS_SET = new Set([
+  "submitted",
+  "pending_evaluation",
+  "completed",
+  "reviewed",
+  "evaluated",
+]);
 
 function databaseErrorCode(error: unknown): string | undefined {
   return error && typeof error === "object" && "code" in error && typeof error.code === "string"
@@ -18,6 +26,12 @@ function databaseErrorCode(error: unknown): string | undefined {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+function normalizeSubmissionStatus(value: unknown): string {
+  return typeof value === "string" && REVIEWABLE_SUBMISSION_STATUS_SET.has(value)
+    ? value
+    : "pending_evaluation";
 }
 
 interface SummaryWarning {
@@ -81,7 +95,10 @@ async function loadSubmissionSummary(
   try {
     return await pool.query(
       `SELECT submissions.id, submissions.lesson_id, submissions.student_id,
-              submissions.status, submissions.submitted_at, submissions.answers,
+              CASE WHEN submissions.status IN (${SUBMITTED_ASSIGNMENT_STATUSES})
+                THEN submissions.status ELSE 'pending_evaluation'
+              END AS status,
+              submissions.submitted_at, submissions.answers,
               submissions.allow_resubmission,
               CASE
                 WHEN feedback.status = 'archived' THEN 'archived'
@@ -93,11 +110,11 @@ async function loadSubmissionSummary(
        FROM (
          SELECT DISTINCT ON (lesson_id, student_id)
                 id, lesson_id, student_id, status, submitted_at, answers,
-                allow_resubmission, updated_at
+                allow_resubmission
          FROM public.submissions
-         WHERE status IN (${SUBMITTED_ASSIGNMENT_STATUSES})
+         WHERE status IS NULL OR status NOT IN (${NON_REVIEWABLE_SUBMISSION_STATUSES})
          ORDER BY lesson_id, student_id, submitted_at DESC NULLS LAST,
-                  updated_at DESC, id DESC
+                  id DESC
        ) AS submissions
        JOIN public.lessons AS lessons ON lessons.id = submissions.lesson_id
        LEFT JOIN public.instructor_feedback AS feedback
@@ -112,7 +129,10 @@ async function loadSubmissionSummary(
     logSummaryFailure("submission lifecycle columns; legacy fallback", error, warnings);
     return pool.query(
       `SELECT submissions.id, submissions.lesson_id, submissions.student_id,
-              submissions.status, submissions.submitted_at, submissions.answers,
+              CASE WHEN submissions.status IN (${SUBMITTED_ASSIGNMENT_STATUSES})
+                THEN submissions.status ELSE 'pending_evaluation'
+              END AS status,
+              submissions.submitted_at, submissions.answers,
               submissions.allow_resubmission,
               CASE WHEN feedback.is_published THEN 'published' ELSE 'pending' END AS evaluation_status,
               feedback.total_score AS evaluation_score,
@@ -120,11 +140,11 @@ async function loadSubmissionSummary(
        FROM (
          SELECT DISTINCT ON (lesson_id, student_id)
                 id, lesson_id, student_id, status, submitted_at, answers,
-                allow_resubmission, updated_at
+                allow_resubmission
          FROM public.submissions
-         WHERE status IN (${SUBMITTED_ASSIGNMENT_STATUSES})
+         WHERE status IS NULL OR status NOT IN (${NON_REVIEWABLE_SUBMISSION_STATUSES})
          ORDER BY lesson_id, student_id, submitted_at DESC NULLS LAST,
-                  updated_at DESC, id DESC
+                  id DESC
        ) AS submissions
        JOIN public.lessons AS lessons ON lessons.id = submissions.lesson_id
        LEFT JOIN public.instructor_feedback AS feedback
@@ -144,7 +164,7 @@ async function loadLessonEvaluationArchive(pool: ReturnType<typeof getPostgresPo
             lessons.id::text AS assignment_id,
             lessons.title,
             submissions.submitted_at,
-            feedback.status,
+            CASE WHEN feedback.status = 'archived' THEN 'archived' ELSE 'published' END AS status,
             'lesson'::text AS assignment_type,
             score_summary.average_score,
             NULL::numeric AS max_score,
@@ -156,8 +176,8 @@ async function loadLessonEvaluationArchive(pool: ReturnType<typeof getPostgresPo
        FROM public.submissions
        WHERE lesson_id = feedback.lesson_id
          AND student_id = feedback.student_id
-         AND status IN (${SUBMITTED_ASSIGNMENT_STATUSES})
-       ORDER BY submitted_at DESC NULLS LAST, updated_at DESC, id DESC
+         AND (status IS NULL OR status NOT IN (${NON_REVIEWABLE_SUBMISSION_STATUSES}))
+       ORDER BY submitted_at DESC NULLS LAST, id DESC
        LIMIT 1
      ) AS submissions ON true
      LEFT JOIN LATERAL (
@@ -170,7 +190,7 @@ async function loadLessonEvaluationArchive(pool: ReturnType<typeof getPostgresPo
        WHERE item.key IN ('task', 'coherence', 'lexical', 'grammar')
          AND item.value ~ '^-?[0-9]+([.][0-9]+)?$'
      ) AS score_summary ON true
-     WHERE feedback.status IN ('published', 'archived')
+     WHERE (feedback.status IN ('published', 'archived') OR feedback.is_published = true)
        AND ($1::text = 'admin' OR lessons.instructor_id = $2::uuid)`,
     [role, userId],
   );
@@ -184,7 +204,10 @@ async function loadTestEvaluationArchive(pool: ReturnType<typeof getPostgresPool
             tests.id::text AS assignment_id,
             tests.title,
             attempts.submitted_at,
-            evaluations.status,
+            CASE
+              WHEN evaluations.status = 'archived' OR evaluations.archived_at IS NOT NULL THEN 'archived'
+              ELSE 'published'
+            END AS status,
             'test'::text AS assignment_type,
             CASE WHEN evaluations.max_score > 0
               THEN ROUND(evaluations.total_score / evaluations.max_score * 100, 1)
@@ -195,7 +218,9 @@ async function loadTestEvaluationArchive(pool: ReturnType<typeof getPostgresPool
      FROM public.instructor_test_evaluations AS evaluations
      JOIN public.instructor_test_attempts AS attempts ON attempts.id = evaluations.attempt_id
      JOIN public.instructor_tests AS tests ON tests.id = evaluations.test_id
-     WHERE evaluations.status IN ('published', 'archived')
+     WHERE (evaluations.status IN ('published', 'archived')
+        OR evaluations.published_at IS NOT NULL
+        OR evaluations.archived_at IS NOT NULL)
        AND ($1::text = 'admin' OR tests.created_by = $2::uuid)
      ORDER BY attempts.submitted_at DESC NULLS LAST`,
     [role, userId],
@@ -286,7 +311,6 @@ export async function GET() {
         && typeof row.id === "string"
         && typeof row.lesson_id === "string"
         && typeof row.student_id === "string"
-        && typeof row.status === "string"
       ));
     if (submissionRows.length !== rawSubmissionRows.length) {
       logSummaryFailure(
@@ -315,6 +339,7 @@ export async function GET() {
       try {
         return [{
           ...submission,
+          status: normalizeSubmissionStatus(submission.status),
           answers: normalizeSubmissionAnswers(
             submission.answers,
             `GET /api/instructor/summary submission ${submission.id}`,
