@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { getPostgresPool, initializeDatabase, logDatabaseError } from "@/lib/db";
+import type { QueryResult } from "pg";
+import { getPostgresPool, initializeDatabase } from "@/lib/db";
 import { getServerSessionUser } from "@/lib/server/session";
 import { assignUnownedSampleLesson } from "@/lib/server/sample-lesson";
 import { normalizeSubmissionAnswers } from "@/lib/submission-answers";
@@ -18,7 +20,63 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
 
-async function loadSubmissionSummary(pool: ReturnType<typeof getPostgresPool>, role: string, userId: string) {
+interface SummaryWarning {
+  step: string;
+  errorId: string;
+}
+
+function logSummaryFailure(step: string, error: unknown, warnings: SummaryWarning[]): SummaryWarning {
+  const errorId = randomUUID();
+  const code = databaseErrorCode(error) || null;
+  const rawMessage = error instanceof Error ? error.message : String(error);
+  const message = rawMessage
+    .replace(/postgres(?:ql)?:\/\/[^\s"'`]+/gi, "[REDACTED_DATABASE_URL]")
+    .replace(/\b(password|secret|token|api[_-]?key)\b\s*[:=]\s*(['"]?)[^\s,;]+/gi, "$1=[REDACTED]")
+    .replace(/[\r\n\t]+/g, " ")
+    .slice(0, 500);
+  const warning = { step, errorId };
+  console.error("Instructor summary section failed.", { errorId, step, code, message });
+  warnings.push(warning);
+  return warning;
+}
+
+async function captureSummarySection<T>(
+  step: string,
+  fallback: T,
+  work: () => Promise<T>,
+  warnings: SummaryWarning[],
+): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    logSummaryFailure(step, error, warnings);
+    return fallback;
+  }
+}
+
+function normalizeArchiveRows(rows: unknown, step: string, warnings: SummaryWarning[]) {
+  const rawRows = Array.isArray(rows) ? rows : [];
+  const archiveRows = rawRows.filter((row): row is Record<string, unknown> => (
+    isRecord(row)
+    && typeof row.submission_id === "string"
+    && typeof row.student_id === "string"
+    && typeof row.assignment_id === "string"
+    && typeof row.title === "string"
+    && (row.status === "published" || row.status === "archived")
+    && (row.assignment_type === "lesson" || row.assignment_type === "test")
+  ));
+  if (!Array.isArray(rows) || archiveRows.length !== rawRows.length) {
+    logSummaryFailure(`${step} row shape`, new Error("Archive query returned unexpected row data."), warnings);
+  }
+  return archiveRows;
+}
+
+async function loadSubmissionSummary(
+  pool: ReturnType<typeof getPostgresPool>,
+  role: string,
+  userId: string,
+  warnings: SummaryWarning[],
+) {
   const queryParams = [role, userId];
   try {
     return await pool.query(
@@ -51,10 +109,7 @@ async function loadSubmissionSummary(pool: ReturnType<typeof getPostgresPool>, r
     );
   } catch (error) {
     if (databaseErrorCode(error) !== "42703" && databaseErrorCode(error) !== "42P01") throw error;
-    logDatabaseError(
-      "Evaluation lifecycle columns are unavailable; loading submission summaries without archive metadata:",
-      error,
-    );
+    logSummaryFailure("submission lifecycle columns; legacy fallback", error, warnings);
     return pool.query(
       `SELECT submissions.id, submissions.lesson_id, submissions.student_id,
               submissions.status, submissions.submitted_at, submissions.answers,
@@ -82,118 +137,149 @@ async function loadSubmissionSummary(pool: ReturnType<typeof getPostgresPool>, r
   }
 }
 
-async function loadEvaluationArchive(pool: ReturnType<typeof getPostgresPool>, role: string, userId: string) {
-  try {
-    const result = await pool.query(
-      `SELECT submissions.id::text AS submission_id,
-              submissions.student_id::text AS student_id,
-              lessons.id::text AS assignment_id,
-              lessons.title,
-              submissions.submitted_at,
-              feedback.status,
-              'lesson'::text AS assignment_type,
-              score_summary.average_score,
-              NULL::numeric AS max_score,
-              feedback.archived_at
-       FROM public.instructor_feedback AS feedback
-       JOIN public.lessons AS lessons ON lessons.id = feedback.lesson_id
-       JOIN LATERAL (
-         SELECT id, submitted_at
-         FROM public.submissions
-         WHERE lesson_id = feedback.lesson_id
-           AND student_id = feedback.student_id
-           AND status IN (${SUBMITTED_ASSIGNMENT_STATUSES})
-         ORDER BY submitted_at DESC NULLS LAST, updated_at DESC, id DESC
-         LIMIT 1
-       ) AS submissions ON true
-       LEFT JOIN LATERAL (
-         SELECT ROUND(AVG((item.value)::numeric * 20), 1) AS average_score
-         FROM jsonb_each_text(
-           CASE WHEN jsonb_typeof(feedback.scores) = 'object'
-             THEN feedback.scores ELSE '{}'::jsonb
-           END
-         ) AS item
-         WHERE item.key IN ('task', 'coherence', 'lexical', 'grammar')
-           AND item.value ~ '^-?[0-9]+([.][0-9]+)?$'
-       ) AS score_summary ON true
-       WHERE feedback.status IN ('published', 'archived')
-         AND ($1::text = 'admin' OR lessons.instructor_id = $2::uuid)
+async function loadLessonEvaluationArchive(pool: ReturnType<typeof getPostgresPool>, role: string, userId: string) {
+  const result = await pool.query(
+    `SELECT submissions.id::text AS submission_id,
+            submissions.student_id::text AS student_id,
+            lessons.id::text AS assignment_id,
+            lessons.title,
+            submissions.submitted_at,
+            feedback.status,
+            'lesson'::text AS assignment_type,
+            score_summary.average_score,
+            NULL::numeric AS max_score,
+            feedback.archived_at
+     FROM public.instructor_feedback AS feedback
+     JOIN public.lessons AS lessons ON lessons.id = feedback.lesson_id
+     JOIN LATERAL (
+       SELECT id, submitted_at
+       FROM public.submissions
+       WHERE lesson_id = feedback.lesson_id
+         AND student_id = feedback.student_id
+         AND status IN (${SUBMITTED_ASSIGNMENT_STATUSES})
+       ORDER BY submitted_at DESC NULLS LAST, updated_at DESC, id DESC
+       LIMIT 1
+     ) AS submissions ON true
+     LEFT JOIN LATERAL (
+       SELECT ROUND(AVG((item.value)::numeric * 20), 1) AS average_score
+       FROM jsonb_each_text(
+         CASE WHEN jsonb_typeof(feedback.scores) = 'object'
+           THEN feedback.scores ELSE '{}'::jsonb
+         END
+       ) AS item
+       WHERE item.key IN ('task', 'coherence', 'lexical', 'grammar')
+         AND item.value ~ '^-?[0-9]+([.][0-9]+)?$'
+     ) AS score_summary ON true
+     WHERE feedback.status IN ('published', 'archived')
+       AND ($1::text = 'admin' OR lessons.instructor_id = $2::uuid)`,
+    [role, userId],
+  );
+  return result.rows;
+}
 
-       UNION ALL
-
-       SELECT attempts.id::text AS submission_id,
-              attempts.student_id::text AS student_id,
-              tests.id::text AS assignment_id,
-              tests.title,
-              attempts.submitted_at,
-              evaluations.status,
-              'test'::text AS assignment_type,
-              CASE WHEN evaluations.max_score > 0
-                THEN ROUND(evaluations.total_score / evaluations.max_score * 100, 1)
-                ELSE NULL
-              END AS average_score,
-              100::numeric AS max_score,
-              evaluations.archived_at
-       FROM public.instructor_test_evaluations AS evaluations
-       JOIN public.instructor_test_attempts AS attempts ON attempts.id = evaluations.attempt_id
-       JOIN public.instructor_tests AS tests ON tests.id = evaluations.test_id
-       WHERE evaluations.status IN ('published', 'archived')
-         AND ($1::text = 'admin' OR tests.created_by = $2::uuid)
-       ORDER BY submitted_at DESC NULLS LAST`,
-      [role, userId],
-    );
-    const rawRows = Array.isArray(result.rows) ? result.rows : [];
-    const archiveRows = rawRows.filter((row): row is Record<string, unknown> => (
-      isRecord(row)
-      && typeof row.submission_id === "string"
-      && typeof row.student_id === "string"
-      && typeof row.assignment_id === "string"
-      && typeof row.title === "string"
-      && (row.status === "published" || row.status === "archived")
-      && (row.assignment_type === "lesson" || row.assignment_type === "test")
-    ));
-    if (archiveRows.length !== rawRows.length) {
-      console.error("Instructor summary returned unexpected archive rows; malformed rows were skipped.", {
-        rowCount: rawRows.length,
-        validRowCount: archiveRows.length,
-      });
-    }
-    return archiveRows;
-  } catch (error) {
-    logDatabaseError(
-      "Evaluation archive summary is unavailable; returning an empty archive list while preserving the instructor dashboard:",
-      error,
-    );
-    return [];
-  }
+async function loadTestEvaluationArchive(pool: ReturnType<typeof getPostgresPool>, role: string, userId: string) {
+  const result = await pool.query(
+    `SELECT attempts.id::text AS submission_id,
+            attempts.student_id::text AS student_id,
+            tests.id::text AS assignment_id,
+            tests.title,
+            attempts.submitted_at,
+            evaluations.status,
+            'test'::text AS assignment_type,
+            CASE WHEN evaluations.max_score > 0
+              THEN ROUND(evaluations.total_score / evaluations.max_score * 100, 1)
+              ELSE NULL
+            END AS average_score,
+            100::numeric AS max_score,
+            evaluations.archived_at
+     FROM public.instructor_test_evaluations AS evaluations
+     JOIN public.instructor_test_attempts AS attempts ON attempts.id = evaluations.attempt_id
+     JOIN public.instructor_tests AS tests ON tests.id = evaluations.test_id
+     WHERE evaluations.status IN ('published', 'archived')
+       AND ($1::text = 'admin' OR tests.created_by = $2::uuid)
+     ORDER BY attempts.submitted_at DESC NULLS LAST`,
+    [role, userId],
+  );
+  return result.rows;
 }
 
 export async function GET() {
-  const user = await getServerSessionUser();
+  const warnings: SummaryWarning[] = [];
+  let user: Awaited<ReturnType<typeof getServerSessionUser>>;
+  try {
+    user = await getServerSessionUser();
+  } catch (error) {
+    const failure = logSummaryFailure("auth/session lookup", error, warnings);
+    return NextResponse.json({
+      error: "Unable to verify the instructor session.",
+      errorId: failure.errorId,
+    }, { status: 500 });
+  }
   if (!user) return NextResponse.json({ error: "Sign in to load the instructor dashboard." }, { status: 401 });
   if (user.role !== "instructor" && user.role !== "admin") {
     return NextResponse.json({ error: "Only instructors can load this dashboard." }, { status: 403 });
   }
 
+  let pool: ReturnType<typeof getPostgresPool>;
   try {
-    await initializeDatabase();
-    const pool = getPostgresPool();
+    pool = getPostgresPool();
+  } catch (error) {
+    const failure = logSummaryFailure("PostgreSQL pool creation", error, warnings);
+    return NextResponse.json({
+      error: "Unable to connect to instructor summary storage.",
+      errorId: failure.errorId,
+    }, { status: 500 });
+  }
+
+  try {
+    await captureSummarySection(
+      "runtime schema initialization",
+      undefined,
+      () => initializeDatabase({ logError: false }),
+      warnings,
+    );
     if (user.role === "instructor") {
-      await assignUnownedSampleLesson(pool, user.id);
+      await captureSummarySection(
+        "sample lesson assignment",
+        undefined,
+        () => assignUnownedSampleLesson(pool, user.id),
+        warnings,
+      );
     }
-    const [submissionResult, lessonCountResult, evaluationArchive] = await Promise.all([
-      loadSubmissionSummary(pool, user.role, user.id),
-      pool.query(
-        `SELECT
-           COUNT(*) FILTER (WHERE status = 'published' OR is_published = true)::int AS published_count,
-           COUNT(*) FILTER (WHERE status = 'draft' AND is_published = false)::int AS draft_count
-         FROM public.lessons
-         WHERE ($1::text = 'admin' OR instructor_id = $2::uuid)`,
-        [user.role, user.id],
+    const [submissionResult, lessonCountResult, lessonArchiveRows, testArchiveRows] = await Promise.all([
+      captureSummarySection<QueryResult | null>(
+        "submission and lesson evaluation list",
+        null,
+        () => loadSubmissionSummary(pool, user.role, user.id, warnings),
+        warnings,
       ),
-      loadEvaluationArchive(pool, user.role, user.id),
+      captureSummarySection<QueryResult<{ published_count: number; draft_count: number }> | null>(
+        "lesson counts",
+        null,
+        () => pool.query<{ published_count: number; draft_count: number }>(
+          `SELECT
+             COUNT(*) FILTER (WHERE status = 'published' OR is_published = true)::int AS published_count,
+             COUNT(*) FILTER (WHERE status = 'draft' AND is_published = false)::int AS draft_count
+           FROM public.lessons
+           WHERE ($1::text = 'admin' OR instructor_id = $2::uuid)`,
+          [user.role, user.id],
+        ),
+        warnings,
+      ),
+      captureSummarySection(
+        "lesson evaluation archive",
+        [],
+        () => loadLessonEvaluationArchive(pool, user.role, user.id),
+        warnings,
+      ),
+      captureSummarySection(
+        "test evaluation archive",
+        [],
+        () => loadTestEvaluationArchive(pool, user.role, user.id),
+        warnings,
+      ),
     ]);
-    const rawSubmissionRows = Array.isArray(submissionResult.rows) ? submissionResult.rows : [];
+    const rawSubmissionRows = Array.isArray(submissionResult?.rows) ? submissionResult.rows : [];
     const submissionRows = rawSubmissionRows
       .filter((row): row is Record<string, unknown> => (
         isRecord(row)
@@ -203,27 +289,54 @@ export async function GET() {
         && typeof row.status === "string"
       ));
     if (submissionRows.length !== rawSubmissionRows.length) {
-      console.error("Instructor summary returned unexpected submission rows; malformed rows were skipped.", {
-        rowCount: rawSubmissionRows.length,
-        validRowCount: submissionRows.length,
-      });
+      logSummaryFailure(
+        "submission row shape",
+        new Error(`Submission query returned ${rawSubmissionRows.length - submissionRows.length} malformed row(s).`),
+        warnings,
+      );
     }
-    const rawLessonCount = Array.isArray(lessonCountResult.rows) ? lessonCountResult.rows[0] : undefined;
-    const lessonCounts = isRecord(rawLessonCount) ? rawLessonCount : {};
+    const rawLessonCount = Array.isArray(lessonCountResult?.rows) ? lessonCountResult.rows[0] : undefined;
+    const lessonCounts = {
+      published_count: isRecord(rawLessonCount) && typeof rawLessonCount.published_count === "number"
+        ? rawLessonCount.published_count
+        : 0,
+      draft_count: isRecord(rawLessonCount) && typeof rawLessonCount.draft_count === "number"
+        ? rawLessonCount.draft_count
+        : 0,
+    };
     if (!isRecord(rawLessonCount)) {
-      console.error("Instructor summary returned an unexpected lesson-count row; counts defaulted to zero.");
+      logSummaryFailure("lesson count row shape", new Error("Lesson count query returned unexpected row data."), warnings);
     }
+    const evaluationArchive = [
+      ...normalizeArchiveRows(lessonArchiveRows, "lesson evaluation archive", warnings),
+      ...normalizeArchiveRows(testArchiveRows, "test evaluation archive", warnings),
+    ];
+    const submissions = submissionRows.flatMap((submission) => {
+      try {
+        return [{
+          ...submission,
+          answers: normalizeSubmissionAnswers(
+            submission.answers,
+            `GET /api/instructor/summary submission ${submission.id}`,
+          ),
+        }];
+      } catch (error) {
+        logSummaryFailure("submission answer normalization", error, warnings);
+        return [];
+      }
+    });
     return NextResponse.json({
-      submissions: submissionRows.map((submission) => ({
-        ...submission,
-        answers: normalizeSubmissionAnswers(submission.answers, `GET /api/instructor/summary submission ${submission.id}`),
-      })),
+      submissions,
       evaluationArchive,
-      publishedLessonCount: lessonCounts.published_count ?? 0,
-      draftLessonCount: lessonCounts.draft_count ?? 0,
+      publishedLessonCount: lessonCounts.published_count,
+      draftLessonCount: lessonCounts.draft_count,
+      summaryWarnings: warnings,
     });
   } catch (error) {
-    logDatabaseError("PostgreSQL instructor dashboard summary failed:", error);
-    return NextResponse.json({ error: "Unable to load the instructor dashboard summary." }, { status: 500 });
+    const failure = logSummaryFailure("summary response assembly", error, warnings);
+    return NextResponse.json({
+      error: "Unable to load the instructor dashboard summary.",
+      errorId: failure.errorId,
+    }, { status: 500 });
   }
 }

@@ -38,7 +38,7 @@ export async function ensureTablesExist() {
   await getPostgresPool().query(RUNTIME_SCHEMA_SQL);
 }
 
-export async function initializeDatabase() {
+export async function initializeDatabase(options: { logError?: boolean } = {}) {
   if (!globalForPostgres.fluentiaPostgresInitialization) {
     const pool = getPostgresPool();
     globalForPostgres.fluentiaPostgresInitialization = pool
@@ -50,7 +50,9 @@ export async function initializeDatabase() {
   try {
     await initialization;
   } catch (error) {
-    logDatabaseError("Database schema initialization failed:", error);
+    if (options.logError !== false) {
+      logDatabaseError("Database schema initialization failed:", error);
+    }
     if (globalForPostgres.fluentiaPostgresInitialization === initialization) {
       delete globalForPostgres.fluentiaPostgresInitialization;
     }
