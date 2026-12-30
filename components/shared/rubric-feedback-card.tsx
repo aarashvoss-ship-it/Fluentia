@@ -75,9 +75,9 @@ function AutoResizeTextarea({
   }, [displayValue]);
 
   const toneClass = tone === "strength"
-    ? "text-emerald-100"
+    ? "text-emerald-200"
     : tone === "gap"
-      ? "text-amber-100"
+      ? "text-amber-200"
       : "text-stone-200";
 
   return <textarea
@@ -143,7 +143,7 @@ export function RubricFeedbackCard(props: RubricFeedbackCardProps) {
               <span className="mb-1 block">DIAGNOSTIC NOTES</span>
               <span className="grid grid-cols-2 gap-4 pr-2 normal-case tracking-normal">
                 <span className="text-emerald-300/80">+ Strength</span>
-                <span className="text-rose-300/80">- Gap / fix</span>
+                <span className="text-amber-300/80">- Gap / fix</span>
               </span>
             </th>
             <th scope="col" className="px-2 py-1.5 pl-4">Tier</th>
@@ -161,7 +161,7 @@ export function RubricFeedbackCard(props: RubricFeedbackCardProps) {
               <td className="px-2 py-2 pr-4">
                 <div className="grid grid-cols-2 items-stretch gap-4 pr-2">
                   {props.mode === "instructor" ? <>
-                    <div className="flex h-full min-h-12 items-stretch rounded-md border border-border/70 border-l-2 border-l-emerald-500/70 bg-background/60 pr-2 focus-within:border-emerald-500/40">
+                    <div className="flex h-full min-h-12 items-stretch rounded-md border border-border/70 border-l-2 border-l-emerald-500/40 bg-background/60 pr-2 focus-within:border-emerald-500/40">
                       <span className="shrink-0 px-2 pt-2 text-[11px] font-semibold text-emerald-300/80">+</span>
                       <AutoResizeTextarea
                         value={criterionNote?.strength || ""}
@@ -174,7 +174,7 @@ export function RubricFeedbackCard(props: RubricFeedbackCardProps) {
                         onChange={(value) => props.onCriterionNoteChange(criterion.id, "strength", value)}
                       />
                     </div>
-                    <div className="flex h-full min-h-12 items-stretch rounded-md border border-border/70 border-l-2 border-l-amber-500/70 bg-background/60 pr-2 focus-within:border-amber-500/40">
+                    <div className="flex h-full min-h-12 items-stretch rounded-md border border-border/70 border-l-2 border-l-amber-500/40 bg-background/60 pr-2 focus-within:border-amber-500/40">
                       <span className="shrink-0 px-2 pt-2 text-[11px] font-semibold text-amber-300/80">-</span>
                       <AutoResizeTextarea
                         value={criterionNote?.gapFix || ""}
@@ -188,15 +188,15 @@ export function RubricFeedbackCard(props: RubricFeedbackCardProps) {
                       />
                     </div>
                   </> : <>
-                    <div className="flex h-full min-h-12 items-stretch rounded-md border border-border/70 border-l-2 border-l-emerald-500/70 bg-background/60 pr-2">
+                    <div className="flex h-full min-h-12 items-stretch rounded-md border border-border/70 border-l-2 border-l-emerald-500/40 bg-background/60 pr-2">
                       <span className="shrink-0 px-2 pt-2 text-[11px] font-semibold text-emerald-300/80">+</span>
-                      <p className="h-full min-h-12 flex-1 whitespace-pre-wrap break-words py-2 pr-1 text-[11px] leading-relaxed text-stone-300">
+                      <p className="h-full min-h-12 flex-1 whitespace-pre-wrap break-words py-2 pr-1 text-[11px] leading-relaxed text-emerald-200/90">
                         {normalizeRubricDiagnosticNote(criterionNote?.strength || "") || "—"}
                       </p>
                     </div>
-                    <div className="flex h-full min-h-12 items-stretch rounded-md border border-border/70 border-l-2 border-l-amber-500/70 bg-background/60 pr-2">
+                    <div className="flex h-full min-h-12 items-stretch rounded-md border border-border/70 border-l-2 border-l-amber-500/40 bg-background/60 pr-2">
                       <span className="shrink-0 px-2 pt-2 text-[11px] font-semibold text-amber-300/80">-</span>
-                      <p className="h-full min-h-12 flex-1 whitespace-pre-wrap break-words py-2 pr-1 text-[11px] leading-relaxed text-stone-300">
+                      <p className="h-full min-h-12 flex-1 whitespace-pre-wrap break-words py-2 pr-1 text-[11px] leading-relaxed text-amber-200/90">
                         {normalizeRubricDiagnosticNote(criterionNote?.gapFix || "") || "—"}
                       </p>
                     </div>
