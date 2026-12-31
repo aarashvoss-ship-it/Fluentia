@@ -85,7 +85,7 @@ interface SubmissionEvaluatorProps {
   studentId?: string;
   instructorId?: string;
   onSubmitFeedback?: (data: FeedbackPayload) => void | Promise<void>;
-  onSaveDraft?: (data: FeedbackPayload) => void | Promise<void>;
+  onSaveDraft?: (data: FeedbackPayload, publishToStudent?: boolean) => void | Promise<void>;
   evaluation?: LessonEvaluation;
   reportCardStages?: UnifiedReportStage[];
   onUpdateEvaluation?: (evaluation: LessonEvaluation) => void;
@@ -1532,19 +1532,28 @@ export function SubmissionEvaluator({
     setIsSavingDraft(true);
     setSubmitError(null);
     setDraftStatus(null);
+    const publishToStudent = evaluation?.published === true || evaluation?.evaluationStatus === "published";
+    const savedEvaluation = {
+      ...evaluation,
+      ...payload,
+      published: publishToStudent,
+      evaluationStatus: publishToStudent ? "published" : evaluation?.evaluationStatus || "pending",
+      archivedAt: publishToStudent ? null : evaluation?.archivedAt,
+      archivedBy: publishToStudent ? null : evaluation?.archivedBy,
+    } as LessonEvaluation;
     try {
       if (onSaveDraft) {
-        await onSaveDraft(payload);
+        await onSaveDraft(payload, publishToStudent);
       } else if (usePostgres && lessonId && studentId && submissionId) {
-        await saveInstructorEvaluation(
-          submissionId,
-          { ...evaluation, ...payload, published: false } as LessonEvaluation,
-          false,
-        );
+        await saveInstructorEvaluation(submissionId, savedEvaluation, publishToStudent);
       } else {
         throw new Error("Draft saving is unavailable for this evaluation.");
       }
-      setDraftStatus("Draft saved. It has not been sent to the student.");
+      onUpdateEvaluation?.(savedEvaluation);
+      setIsSubmitted(publishToStudent);
+      setDraftStatus(publishToStudent
+        ? "Published evaluation updated and sent to the student."
+        : "Draft saved. It has not been sent to the student.");
       setHasUnsavedInstructorChanges(false);
       setPendingTaskOverrideIds({});
       return true;
@@ -2428,7 +2437,9 @@ export function SubmissionEvaluator({
         </nav>
         <div className="mt-auto shrink-0 space-y-2 border-t border-border pt-4">
           <button type="button" onClick={() => void handleSaveDraft()} disabled={isSavingDraft || isSubmitting || voiceUploadStage !== null || (usePostgres && submissionLoadState !== "loaded")} className="flex w-full items-center justify-center gap-2 rounded-md border border-border px-3 py-2 text-xs text-stone-200 transition hover:border-amber-500/40 disabled:cursor-wait disabled:opacity-50">
-            <Save className="h-3.5 w-3.5" aria-hidden="true" />{isSavingDraft ? "Saving Draft..." : "Save Draft"}
+            <Save className="h-3.5 w-3.5" aria-hidden="true" />{isSavingDraft
+              ? evaluation?.published || evaluation?.evaluationStatus === "published" ? "Saving Changes..." : "Saving Draft..."
+              : evaluation?.published || evaluation?.evaluationStatus === "published" ? "Save Changes" : "Save Draft"}
           </button>
           <button type="button" onClick={() => changeActiveStage(reportStageId)} className="flex w-full items-center justify-center gap-2 rounded-md border border-border px-3 py-2 text-xs text-stone-200 transition hover:border-amber-500/40">
             <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />Jump to Report Card

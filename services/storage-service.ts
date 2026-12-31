@@ -314,7 +314,7 @@ export async function fetchLessonState(
       submission: ApiRecord | null;
       evaluation: LessonEvaluation | null;
       testSummaries?: ApiRecord[];
-    }>(`/api/student-data?${params.toString()}`);
+    }>(`/api/student-data?${params.toString()}`, { cache: "no-store" });
     const state: PublishedLessonState = {
       content: result.lesson.content as StrictStepContent || defaultContent(),
       bannerUrl: result.lesson.banner_url || "",
@@ -344,13 +344,7 @@ export async function fetchLessonState(
         : [],
     };
     writeJson(getLessonStateKey(slug, studentToken), state);
-    const cachedState = getStateForMode(slug, studentToken, mode);
-    if (Array.isArray(result.testSummaries)) {
-      return cachedState
-        ? { ...cachedState, testSummaries: state.testSummaries }
-        : state;
-    }
-    return cachedState || state;
+    return state;
   } catch (error) {
     cacheReadError(error, `Lesson state ${slug}`);
     return getStateForMode(slug, studentToken, mode);

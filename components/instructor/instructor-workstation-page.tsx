@@ -8372,7 +8372,7 @@ export default function InstructorWorkstationPage({
                       }));
                     }
                   }}
-                  onSaveDraft={async (feedback: FeedbackPayload) => {
+                  onSaveDraft={async (feedback: FeedbackPayload, publishToStudent = false) => {
                     const evaluation = {
                       ...workstationState.evaluation,
                       scores: feedback.scores,
@@ -8393,12 +8393,56 @@ export default function InstructorWorkstationPage({
                       taskFeedback: feedback.taskFeedback,
                       inlineCorrections: feedback.inlineCorrections,
                       stageVoiceFeedback: feedback.stageVoiceFeedback,
-                      published: false,
+                      published: publishToStudent,
+                      evaluationStatus: publishToStudent
+                        ? "published"
+                        : workstationState.evaluation?.evaluationStatus || "pending",
+                      archivedAt: publishToStudent ? null : workstationState.evaluation?.archivedAt,
+                      archivedBy: publishToStudent ? null : workstationState.evaluation?.archivedBy,
                     };
-                    const saved = await saveInstructorFeedback(selectedReviewSubmission.lessonId, selectedStudent.id, evaluation, selectedReviewSubmission.id, false);
+                    const saved = await saveInstructorFeedback(
+                      selectedReviewSubmission.lessonId,
+                      selectedStudent.id,
+                      evaluation,
+                      selectedReviewSubmission.id,
+                      publishToStudent,
+                    );
                     if (reviewSubmissionIdRef.current !== selectedReviewSubmission.id) return;
                     setWorkstationState((previous) => ({ ...previous, submission: saved.submission || previous.submission, evaluation: saved.evaluation }));
-                    setPublishStatus("Evaluation draft saved. It has not been sent to the student.");
+                    if (publishToStudent) {
+                      const rubricValues = ["task", "coherence", "lexical", "grammar"]
+                        .map((criterion) => Number(feedback.scores[criterion]))
+                        .filter(Number.isFinite);
+                      const averageScore = rubricValues.length
+                        ? Number((rubricValues.reduce((total, score) => total + score, 0) / rubricValues.length * 20).toFixed(1))
+                        : null;
+                      setSubmittedAssignments((current) => current.map((item) => item.lessonId === selectedReviewSubmission.lessonId
+                        && item.studentId === selectedReviewSubmission.studentId
+                        ? { ...item, evaluationStatus: "published", evaluationScore: feedback.totalScore, evaluationArchivedAt: null }
+                        : item));
+                      setEvaluationArchiveEntries((current) => {
+                        const entry: EvaluationArchiveEntry = {
+                          submission_id: selectedReviewSubmission.id,
+                          student_id: selectedReviewSubmission.studentId,
+                          assignment_id: selectedReviewSubmission.lessonId,
+                          title: createdLessons.find((lesson) => lesson.id === selectedReviewSubmission.lessonId)?.title || "Lesson",
+                          submitted_at: selectedReviewSubmission.submittedAt,
+                          status: "published",
+                          assignment_type: "lesson",
+                          average_score: averageScore,
+                          max_score: null,
+                          archived_at: null,
+                        };
+                        return [entry, ...current.filter((item) => (
+                          item.assignment_type !== "lesson"
+                          || item.assignment_id !== entry.assignment_id
+                          || item.student_id !== entry.student_id
+                        ))];
+                      });
+                      setPublishStatus("Published evaluation changes saved and synced with student view.");
+                    } else {
+                      setPublishStatus("Evaluation draft saved. It has not been sent to the student.");
+                    }
                   }}
                   onSubmitFeedback={async (feedback: FeedbackPayload) => {
                     const evaluation = {
