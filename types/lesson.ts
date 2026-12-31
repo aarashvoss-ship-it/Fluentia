@@ -452,6 +452,11 @@ export interface TaskRubricFeedback {
   extraNote?: string;
 }
 
+export interface TaskResponseAnnotation {
+  annotatedResponseHtml?: string;
+  annotatedResponseJson?: Record<string, unknown>;
+}
+
 export interface LessonEvaluation {
   scores: Record<string, number>;
   totalScore?: number;
@@ -472,6 +477,7 @@ export interface LessonEvaluation {
   globalRubricScale?: "standard-5" | "standard-10" | "ielts" | "percentage";
   reportCardScoreOverrides?: Record<string, number>;
   taskRubricFeedback?: Record<string, TaskRubricFeedback>;
+  taskResponseAnnotations?: Record<string, TaskResponseAnnotation>;
   taskFeedback?: Record<string, string>;
   inlineCorrections?: Record<string, string>;
   stageVoiceFeedback?: Record<string, string>;

@@ -678,6 +678,18 @@ body {
   pointer-events: none;
 }
 
+.response-annotation-editor .ProseMirror p,
+.response-annotation-view .ProseMirror p {
+  margin: 0 !important;
+  font-size: 0.875rem !important;
+  line-height: 1.625rem !important;
+}
+
+.response-annotation-editor .ProseMirror p + p,
+.response-annotation-view .ProseMirror p + p {
+  margin-top: 0.5rem !important;
+}
+
 .resource-rich-text > :first-child {
   margin-top: 0;
 }

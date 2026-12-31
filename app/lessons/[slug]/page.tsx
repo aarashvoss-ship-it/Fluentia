@@ -1893,6 +1893,7 @@ export default function LessonPage() {
                 globalRubricScale={evaluation?.globalRubricScale}
                 reportCardScoreOverrides={evaluation?.reportCardScoreOverrides || {}}
                 taskRubricFeedback={evaluation?.taskRubricFeedback || {}}
+                taskResponseAnnotations={evaluation?.taskResponseAnnotations || {}}
                 taskFeedback={evaluation?.taskFeedback || {}}
                 inlineCorrections={evaluation?.inlineCorrections || {}}
                 stageVoiceFeedback={evaluation?.stageVoiceFeedback || {}}

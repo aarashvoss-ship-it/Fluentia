@@ -74,6 +74,7 @@ function mapEvaluation(row: Record<string, any>, submissionId: string) {
     taskAnswerOverrides: hasObjectValue(details.taskAnswerOverrides) ? details.taskAnswerOverrides : {},
     taskModelAnswerOverrides: hasObjectValue(details.taskModelAnswerOverrides) ? details.taskModelAnswerOverrides : {},
     taskOverrideAudit: hasObjectValue(details.taskOverrideAudit) ? details.taskOverrideAudit : {},
+    taskResponseAnnotations: hasObjectValue(details.taskResponseAnnotations) ? details.taskResponseAnnotations : {},
     status,
     archived_at: row.archived_at || null,
     archived_by: row.archived_by || null,

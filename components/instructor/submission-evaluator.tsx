@@ -10,6 +10,7 @@ import { MarkdownContent } from "@/components/study-room/markdown-content";
 import { AudioRecorder } from "@/components/shared/audio-recorder";
 import { TiptapEditor } from "@/components/shared/tiptap-editor";
 import { RubricFeedbackCard, TASK_RUBRIC_CRITERIA as RUBRIC_CRITERIA } from "@/components/shared/rubric-feedback-card";
+import { AnnotatedResponseEditor } from "@/components/shared/annotated-response";
 import { type UnifiedReportStage } from "@/components/shared/unified-report-card";
 import { combineTaskFeedback } from "@/lib/evaluation-feedback";
 import {
@@ -73,6 +74,7 @@ export interface FeedbackPayload {
   globalRubricScale: RubricScale;
   reportCardScoreOverrides: Record<string, number>;
   taskRubricFeedback: NonNullable<LessonEvaluation["taskRubricFeedback"]>;
+  taskResponseAnnotations: NonNullable<LessonEvaluation["taskResponseAnnotations"]>;
   taskFeedback: Record<string, string>;
   inlineCorrections: Record<string, string>;
   stageVoiceFeedback: Record<string, string>;
@@ -732,6 +734,7 @@ export function SubmissionEvaluator({
   const globalRubricScale = evaluation?.globalRubricScale || DEFAULT_RUBRIC_SCALE;
   const reportCardScoreOverrides = evaluation?.reportCardScoreOverrides || {};
   const taskRubricFeedback = evaluation?.taskRubricFeedback || {};
+  const taskResponseAnnotations = evaluation?.taskResponseAnnotations || {};
   const sourceStages = reportCardStages.length || useProvidedReportStages
     ? reportCardStages
     : DEFAULT_REPORT_STAGES;
@@ -1064,6 +1067,7 @@ export function SubmissionEvaluator({
           globalRubricScale: feedback.criterion_feedback?.globalRubricScale || evaluation?.globalRubricScale || DEFAULT_RUBRIC_SCALE,
           reportCardScoreOverrides: feedback.criterion_feedback?.reportCardScoreOverrides || evaluation?.reportCardScoreOverrides || {},
           taskRubricFeedback: feedback.criterion_feedback?.taskRubricFeedback || evaluation?.taskRubricFeedback || {},
+          taskResponseAnnotations: feedback.criterion_feedback?.taskResponseAnnotations || evaluation?.taskResponseAnnotations || {},
           taskFeedback: feedback.criterion_feedback?.taskFeedback || evaluation?.taskFeedback || {},
           inlineCorrections: feedback.criterion_feedback?.inlineCorrections || evaluation?.inlineCorrections || {},
           stageVoiceFeedback: feedback.criterion_feedback?.stageVoiceFeedback || evaluation?.stageVoiceFeedback || {},
@@ -1161,6 +1165,7 @@ export function SubmissionEvaluator({
       globalRubricScale,
       reportCardScoreOverrides,
       taskRubricFeedback,
+      taskResponseAnnotations,
       taskFeedback,
       inlineCorrections,
       stageVoiceFeedback,
@@ -1523,6 +1528,7 @@ export function SubmissionEvaluator({
     globalRubricScale,
     reportCardScoreOverrides,
     taskRubricFeedback,
+    taskResponseAnnotations,
     taskFeedback,
     inlineCorrections,
     stageVoiceFeedback,
@@ -1613,6 +1619,7 @@ export function SubmissionEvaluator({
         globalRubricScale,
         reportCardScoreOverrides,
         taskRubricFeedback,
+        taskResponseAnnotations,
         taskFeedback,
         inlineCorrections,
         stageVoiceFeedback,
@@ -2569,6 +2576,8 @@ export function SubmissionEvaluator({
               const taskFeedbackText = getStageTaskValue(stages, taskFeedback, activeStage.id, task.id);
               const taskInlineCorrection = getStageTaskValue(stages, inlineCorrections, activeStage.id, task.id);
               const taskRubricFeedbackForTask = getStageTaskValue(stages, taskRubricFeedback, activeStage.id, task.id);
+              const originalTask = sourceStages.find((stage) => stage.id === activeStage.id)
+                ?.tasks.find((candidate) => candidate.id === task.id);
               const quickScaleId = taskScaleId || effectiveStageRubricScales[activeStage.id];
               const quickScore = taskScore?.quick;
               const hasStudentResponse = Boolean(task.studentAnswer.trim())
@@ -2683,19 +2692,17 @@ export function SubmissionEvaluator({
                 </div>
                 <details className="rounded-md border border-border bg-background p-3">
                   <summary className="cursor-pointer text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-300">Edit student response</summary>
-                  <textarea
-                    value={task.studentAnswer}
+                  <AnnotatedResponseEditor
+                    response={originalTask ? originalTask.studentAnswer : task.studentAnswer}
+                    annotation={taskResponseAnnotations[taskKey]}
                     disabled={isSavingDraft}
-                    onChange={(event) => {
+                    ariaLabel={`Annotate student response for ${task.title || task.prompt || "task"}`}
+                    onChange={(annotation) => {
                       updateEvaluation({
-                        taskAnswerOverrides: { ...taskAnswerOverrides, [taskKey]: event.target.value },
-                        taskOverrideAudit: markTaskOverrideField(activeStage.id, task.id, "studentAnswer"),
+                        taskResponseAnnotations: { ...taskResponseAnnotations, [taskKey]: annotation },
                       });
                       setPendingTaskOverrideIds((current) => ({ ...current, [taskKey]: true }));
                     }}
-                    rows={3}
-                    aria-label={`Edit student response for ${task.title || task.prompt || "task"}`}
-                    className="mt-2 w-full resize-y rounded-md border border-border bg-surface p-3 text-sm leading-relaxed text-stone-200 outline-none focus:border-amber-500/40"
                   />
                 </details>
                 <div className={`rounded-md border p-4 ${modelBoxClass}`}>

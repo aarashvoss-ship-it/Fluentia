@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
+import { AnnotatedResponseView } from "@/components/shared/annotated-response";
 import { TiptapEditor } from "@/components/shared/tiptap-editor";
 import { RubricFeedbackCard, TASK_RUBRIC_CRITERIA as RUBRIC_CRITERIA } from "@/components/shared/rubric-feedback-card";
 import { combineTaskFeedback } from "@/lib/evaluation-feedback";
@@ -51,6 +52,7 @@ export interface UnifiedReportCardProps {
   globalRubricScale?: string;
   reportCardScoreOverrides?: Record<string, number>;
   taskRubricFeedback?: Record<string, import("@/types/lesson").TaskRubricFeedback>;
+  taskResponseAnnotations?: Record<string, import("@/types/lesson").TaskResponseAnnotation>;
   taskFeedback?: Record<string, string>;
   inlineCorrections?: Record<string, string>;
   stageVoiceFeedback?: Record<string, string>;
@@ -180,6 +182,7 @@ export function UnifiedReportCard({
   globalRubricScale = DEFAULT_RUBRIC_SCALE,
   reportCardScoreOverrides = {},
   taskRubricFeedback = {},
+  taskResponseAnnotations = {},
   taskFeedback = {},
   inlineCorrections = {},
   stageVoiceFeedback = {},
@@ -403,6 +406,7 @@ export function UnifiedReportCard({
               const taskFeedbackText = getStageTaskValue(displayStages, taskFeedback, stage.id, task.id);
               const taskInlineCorrection = getStageTaskValue(displayStages, inlineCorrections, stage.id, task.id);
               const taskRubricFeedbackForStage = getStageTaskValue(displayStages, taskRubricFeedback, stage.id, task.id);
+              const taskResponseAnnotation = taskResponseAnnotations[getEvaluationTaskKey(stage.id, task.id)];
               const taskScoresForStage = getStageTaskValue(displayStages, taskScores, stage.id, task.id);
               const taskScaleForStage = getStageTaskValue(displayStages, taskRubricScales, stage.id, task.id);
               const hasTaskFeedback = Boolean(combineTaskFeedback(taskFeedbackText, taskInlineCorrection, 3)
@@ -416,7 +420,14 @@ export function UnifiedReportCard({
               <div className={`mt-3 rounded-md border p-4 ${responseCardClass}`}>
                 <p className={`text-[10px] font-semibold uppercase tracking-[0.12em] ${responseLabelClass}`}>Your Response</p>
                 {isInstructorView && taskAudit?.fields.includes("studentAnswer") && <span className="mt-1 inline-block rounded-full border border-amber-500/30 px-2 py-0.5 text-[9px] font-semibold text-amber-300">Instructor Override</span>}
-                <p className={`mt-2 whitespace-pre-wrap break-words rounded-sm px-2 py-3 text-sm leading-relaxed ${isEvaluationView && isCorrect ? "bg-emerald-300/10" : isEvaluationView && isIncorrect ? "bg-rose-300/10" : "bg-surface"} ${responseTextClass}`}>{stripMarkdown(task.studentAnswer) || (task.audioUrls?.length || task.fileUrls?.length ? "Response submitted" : <span className={`italic ${responseLabelClass}`}>No response submitted.</span>)}</p>
+                {taskResponseAnnotation?.annotatedResponseJson || taskResponseAnnotation?.annotatedResponseHtml
+                  ? <div className={`mt-2 rounded-sm ${isEvaluationView && isCorrect ? "bg-emerald-300/10" : isEvaluationView && isIncorrect ? "bg-rose-300/10" : "bg-surface"} ${responseTextClass}`}>
+                    <AnnotatedResponseView
+                      annotation={taskResponseAnnotation}
+                      ariaLabel={`${stripMarkdown(taskPrompt)} annotated response`}
+                    />
+                  </div>
+                  : <p className={`mt-2 whitespace-pre-wrap break-words rounded-sm px-2 py-3 text-sm leading-relaxed ${isEvaluationView && isCorrect ? "bg-emerald-300/10" : isEvaluationView && isIncorrect ? "bg-rose-300/10" : "bg-surface"} ${responseTextClass}`}>{stripMarkdown(task.studentAnswer) || (task.audioUrls?.length || task.fileUrls?.length ? "Response submitted" : <span className={`italic ${responseLabelClass}`}>No response submitted.</span>)}</p>}
                 {task.audioUrls?.map((url, mediaIndex) => <div key={`${url}-${mediaIndex}`} className="mt-2 min-w-0 max-w-full overflow-hidden"><CustomAudioPlayer src={url} label={`${stripMarkdown(taskPrompt)} recording`} /></div>)}
                 {task.fileUrls?.map((url, mediaIndex) => <a key={`${url}-${mediaIndex}`} href={url} target="_blank" rel="noreferrer" className="mt-2 inline-flex max-w-full break-all text-sm text-amber-300 underline underline-offset-2 hover:text-amber-200">Open uploaded file</a>)}
               </div>
