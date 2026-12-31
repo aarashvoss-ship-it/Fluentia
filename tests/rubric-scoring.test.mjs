@@ -82,13 +82,11 @@ test("retains legacy task overrides when the task ID is unique across stages", (
   assert.equal(effectiveStages[0].tasks[0].studentAnswer, "Legacy response");
 });
 
-test("derives rubric tiers from percentage scores at their band boundaries", () => {
-  assert.equal(getRubricTier(0), "Weak");
-  assert.equal(getRubricTier(39), "Weak");
-  assert.equal(getRubricTier(40), "Developing");
-  assert.equal(getRubricTier(60), "Satisfactory");
-  assert.equal(getRubricTier(75), "Strong");
-  assert.equal(getRubricTier(90), "Band-Ready");
+test("derives rubric tiers from percentage scores at every configured band boundary", () => {
+  assert.deepEqual(
+    [0, 49, 49.9, 50, 64, 64.9, 65, 74, 74.9, 75, 89, 89.9, 90, 100].map(getRubricTier),
+    ["Weak", "Weak", "Weak", "Developing", "Developing", "Developing", "Satisfactory", "Satisfactory", "Satisfactory", "Strong", "Strong", "Strong", "Band-Ready", "Band-Ready"],
+  );
   assert.equal(convertRubricScore(4, "standard-5", "percentage"), 80);
 });
 

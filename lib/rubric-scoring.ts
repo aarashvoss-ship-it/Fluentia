@@ -38,12 +38,24 @@ export function normalizeRubricScoreToPercentage(score: number, scaleId?: string
 
 export type RubricTier = "Weak" | "Developing" | "Satisfactory" | "Strong" | "Band-Ready";
 
+export const RUBRIC_TIER_RANGES: ReadonlyArray<{
+  tier: RubricTier;
+  minInclusive: number;
+  maxExclusive: number;
+}> = [
+  { tier: "Weak", minInclusive: 0, maxExclusive: 50 },
+  { tier: "Developing", minInclusive: 50, maxExclusive: 65 },
+  { tier: "Satisfactory", minInclusive: 65, maxExclusive: 75 },
+  { tier: "Strong", minInclusive: 75, maxExclusive: 90 },
+  { tier: "Band-Ready", minInclusive: 90, maxExclusive: 101 },
+];
+
 export function getRubricTier(score: number): RubricTier {
-  if (score < 40) return "Weak";
-  if (score < 60) return "Developing";
-  if (score < 75) return "Satisfactory";
-  if (score < 90) return "Strong";
-  return "Band-Ready";
+  const normalizedScore = Math.min(100, Math.max(0, score));
+  return RUBRIC_TIER_RANGES.find(({ minInclusive, maxExclusive }) => (
+    normalizedScore >= minInclusive && normalizedScore < maxExclusive
+  ))?.tier
+    ?? "Weak";
 }
 
 export function normalizeRubricDiagnosticNote(value: string) {
