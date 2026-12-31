@@ -342,6 +342,7 @@ export async function POST(request: Request) {
       globalRubricScale: typeof evaluation.globalRubricScale === "string" ? evaluation.globalRubricScale : "percentage",
       reportCardScoreOverrides: hasObjectValue(evaluation.reportCardScoreOverrides) ? evaluation.reportCardScoreOverrides : {},
       taskRubricFeedback: hasObjectValue(evaluation.taskRubricFeedback) ? evaluation.taskRubricFeedback : {},
+      taskResponseAnnotations: hasObjectValue(evaluation.taskResponseAnnotations) ? evaluation.taskResponseAnnotations : {},
       taskFeedback: hasObjectValue(evaluation.taskFeedback) ? evaluation.taskFeedback : {},
       inlineCorrections: hasObjectValue(evaluation.inlineCorrections) ? evaluation.inlineCorrections : {},
       stageVoiceFeedback: hasObjectValue(evaluation.stageVoiceFeedback) ? evaluation.stageVoiceFeedback : {},
