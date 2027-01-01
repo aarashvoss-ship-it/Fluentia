@@ -388,3 +388,16 @@ export function normalizeSubmissionAnswers(value: unknown, context = "submission
     audioUploads: normalizeResponseMap(audioUploadPayload, context, AUDIO_UPLOAD_VALUE_KEYS),
   };
 }
+
+export function getSubmissionAudioUrls(
+  value: unknown,
+  audioUrl: string | null = null,
+  context = "submission audio lookup",
+) {
+  const answers = normalizeSubmissionAnswers(value, context);
+  return new Set([
+    audioUrl,
+    answers.speakingAudioUrl,
+    ...Object.values(answers.audioUploads || {}),
+  ].filter((url): url is string => typeof url === "string" && url.trim().length > 0));
+}

@@ -345,6 +345,7 @@ export async function POST(request: Request) {
       taskResponseAnnotations: hasObjectValue(evaluation.taskResponseAnnotations) ? evaluation.taskResponseAnnotations : {},
       taskFeedback: hasObjectValue(evaluation.taskFeedback) ? evaluation.taskFeedback : {},
       inlineCorrections: hasObjectValue(evaluation.inlineCorrections) ? evaluation.inlineCorrections : {},
+      taskVoiceFeedback: hasObjectValue(evaluation.taskVoiceFeedback) ? evaluation.taskVoiceFeedback : {},
       stageVoiceFeedback: hasObjectValue(evaluation.stageVoiceFeedback) ? evaluation.stageVoiceFeedback : {},
     };
     const feedback = await client.query(

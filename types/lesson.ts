@@ -480,6 +480,7 @@ export interface LessonEvaluation {
   taskResponseAnnotations?: Record<string, TaskResponseAnnotation>;
   taskFeedback?: Record<string, string>;
   inlineCorrections?: Record<string, string>;
+  taskVoiceFeedback?: Record<string, string>;
   stageVoiceFeedback?: Record<string, string>;
   strengths?: string;
   areasToImprove?: string;

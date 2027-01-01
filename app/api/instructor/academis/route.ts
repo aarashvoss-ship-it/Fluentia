@@ -23,7 +23,7 @@ import {
 } from "@/lib/ai/adapter";
 import type { AcademisTier } from "@/lib/ai/models";
 import { getS3ObjectForUrl } from "@/lib/s3-storage";
-import { normalizeSubmissionAnswers } from "@/lib/submission-answers";
+import { getSubmissionAudioUrls, normalizeSubmissionAnswers } from "@/lib/submission-answers";
 import type { StandardEvaluationReport } from "@/lib/ai/types";
 import {
   formatAcademisAxisScore,
@@ -149,15 +149,6 @@ function isAcademisResource(value: unknown): value is AcademisResource {
 function limitSentences(value: string, maximum: number) {
   const sentences = value.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [];
   return sentences.slice(0, maximum).join(" ").trim();
-}
-
-function getSubmissionAudioUrls(submission: { answers: unknown; audio_url: string | null }) {
-  const answers = normalizeSubmissionAnswers(submission.answers, "ACADEMIS submission audio lookup");
-  return new Set([
-    submission.audio_url,
-    answers.speakingAudioUrl,
-    ...Object.values(answers.audioUploads || {}),
-  ].filter((url): url is string => typeof url === "string" && url.trim().length > 0));
 }
 
 async function transcribeAcademisAudio(
@@ -770,7 +761,11 @@ export async function POST(request: Request) {
     if (audioUrls.length && !audioResponseSubmitted) {
       return NextResponse.json({ error: "Audio can only be evaluated for a submitted audio response." }, { status: 400 });
     }
-    const submittedAudioUrls = getSubmissionAudioUrls(submission);
+    const submittedAudioUrls = getSubmissionAudioUrls(
+      submission.answers,
+      submission.audio_url,
+      "ACADEMIS submission audio lookup",
+    );
     const audioAssets: Array<{ body: Uint8Array; contentType: string }> = [];
     const audioParts: Array<NonNullable<ReturnType<typeof createAiInputAudioPart>>> = [];
     for (const [index, audioUrl] of audioUrls.entries()) {

@@ -103,6 +103,7 @@ function mapEvaluation(row: JsonRecord | undefined) {
     taskResponseAnnotations: isRecord(details.taskResponseAnnotations) ? details.taskResponseAnnotations : {},
     taskFeedback: isRecord(details.taskFeedback) ? details.taskFeedback : {},
     inlineCorrections: isRecord(details.inlineCorrections) ? details.inlineCorrections : {},
+    taskVoiceFeedback: isRecord(details.taskVoiceFeedback) ? details.taskVoiceFeedback : {},
     stageVoiceFeedback: isRecord(details.stageVoiceFeedback) ? details.stageVoiceFeedback : {},
     strengths: row.strengths || "",
     areasToImprove: row.areas_to_improve || "",

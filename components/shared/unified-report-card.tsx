@@ -55,6 +55,7 @@ export interface UnifiedReportCardProps {
   taskResponseAnnotations?: Record<string, import("@/types/lesson").TaskResponseAnnotation>;
   taskFeedback?: Record<string, string>;
   inlineCorrections?: Record<string, string>;
+  taskVoiceFeedback?: Record<string, string>;
   stageVoiceFeedback?: Record<string, string>;
   comments: string;
   strengths?: string;
@@ -185,6 +186,7 @@ export function UnifiedReportCard({
   taskResponseAnnotations = {},
   taskFeedback = {},
   inlineCorrections = {},
+  taskVoiceFeedback = {},
   stageVoiceFeedback = {},
   comments,
   strengths,
@@ -407,6 +409,7 @@ export function UnifiedReportCard({
               const taskInlineCorrection = getStageTaskValue(displayStages, inlineCorrections, stage.id, task.id);
               const taskRubricFeedbackForStage = getStageTaskValue(displayStages, taskRubricFeedback, stage.id, task.id);
               const taskResponseAnnotation = taskResponseAnnotations[getEvaluationTaskKey(stage.id, task.id)];
+              const taskVoiceFeedbackUrl = taskVoiceFeedback[getEvaluationTaskKey(stage.id, task.id)];
               const taskScoresForStage = getStageTaskValue(displayStages, taskScores, stage.id, task.id);
               const taskScaleForStage = getStageTaskValue(displayStages, taskRubricScales, stage.id, task.id);
               const hasTaskFeedback = Boolean(combineTaskFeedback(taskFeedbackText, taskInlineCorrection, 3)
@@ -436,7 +439,7 @@ export function UnifiedReportCard({
                 {isInstructorView && taskAudit?.fields.includes("modelAnswer") && <span className="mt-1 inline-block rounded-full border border-amber-500/30 px-2 py-0.5 text-[9px] font-semibold text-amber-300">Instructor Override</span>}
                 <p className={`mt-2 whitespace-pre-wrap break-words py-2 text-sm leading-relaxed ${modelTextClass}`}>{stripMarkdown(task.modelAnswer)}</p>
               </div>}
-              {!isInstructorView && (taskScoresForStage || hasTaskFeedback) && <>
+              {!isInstructorView && (taskScoresForStage || hasTaskFeedback || taskVoiceFeedbackUrl) && <>
                 {(taskScoresForStage || taskRubricFeedbackForStage?.criteria || taskRubricFeedbackForStage?.extraNote?.trim()) && <RubricFeedbackCard
                   mode="student"
                   className="mt-3"
@@ -447,6 +450,10 @@ export function UnifiedReportCard({
                 />}
                 {combineTaskFeedback(taskFeedbackText, taskInlineCorrection, 3) && <div className="mt-3 border-t border-border pt-2">
                   <TiptapEditor value={combineTaskFeedback(taskFeedbackText, taskInlineCorrection, 3)} onChange={() => {}} ariaLabel={`${stripMarkdown(taskPrompt)} instructor feedback`} readOnly />
+                </div>}
+                {!isInstructorView && isEvaluated && taskVoiceFeedbackUrl && <div className="mt-3 border-t border-border pt-2">
+                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-500">Instructor audio feedback</p>
+                  <CustomAudioPlayer src={taskVoiceFeedbackUrl} label={`${stripMarkdown(taskPrompt)} instructor audio feedback`} />
                 </div>}
               </>}
               {task.explanation && <div className="mt-3 border-t border-border pt-3">

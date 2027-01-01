@@ -1896,6 +1896,7 @@ export default function LessonPage() {
                 taskResponseAnnotations={evaluation?.taskResponseAnnotations || {}}
                 taskFeedback={evaluation?.taskFeedback || {}}
                 inlineCorrections={evaluation?.inlineCorrections || {}}
+                taskVoiceFeedback={evaluation?.taskVoiceFeedback || {}}
                 stageVoiceFeedback={evaluation?.stageVoiceFeedback || {}}
                 comments={evaluation?.comments || ""}
                 strengths={evaluation?.strengths}

@@ -8393,6 +8393,7 @@ export default function InstructorWorkstationPage({
                       taskResponseAnnotations: feedback.taskResponseAnnotations,
                       taskFeedback: feedback.taskFeedback,
                       inlineCorrections: feedback.inlineCorrections,
+                      taskVoiceFeedback: feedback.taskVoiceFeedback,
                       stageVoiceFeedback: feedback.stageVoiceFeedback,
                       published: publishToStudent,
                       evaluationStatus: publishToStudent
@@ -8466,6 +8467,7 @@ export default function InstructorWorkstationPage({
                       taskResponseAnnotations: feedback.taskResponseAnnotations,
                       taskFeedback: feedback.taskFeedback,
                       inlineCorrections: feedback.inlineCorrections,
+                      taskVoiceFeedback: feedback.taskVoiceFeedback,
                       stageVoiceFeedback: feedback.stageVoiceFeedback,
                       published: true,
                     };

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { normalizeSubmissionAnswers } from "../lib/submission-answers.ts";
+import { getSubmissionAudioUrls, normalizeSubmissionAnswers } from "../lib/submission-answers.ts";
 
 test("normalizes wrapped answers and preserves nested, scalar, and array responses", () => {
   const result = normalizeSubmissionAnswers({
@@ -46,6 +46,23 @@ test("preserves stage metadata and prioritizes audio URLs over transcripts", () 
   assert.equal(result.blockResponses?.["warmup:task9"], "C");
   assert.equal(result.audioUploads?.speaking, "https://example.test/voice.mp3");
   assert.equal(result.audioTranscripts?.speaking, "Student transcript.");
+});
+
+test("collects only canonical audio URLs attached to a submission", () => {
+  const urls = getSubmissionAudioUrls({
+    speakingAudioUrl: "https://audio.example/speaking.webm",
+    audioUploads: {
+      task1: { url: "https://audio.example/task1.mp3" },
+      task2: "",
+    },
+    transcript: "https://audio.example/not-audio-url.txt",
+  }, "https://audio.example/legacy.wav");
+
+  assert.deepEqual([...urls], [
+    "https://audio.example/legacy.wav",
+    "https://audio.example/speaking.webm",
+    "https://audio.example/task1.mp3",
+  ]);
 });
 
 test("filters submission configuration metadata without dropping boolean student answers", () => {

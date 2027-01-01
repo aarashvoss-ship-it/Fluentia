@@ -6,8 +6,10 @@ import { LessonEvaluation } from "@/types/lesson";
 import { getInstructorSubmissionData, saveInstructorEvaluation } from "@/lib/evaluations";
 import { uploadVoiceFeedback } from "@/services/storage-service";
 import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
+import { SubmissionAudioSource } from "@/components/instructor/submission-audio-source";
 import { MarkdownContent } from "@/components/study-room/markdown-content";
 import { AudioRecorder } from "@/components/shared/audio-recorder";
+import { InstructorFeedbackAudio } from "@/components/instructor/instructor-feedback-audio";
 import { TiptapEditor } from "@/components/shared/tiptap-editor";
 import { RubricFeedbackCard, TASK_RUBRIC_CRITERIA as RUBRIC_CRITERIA } from "@/components/shared/rubric-feedback-card";
 import { AnnotatedResponseEditor } from "@/components/shared/annotated-response";
@@ -77,6 +79,7 @@ export interface FeedbackPayload {
   taskResponseAnnotations: NonNullable<LessonEvaluation["taskResponseAnnotations"]>;
   taskFeedback: Record<string, string>;
   inlineCorrections: Record<string, string>;
+  taskVoiceFeedback: Record<string, string>;
   stageVoiceFeedback: Record<string, string>;
 }
 
@@ -735,6 +738,7 @@ export function SubmissionEvaluator({
   const reportCardScoreOverrides = evaluation?.reportCardScoreOverrides || {};
   const taskRubricFeedback = evaluation?.taskRubricFeedback || {};
   const taskResponseAnnotations = evaluation?.taskResponseAnnotations || {};
+  const taskVoiceFeedback = evaluation?.taskVoiceFeedback || {};
   const sourceStages = reportCardStages.length || useProvidedReportStages
     ? reportCardStages
     : DEFAULT_REPORT_STAGES;
@@ -848,6 +852,7 @@ export function SubmissionEvaluator({
   const [hasUnsavedInstructorChanges, setHasUnsavedInstructorChanges] = useState(false);
   const [publishNotice, setPublishNotice] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [voiceUploadStage, setVoiceUploadStage] = useState<string | null>(null);
+  const [isTaskFeedbackRecording, setIsTaskFeedbackRecording] = useState(false);
   const [voiceUploadError, setVoiceUploadError] = useState<string | null>(null);
   const [submissionId, setSubmissionId] = useState<string | null>(null);
   const [submissionLoadState, setSubmissionLoadState] = useState<
@@ -1070,6 +1075,7 @@ export function SubmissionEvaluator({
           taskResponseAnnotations: feedback.criterion_feedback?.taskResponseAnnotations || evaluation?.taskResponseAnnotations || {},
           taskFeedback: feedback.criterion_feedback?.taskFeedback || evaluation?.taskFeedback || {},
           inlineCorrections: feedback.criterion_feedback?.inlineCorrections || evaluation?.inlineCorrections || {},
+          taskVoiceFeedback: feedback.criterion_feedback?.taskVoiceFeedback || evaluation?.taskVoiceFeedback || {},
           stageVoiceFeedback: feedback.criterion_feedback?.stageVoiceFeedback || evaluation?.stageVoiceFeedback || {},
           strengths: feedback.strengths || undefined,
           areasToImprove: feedback.areas_to_improve || undefined,
@@ -1168,6 +1174,7 @@ export function SubmissionEvaluator({
       taskResponseAnnotations,
       taskFeedback,
       inlineCorrections,
+      taskVoiceFeedback,
       stageVoiceFeedback,
       ...changes,
     });
@@ -1531,6 +1538,7 @@ export function SubmissionEvaluator({
     taskResponseAnnotations,
     taskFeedback,
     inlineCorrections,
+    taskVoiceFeedback,
     stageVoiceFeedback,
   };
 
@@ -1588,6 +1596,32 @@ export function SubmissionEvaluator({
     }
   };
 
+  const uploadTaskVoiceFeedback = async (taskKey: string, audio: Blob) => {
+    setVoiceUploadStage(taskKey);
+    try {
+      const extension = audio.type.includes("mpeg")
+        ? "mp3"
+        : audio.type.includes("wav") || audio.type.includes("wave")
+          ? "wav"
+          : audio.type.includes("mp4")
+            ? "m4a"
+            : audio.type.includes("ogg")
+              ? "ogg"
+              : "webm";
+      const asset = await uploadVoiceFeedback(audio, `${crypto.randomUUID()}.${extension}`);
+      updateEvaluation({
+        taskVoiceFeedback: { ...taskVoiceFeedback, [taskKey]: asset.url },
+      });
+    } catch (error) {
+      console.error("Task instructor audio feedback upload failed:", error);
+      throw new Error(error instanceof Error
+        ? `${error.message} Text feedback can still be saved.`
+        : "Unable to upload audio feedback. Text feedback can still be saved.");
+    } finally {
+      setVoiceUploadStage(null);
+    }
+  };
+
   const handleSubmit = async () => {
     setPublishNotice(null);
     setSubmitError(null);
@@ -1622,6 +1656,7 @@ export function SubmissionEvaluator({
         taskResponseAnnotations,
         taskFeedback,
         inlineCorrections,
+        taskVoiceFeedback,
         stageVoiceFeedback,
         published: true,
         evaluationStatus: "published",
@@ -2443,7 +2478,7 @@ export function SubmissionEvaluator({
           </button>
         </nav>
         <div className="mt-auto shrink-0 space-y-2 border-t border-border pt-4">
-          <button type="button" onClick={() => void handleSaveDraft()} disabled={isSavingDraft || isSubmitting || voiceUploadStage !== null || (usePostgres && submissionLoadState !== "loaded")} className="flex w-full items-center justify-center gap-2 rounded-md border border-border px-3 py-2 text-xs text-stone-200 transition hover:border-amber-500/40 disabled:cursor-wait disabled:opacity-50">
+          <button type="button" onClick={() => void handleSaveDraft()} disabled={isSavingDraft || isSubmitting || voiceUploadStage !== null || isTaskFeedbackRecording || (usePostgres && submissionLoadState !== "loaded")} className="flex w-full items-center justify-center gap-2 rounded-md border border-border px-3 py-2 text-xs text-stone-200 transition hover:border-amber-500/40 disabled:cursor-wait disabled:opacity-50">
             <Save className="h-3.5 w-3.5" aria-hidden="true" />{isSavingDraft
               ? evaluation?.published || evaluation?.evaluationStatus === "published" ? "Saving Changes..." : "Saving Draft..."
               : evaluation?.published || evaluation?.evaluationStatus === "published" ? "Save Changes" : "Save Draft"}
@@ -2451,7 +2486,7 @@ export function SubmissionEvaluator({
           <button type="button" onClick={() => changeActiveStage(reportStageId)} className="flex w-full items-center justify-center gap-2 rounded-md border border-border px-3 py-2 text-xs text-stone-200 transition hover:border-amber-500/40">
             <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />Jump to Report Card
           </button>
-          <button type="button" onClick={() => void handleSubmit()} disabled={isSubmitting || isSubmitted || voiceUploadStage !== null || (usePostgres && submissionLoadState !== "loaded")} className="w-full rounded-md bg-amber-500/20 px-3 py-2.5 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/30 disabled:cursor-wait disabled:opacity-50">
+          <button type="button" onClick={() => void handleSubmit()} disabled={isSubmitting || isSubmitted || voiceUploadStage !== null || isTaskFeedbackRecording || (usePostgres && submissionLoadState !== "loaded")} className="w-full rounded-md bg-amber-500/20 px-3 py-2.5 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/30 disabled:cursor-wait disabled:opacity-50">
             {isSubmitting ? "Publishing..." : isSubmitted ? "Evaluation Published" : "Publish Evaluation"}
           </button>
           {draftStatus && <p role="status" className="text-[11px] leading-relaxed text-emerald-300">{draftStatus}</p>}
@@ -2575,6 +2610,7 @@ export function SubmissionEvaluator({
               const taskAudit = getStageTaskValue(stages, taskOverrideAudit, activeStage.id, task.id);
               const taskFeedbackText = getStageTaskValue(stages, taskFeedback, activeStage.id, task.id);
               const taskInlineCorrection = getStageTaskValue(stages, inlineCorrections, activeStage.id, task.id);
+              const taskAudioUrls = task.audioUrls?.filter((url) => url.trim()) || [];
               const taskRubricFeedbackForTask = getStageTaskValue(stages, taskRubricFeedback, activeStage.id, task.id);
               const originalTask = sourceStages.find((stage) => stage.id === activeStage.id)
                 ?.tasks.find((candidate) => candidate.id === task.id);
@@ -2688,7 +2724,16 @@ export function SubmissionEvaluator({
                     <p className="mt-2 py-1 text-sm italic text-stone-500">Audio response submitted; transcript unavailable.</p>
                   </details>}
                   {(!audioTranscriptUnavailable && (!taskEvaluationText || taskEvaluationText.source === "task_answer")) && <p className={`mt-2 whitespace-pre-wrap break-words rounded-sm px-2 py-3 text-sm leading-relaxed ${isCorrect ? "bg-emerald-300/10" : isObjectiveAnswer ? "bg-rose-300/10" : "bg-surface"} ${responseTextClass}`}>{stripMarkdown(displayedStudentResponse) || <span className="italic text-stone-500">No response submitted.</span>}</p>}
-                  {task.audioUrls?.map((url, audioIndex) => <div key={`${url}-${audioIndex}`} className="mt-2"><CustomAudioPlayer src={url} label={`${task.prompt || task.title || "Task"} student recording`} /></div>)}
+                  {taskAudioUrls.length ? taskAudioUrls.map((url, audioIndex) => <SubmissionAudioSource
+                    key={`${url}-${audioIndex}`}
+                    audioUrl={url}
+                    submissionId={submissionId}
+                    label={`${task.prompt || task.title || "Task"} student recording`}
+                  />) : <SubmissionAudioSource
+                    audioUrl=""
+                    submissionId={submissionId}
+                    label={`${task.prompt || task.title || "Task"} student recording`}
+                  />}
                 </div>
                 <details className="rounded-md border border-border bg-background p-3">
                   <summary className="cursor-pointer text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-300">Edit student response</summary>
@@ -2764,14 +2809,6 @@ export function SubmissionEvaluator({
                   }))}
                   onExtraNoteChange={(value) => updateTaskRubricFeedback(task.id, activeStage.id, (current) => ({ ...current, extraNote: value }))}
                 />}
-                {pendingTaskOverrideIds[taskKey] && <button
-                  type="button"
-                  onClick={() => void handleSaveDraft()}
-                  disabled={isSavingDraft || (usePostgres && submissionLoadState !== "loaded")}
-                  className="w-full rounded-md bg-amber-500/20 px-3 py-2 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/30 disabled:cursor-wait disabled:opacity-50"
-                >
-                  {isSavingDraft ? "Saving Changes..." : "Save Changes"}
-                </button>}
                 <div className="border-t border-border/70 pt-3">
                   <button
                     type="button"
@@ -2808,6 +2845,25 @@ export function SubmissionEvaluator({
                       />
                     </div>
                   </div>
+                  <InstructorFeedbackAudio
+                    audioUrl={taskVoiceFeedback[taskKey]}
+                    disabled={isSavingDraft || isSubmitting || voiceUploadStage === taskKey}
+                    onUpload={(audio) => uploadTaskVoiceFeedback(taskKey, audio)}
+                    onRemove={() => updateEvaluation({
+                      taskVoiceFeedback: Object.fromEntries(
+                        Object.entries(taskVoiceFeedback).filter(([id]) => id !== taskKey),
+                      ),
+                    })}
+                    onRecordingChange={setIsTaskFeedbackRecording}
+                  />
+                  {pendingTaskOverrideIds[taskKey] && <button
+                    type="button"
+                    onClick={() => void handleSaveDraft()}
+                    disabled={isSavingDraft || isSubmitting || voiceUploadStage !== null || isTaskFeedbackRecording || (usePostgres && submissionLoadState !== "loaded")}
+                    className="w-full rounded-md bg-amber-500/20 px-3 py-2 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/30 disabled:cursor-wait disabled:opacity-50"
+                  >
+                    {isSavingDraft ? "Saving Changes..." : "Save Changes"}
+                  </button>}
                 </div>
                 {taskReport && <details className="rounded-md border border-amber-500/20 bg-amber-500/5 p-3">
                   <summary className="cursor-pointer text-[10px] font-semibold text-amber-200">Academis diagnostic · {taskReport.context.taskTitle}</summary>
@@ -2978,7 +3034,7 @@ export function SubmissionEvaluator({
             Next Stage<ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
-        {activeStageId === reportStageId && <button type="button" onClick={() => void handleSubmit()} disabled={isSubmitting || isSubmitted || voiceUploadStage !== null || (usePostgres && submissionLoadState !== "loaded")} className="w-full rounded-lg bg-amber-500/20 px-6 py-3 text-sm font-semibold text-amber-300 transition hover:bg-amber-500/30 disabled:cursor-wait disabled:opacity-50">
+        {activeStageId === reportStageId && <button type="button" onClick={() => void handleSubmit()} disabled={isSubmitting || isSubmitted || voiceUploadStage !== null || isTaskFeedbackRecording || (usePostgres && submissionLoadState !== "loaded")} className="w-full rounded-lg bg-amber-500/20 px-6 py-3 text-sm font-semibold text-amber-300 transition hover:bg-amber-500/30 disabled:cursor-wait disabled:opacity-50">
           {isSubmitting ? "Publishing..." : isSubmitted ? "Evaluation Published" : "Publish Evaluation & Send to Student"}
         </button>}
       </section>

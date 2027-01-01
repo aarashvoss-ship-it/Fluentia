@@ -4,6 +4,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "node:crypto";
 
 type S3Configuration = {
@@ -194,4 +195,19 @@ export async function getS3ObjectForUrl(
     body,
     contentType: response.ContentType || "application/octet-stream",
   };
+}
+
+export async function getSignedS3ObjectUrl(url: string, expiresIn = 900): Promise<string | null> {
+  if (!Number.isSafeInteger(expiresIn) || expiresIn < 1 || expiresIn > 3600) {
+    throw new Error("The signed audio URL expiration must be between 1 and 3600 seconds.");
+  }
+  const configuration = getS3Configuration();
+  const key = objectKeyFromPublicUrl(url, configuration);
+  if (!key) return null;
+
+  return getSignedUrl(
+    configuration.client,
+    new GetObjectCommand({ Bucket: configuration.bucket, Key: key }),
+    { expiresIn },
+  );
 }
