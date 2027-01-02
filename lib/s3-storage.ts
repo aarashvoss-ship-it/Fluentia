@@ -211,3 +211,28 @@ export async function getSignedS3ObjectUrl(url: string, expiresIn = 900): Promis
     { expiresIn },
   );
 }
+
+export async function getS3ObjectStreamForUrl(url: string): Promise<{
+  body: ReadableStream<Uint8Array>;
+  contentType: string;
+  contentLength?: number;
+  fileName: string;
+} | null> {
+  const configuration = getS3Configuration();
+  const key = objectKeyFromPublicUrl(url, configuration);
+  if (!key) return null;
+
+  const response = await configuration.client.send(new GetObjectCommand({
+    Bucket: configuration.bucket,
+    Key: key,
+  }));
+  if (!response.Body) throw new Error("The submitted audio object has no readable content.");
+
+  const fileName = key.split("/").pop()?.replace(/[\u0000-\u001f\u007f"\\]/g, "").trim() || "student-audio";
+  return {
+    body: response.Body.transformToWebStream(),
+    contentType: response.ContentType || "application/octet-stream",
+    ...(response.ContentLength === undefined ? {} : { contentLength: response.ContentLength }),
+    fileName,
+  };
+}

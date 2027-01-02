@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
-import { Check, Copy, ExternalLink } from "lucide-react";
+import { Check, Copy, Download, ExternalLink } from "lucide-react";
 import { CustomAudioPlayer } from "@/components/study-room/custom-audio-player";
 
 interface SubmissionAudioSourceProps {
@@ -25,6 +25,8 @@ export function SubmissionAudioSource({
   const [isResolving, setIsResolving] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const resolvePlaybackUrl = useCallback(async (signal?: AbortSignal) => {
@@ -97,6 +99,53 @@ export function SubmissionAudioSource({
     }
   };
 
+  const downloadAudio = async () => {
+    setDownloadError(null);
+    if (!submissionId) {
+      setDownloadError("The selected submission is unavailable. Reopen the submission and try again.");
+      return;
+    }
+
+    setIsDownloading(true);
+    try {
+      const response = await fetch("/api/instructor/audio-download", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
+        body: JSON.stringify({ submissionId, audioUrl }),
+      });
+      if (!response.ok) {
+        let result: AudioAccessResponse = {};
+        try {
+          result = await response.json() as AudioAccessResponse;
+        } catch {
+          result = {};
+        }
+        throw new Error(result.error || `The audio download failed (HTTP ${response.status}).`);
+      }
+
+      const blob = await response.blob();
+      if (blob.size === 0) throw new Error("The downloaded audio file is empty.");
+      const disposition = response.headers.get("Content-Disposition") || "";
+      const fileName = disposition.match(/filename="([^"]+)"/i)?.[1] || "student-audio";
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = fileName;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (error) {
+      setDownloadError(error instanceof Error
+        ? error.message
+        : "The audio download failed. Please try again.");
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
   return <div className="mt-2">
     {audioUrl && <CustomAudioPlayer src={playbackUrl || audioUrl} label={label} />}
     <details onToggle={handleToggle} className="mt-2 rounded-md border border-border bg-background px-3 py-2">
@@ -123,6 +172,15 @@ export function SubmissionAudioSource({
               {copied ? <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
               {copied ? "Copied" : "Copy"}
             </button>
+            <button
+              type="button"
+              onClick={() => void downloadAudio()}
+              disabled={isDownloading}
+              className="inline-flex items-center gap-1.5 rounded border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-xs text-emerald-200 transition hover:bg-emerald-500/20 disabled:cursor-wait disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              {isDownloading ? "Downloading..." : "Download Audio"}
+            </button>
             <a
               href={playbackUrl || audioUrl}
               target="_blank"
@@ -139,6 +197,7 @@ export function SubmissionAudioSource({
           </div>
           {resolutionMessage && <p role="status" className="text-[10px] leading-relaxed text-stone-500">{resolutionMessage}</p>}
           {copyError && <p role="alert" className="text-[10px] text-red-300">{copyError}</p>}
+          {downloadError && <p role="alert" aria-live="assertive" className="rounded border border-red-500/30 bg-red-950/30 px-2.5 py-2 text-xs text-red-200">{downloadError}</p>}
         </>}
       </div>
     </details>
